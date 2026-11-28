@@ -11,6 +11,11 @@ window.CHAPITRES_CONFIG = {
     key: 'sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu'
   },
 
+  /* Noms mal saisis à fusionner avec l'élève correct (clé brute → clé de l'élève) */
+  alias: {
+    'alaine charlotte': 'alaine bouscasse charlotte'
+  },
+
   /* Même clé de session que analyse.js : une seule connexion pour toutes les pages /notation */
   storageKey: 'notation-auth',
 
