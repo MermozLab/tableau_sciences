@@ -14,7 +14,9 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const cleEleve = (prenom, nom) => norm(`${prenom} ${nom}`).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+  const cleBrute = (prenom, nom) => norm(`${prenom} ${nom}`).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+  /* CFG.alias : fusionne un nom mal saisi avec le bon (clé brute → clé de l'élève), ex. « alaine charlotte » → « alaine bouscasse charlotte » */
+  const cleEleve = (prenom, nom) => { const k = cleBrute(prenom, nom); return (CFG.alias || {})[k] || k; };
   const titre = s => String(s || '').trim().toLowerCase().replace(/(^|[\s\-'’])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
   const fmt = (n, d = 1) => (n == null || Number.isNaN(n)) ? '–' : Number(n).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const moy = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -219,7 +221,7 @@
     /* tous les élèves attendus (classe / filière), même sans copie ni quiz : les cases restent « à faire » */
     for (const r of state.roster || []) {
       const e = obtenir(r.prenom, r.nom); if (!e) continue;
-      e.rosterNom = `${titre(r.prenom)} ${String(r.nom || '').trim().toUpperCase()}`;
+      e.rosterNom = `${String(r.nom || '').trim().toUpperCase()} ${titre(r.prenom)}`;
       e.rosterClasse = String(r.classe || '').toUpperCase().replace(/\s+/g, '');
       e.filiere = r.filiere || '';
     }
@@ -233,7 +235,7 @@
       const e = obtenir(c.prenom, c.nom); if (!e) continue;
       (e.slots[slot] ||= []).push(c);
       e.nbCopies++;
-      const nomAff = `${titre(c.prenom)} ${String(c.nom || '').trim().toUpperCase()}`;
+      const nomAff = `${String(c.nom || '').trim().toUpperCase()} ${titre(c.prenom)}`;
       e.variantes.set(nomAff, (e.variantes.get(nomAff) || 0) + 1);
       const cl = String(c.classe || '').toUpperCase().replace(/\s+/g, '');
       if (cl) e.classes.set(cl, (e.classes.get(cl) || 0) + 1);
@@ -246,7 +248,7 @@
         let e = map.get(k);
         if (!e) { if (!o.pmSeul) continue; e = obtenir(s.prenom, s.nom); }
         (e.pm[def.id] ||= []).push({ note_sur_10: s.note_10, created_at: s.ended_at || s.started_at, quiz: s.quiz });
-        if (!e.variantes.size) e.vuPm = `${titre(s.prenom)} ${String(s.nom || '').trim().toUpperCase()}`;
+        if (!e.variantes.size) e.vuPm = `${String(s.nom || '').trim().toUpperCase()} ${titre(s.prenom)}`;
       }
     }
 
@@ -449,7 +451,7 @@
     const inconnues = state.infoCopies.filter(x => !x.slot).length;
     const lignes = [...state.infoCopies].sort((a, b) => (!!a.slot - !!b.slot) || String(a.c.nom).localeCompare(String(b.c.nom), 'fr')).map(({ c, auto, manuel }) => `
       <tr class="${!auto && !manuel ? 'inconnue' : ''}">
-        <td class="gauche">${esc(titre(c.prenom))} ${esc(String(c.nom).toUpperCase())}</td>
+        <td class="gauche">${esc(String(c.nom).toUpperCase())} ${esc(titre(c.prenom))}</td>
         <td class="gauche petit">${esc(c.nom_fichier || '')}</td>
         <td class="gauche petit">${esc((c.problematique || '').slice(0, 90))}</td>
         <td><label class="sr-only" for="aff-${esc(c.id)}">Rattachement de la copie de ${esc(c.prenom)} ${esc(c.nom)}</label>
