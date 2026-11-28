@@ -568,7 +568,7 @@ function carteHTML(c, ouverte) {
   const note = noteCopie(c);
   const etat = c.occupe ? "⏳ Traitement…" : c.etat === "enregistrée" ? "✔ Enregistrée" : c.etat === "analysée" ? "● Analysée, à enregistrer" : "○ Lue, à analyser";
   return `<details class="copie" data-uid="${c.uid}" ${ouverte ? "open" : ""}>
-  <summary><span>${esc(c.prenom)} ${esc(c.nom)} — ${esc(c.domaine)} ${esc(c.codeTd)} <small>(${esc(c.classe)})</small></span>
+  <summary><span>${esc(String(c.nom).toUpperCase())} ${esc(c.prenom)} — ${esc(c.domaine)} ${esc(c.codeTd)} <small>(${esc(c.classe)})</small></span>
     <span><span class="etat">${etat}</span> <span class="note-badge" data-role="badge">${note ? fmt(note.sur10) + " / 10" : "— / 10"}</span></span></summary>
   <div class="corps">
     ${c.avertissements.length ? `<div class="avert">${c.avertissements.map(esc).join("<br>")}</div>` : ""}
@@ -714,7 +714,7 @@ async function chargerBase() {
   message(msg, `${data.length} copie(s).`, "ok");
   $("#table-base tbody").innerHTML = data.map(r => `<tr data-id="${esc(r.id)}">
     <td>${esc(r.date_copie ? r.date_copie.split("-").reverse().join("/") : "")}</td>
-    <td>${esc(r.prenom)} ${esc(r.nom)}</td><td>${esc(r.classe)}</td><td>${esc(r.domaine)}</td><td>${esc(r.titre_td)}</td>
+    <td>${esc(String(r.nom).toUpperCase())} ${esc(r.prenom)}</td><td>${esc(r.classe)}</td><td>${esc(r.domaine)}</td><td>${esc(r.titre_td)}</td>
     <td>${esc(r.niveau)}</td><td><strong>${r.note_sur_10 === null ? "—" : fmt(r.note_sur_10)}</strong></td>
     <td>${r.statut === "valide" ? "✔ Validée" : "○ À valider"}</td>
     <td><button type="button" class="btn" data-b="ouvrir">Ouvrir</button>
