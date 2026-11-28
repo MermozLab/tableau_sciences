@@ -316,6 +316,35 @@ body {
     0 10px 25px rgba(65, 105, 225, 0.25);
 }
 
+/* Pastille ronde bleue de l'en-tête PyLab (comme SciLab) */
+.page-header h1.page-pastille {
+  width: 72px;
+  height: 72px;
+
+  margin: 0 auto 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #ffffff;
+
+  font-size: 1.8rem;
+
+  border-radius: 50%;
+
+  background: #4169e1;
+
+  box-shadow:
+    0 8px 20px rgba(65, 105, 225, 0.25);
+}
+
+.page-header h1.page-pastille i {
+  margin: 0;
+
+  color: #ffffff;
+}
+
 #home-message h1 {
   margin: 0 0 18px;
 
