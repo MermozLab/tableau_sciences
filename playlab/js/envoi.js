@@ -1,6 +1,6 @@
 // =============================
 // CONTRÔLE D'ACCÈS ANTI-TRICHE
-// nom + prénom + appareil, verrou 10h, vérifié côté serveur (Supabase)
+// nom + prénom + appareil, verrou 4h, vérifié côté serveur (Supabase)
 // =============================
 const ACCES_DEVICE_KEY = "psci_device_id";
 
