@@ -84,6 +84,10 @@
         message("Utilise seulement des lettres, espaces, tirets ou apostrophes (2 à 40 caractères).", "erreur");
         return;
       }
+      if (r.enseignant) {
+        message("Ce nom est réservé aux enseignants, qui se connectent par TechLab. Si tu es élève, vérifie ton nom et ton prénom.", "erreur");
+        return;
+      }
       const eleve = { nom: r.nom, prenom: r.prenom, classe: r.classe, verifie: true };
       ecrire(eleve);
       afficherIdentite(eleve);
@@ -118,6 +122,22 @@
     message("", "");
     champNom.focus();
   });
+
+  // Enseignant connecté à TechLab (vérifié par js/anti-triche.js) : navigation libre, pas d'identification
+  function modeEnseignant(info) {
+    if (document.getElementById("ie-enseignant")) return;
+    form.hidden = true;
+    const p = document.createElement("p");
+    p.id = "ie-enseignant";
+    p.className = "identite-eleve identite-eleve--enseignant";
+    p.setAttribute("role", "status");
+    const nom = [info.prenom, info.nom].filter(Boolean).join(" ");
+    p.textContent = "Mode enseignant" + (nom ? " : " + nom : "") + ". Navigation libre, sans alerte.";
+    form.insertAdjacentElement("afterend", p);
+  }
+
+  window.addEventListener("antitriche:enseignant", function (e) { modeEnseignant(e.detail || {}); });
+  if (window.__enseignantMermoz) modeEnseignant(window.__enseignantMermoz);
 
   const deja = lire();
   if (deja && deja.nom && deja.prenom) afficherIdentite(deja);

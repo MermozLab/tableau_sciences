@@ -14,7 +14,7 @@
 
    Réglages : window.ANTI_TRICHE_CONFIG = { ... } avant le chargement.
    API      : AntiTriche.pause(ms) · AntiTriche.reprendre() · AntiTriche.etat()
-   Mode enseignant : ajouter ?prof=1 à l'adresse (mémorisé), ?prof=0 pour retirer.
+   Enseignants : aucune alerte pour un compte connecté à TechLab (voir plus bas).
    ===================================================================== */
 (function () {
   "use strict";
@@ -51,14 +51,69 @@
   };
 
   // ---------------------------------------------------------------
-  // Mode enseignant (désactive tout)
+  // Mode enseignant : navigation libre, sans aucune alerte.
+  // Il n'est activé que par une connexion TechLab valide : la session
+  // Supabase est vérifiée côté serveur (le compte doit figurer dans la
+  // table techlab_enseignants). Aucun réglage de la page ne peut
+  // l'activer. Pour ajouter un enseignant : sql/enseignants.sql.
   // ---------------------------------------------------------------
-  try {
-    const p = new URLSearchParams(location.search).get("prof");
-    if (p === "1") localStorage.setItem("at_prof", "1");
-    if (p === "0") localStorage.removeItem("at_prof");
-    if (localStorage.getItem("at_prof") === "1") return;
-  } catch (e) { /* stockage indisponible : on continue */ }
+  const CLE_SESSION = "techlab-auth";   // stockage de la session TechLab (supabase-js)
+  let modeEnseignant = false;
+  let verification = Promise.resolve();
+
+  function lireSession() {
+    try { return JSON.parse(localStorage.getItem(CLE_SESSION) || "null"); } catch (e) { return null; }
+  }
+
+  async function ligneEnseignant(jeton) {
+    const rep = await fetch(CFG.supabaseUrl + "/rest/v1/techlab_enseignants?select=nom,prenom", {
+      headers: { apikey: CFG.supabaseKey, Authorization: "Bearer " + jeton }
+    });
+    if (rep.status === 401 || rep.status === 403) return undefined;   // jeton expiré ou refusé
+    if (!rep.ok) return null;
+    const lignes = await rep.json();
+    return Array.isArray(lignes) && lignes.length ? lignes[0] : null;  // null : pas un enseignant
+  }
+
+  async function renouvelerSession(session) {
+    if (!session || !session.refresh_token) return null;
+    const rep = await fetch(CFG.supabaseUrl + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (!rep.ok) return null;
+    const neuve = await rep.json();
+    try { localStorage.setItem(CLE_SESSION, JSON.stringify(neuve)); } catch (e) { /* ignore */ }
+    return neuve;
+  }
+
+  async function verifierEnseignant() {
+    try {
+      let session = lireSession();
+      if (!session || !session.access_token) return;
+      let ligne = await ligneEnseignant(session.access_token);
+      if (ligne === undefined) {                       // jeton expiré : on le renouvelle
+        session = await renouvelerSession(session);
+        if (!session) return;
+        ligne = await ligneEnseignant(session.access_token);
+      }
+      if (ligne) {
+        annoncerEnseignant({ nom: ligne.nom || "", prenom: ligne.prenom || "" });
+      }
+    } catch (e) { /* réseau indisponible : on reste en mode élève */ }
+  }
+
+  function annoncerEnseignant(info) {
+    modeEnseignant = true;
+    window.__enseignantMermoz = { nom: info.nom, prenom: info.prenom };
+    const voile = document.getElementById("at-voile");
+    if (voile) voile.remove();
+    window.dispatchEvent(new CustomEvent("antitriche:enseignant", { detail: window.__enseignantMermoz }));
+  }
+
+  // Seuls les navigateurs où une session TechLab existe font cette vérification.
+  if (lireSession()) verification = verifierEnseignant();
 
   // ---------------------------------------------------------------
   // Outils
@@ -334,7 +389,7 @@
   let attente = null;
 
   function departConfirme(motif) {
-    if (departA || fenetre || attente) return;
+    if (departA || fenetre || attente || modeEnseignant) return;
     if (enPause()) return;
     const t0 = Date.now();
     attente = setTimeout(function () {
@@ -357,6 +412,13 @@
 
     if (enPause() || duree < CFG.absenceMinMs) return;
 
+    verification.then(function () {
+      if (modeEnseignant) return;
+      alerter(duree, motif);
+    });
+  }
+
+  function alerter(duree, motif) {
     const niveau = Math.min(3, lireNiveau() + 1);
     ecrireNiveau(niveau);
 
