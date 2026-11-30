@@ -72,7 +72,10 @@ const fmtDuree = (s) => {
   const m = Math.floor(s / 60);
   return m + " min " + String(s % 60).padStart(2, "0") + " s";
 };
-const nomEleve = (a) => [a.prenom, a.nom].filter(Boolean).join(" ");
+const nomEleve = (a) => {
+  const n = [a.prenom, a.nom].filter(Boolean).join(" ");
+  return n && a.classe ? n + " (" + a.classe + ")" : n;
+};
 const appareilCourt = (id) => (id ? id.replace(/^dev_/, "").slice(0, 10) : "—");
 
 function filtrees() {
@@ -81,7 +84,7 @@ function filtrees() {
   return alertes.filter((a) => {
     if (seulementNonVues && a.vue) return false;
     if (!q) return true;
-    return [a.activite, a.page, a.nom, a.prenom, a.device_id, a.motif].filter(Boolean).join(" ").toLowerCase().includes(q);
+    return [a.activite, a.page, a.nom, a.prenom, a.classe, a.device_id, a.motif].filter(Boolean).join(" ").toLowerCase().includes(q);
   });
 }
 
@@ -188,7 +191,7 @@ function vuePrincipale() {
     el("option", { value: "jour", textContent: "Aujourd’hui" }),
     el("option", { value: "semaine", textContent: "7 derniers jours" }),
     el("option", { value: "tout", textContent: "Tout (500 dernières)" }));
-  const recherche = el("input", { id: "f-recherche", type: "search", placeholder: "Activité, page, nom, appareil…" });
+  const recherche = el("input", { id: "f-recherche", type: "search", placeholder: "Activité, page, nom, classe, appareil…" });
   const nonvues = el("input", { id: "f-nonvues", type: "checkbox", checked: true });
   const auto = el("input", { id: "f-auto", type: "checkbox", checked: true });
   const msg = el("div", { id: "msg", role: "status", className: "message" });
