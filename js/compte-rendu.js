@@ -58,6 +58,7 @@
  */
 
 import { marquerPdf, nomFichierPdf } from './id-pdf.js';
+import './identite-pdf.js'; // pré-remplit #nom-eleve / #prenom-eleve / #classe-eleve d'après l'accueil
 
 /* ==========================================================
    FEUILLE DE STYLE DU DOCUMENT
@@ -568,11 +569,14 @@ ${feuilles.map(h => `<link rel="stylesheet" href="${e(h)}">`).join('\n')}
    ========================================================== */
 
 function lireEleve() {
-  const val = id => (document.getElementById(id)?.value || '').trim();
+  // Identité validée sur l'accueil (identite-pdf.js) : sert de valeur par défaut
+  // si la page n'a pas de rubrique « Identification » ou si un champ est vide.
+  const accueil = window.MermozIdentite?.lire() || {};
+  const val = (id, secours) => (document.getElementById(id)?.value || '').trim() || secours || '';
   return {
-    nom: val('nom-eleve'),
-    prenom: val('prenom-eleve'),
-    classe: val('classe-eleve'),
+    nom: val('nom-eleve', accueil.nom),
+    prenom: val('prenom-eleve', accueil.prenom),
+    classe: val('classe-eleve', accueil.classe),
     date: dateFr(val('date-eleve')), // vide → date du jour
   };
 }
@@ -580,6 +584,8 @@ function lireEleve() {
 // Nom et prénom obligatoires (s'ils sont présents dans la page) : le champ
 // vide est signalé à l'élève, sans fenêtre supplémentaire.
 function identiteIncomplete() {
+  window.MermozIdentite?.preremplir();
+  if (window.MermozIdentite?.lire()) return false; // identité déjà validée sur l'accueil
   for (const id of ['nom-eleve', 'prenom-eleve']) {
     const champ = document.getElementById(id);
     if (!champ || champ.value.trim()) continue;

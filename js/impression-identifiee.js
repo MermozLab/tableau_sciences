@@ -15,6 +15,7 @@
  */
 
 import { marquerPdf, nomFichierPdf } from './id-pdf.js';
+import './identite-pdf.js';
 
 const ID_STYLE = 'imp-id-style';
 const ID_FOND = 'imp-id-fond';
@@ -79,6 +80,9 @@ function dateFr(iso) {
 }
 
 function lireMemoire() {
+  // Priorité à l'identité validée sur l'accueil, sinon dernière saisie de la session.
+  const accueil = window.MermozIdentite?.lire();
+  if (accueil) return { nom: accueil.nom, prenom: accueil.prenom, classe: accueil.classe === 'Autre_classe' ? '' : accueil.classe };
   try {
     return JSON.parse(sessionStorage.getItem(CLE_MEMOIRE)) || {};
   } catch {
