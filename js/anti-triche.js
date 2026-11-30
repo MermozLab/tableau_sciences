@@ -87,12 +87,20 @@
   }
 
   function identite() {
-    // Champs #nom / #prenom s'ils existent, sinon identité éventuelle fournie par la page.
-    const n = document.getElementById("nom");
-    const p = document.getElementById("prenom");
-    const nom = (n && n.value || (window.ANTI_TRICHE_IDENTITE || {}).nom || "").trim();
-    const prenom = (p && p.value || (window.ANTI_TRICHE_IDENTITE || {}).prenom || "").trim();
-    return { nom: nom.slice(0, 60), prenom: prenom.slice(0, 60) };
+    // 1. identité validée sur l'accueil (js/identification-eleve.js), 2. champs #nom / #prenom,
+    // 3. identité éventuelle fournie par la page.
+    let nom = "", prenom = "", classe = "";
+    try {
+      const e = JSON.parse(localStorage.getItem("mermoz_eleve") || "null");
+      if (e) { nom = e.nom || ""; prenom = e.prenom || ""; classe = e.classe || ""; }
+    } catch (err) { /* ignore */ }
+    if (!nom || !prenom) {
+      const n = document.getElementById("nom");
+      const p = document.getElementById("prenom");
+      nom = (n && n.value || (window.ANTI_TRICHE_IDENTITE || {}).nom || "").trim();
+      prenom = (p && p.value || (window.ANTI_TRICHE_IDENTITE || {}).prenom || "").trim();
+    }
+    return { nom: nom.slice(0, 60), prenom: prenom.slice(0, 60), classe: classe.slice(0, 40) };
   }
 
   // ---------------------------------------------------------------
@@ -257,6 +265,7 @@
           p_niveau: 3,
           p_nom: id.nom,
           p_prenom: id.prenom,
+          p_classe: id.classe,
           p_activite: titre(),
           p_page: location.pathname,
           p_device_id: deviceId(),
