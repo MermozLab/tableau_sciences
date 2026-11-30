@@ -298,82 +298,37 @@
 
                 <br><br>
 
-                <strong>
-                    Ses objectifs sont de :
-                </strong>
+            </p>
 
-                <br><br>
+            <!-- Identification de l'élève (corrigée d'après la liste Supabase ; « Autre_classe » si absent) -->
+            <form id="identite-eleve" class="identite-eleve" autocomplete="off" novalidate>
 
-                • renforcer les pratiques de la démarche
-                d’investigation ;
+                <h2 class="identite-eleve__titre">Qui es-tu ?</h2>
 
-                <br>
+                <div class="identite-eleve__champs">
 
-                • améliorer la motivation et la réussite
-                des élèves en mathématiques et en sciences ;
+                    <div class="identite-eleve__champ">
+                        <label for="ie-nom">Nom</label>
+                        <input id="ie-nom" type="text" maxlength="40" autocomplete="family-name" required>
+                    </div>
 
-                <br>
+                    <div class="identite-eleve__champ">
+                        <label for="ie-prenom">Prénom</label>
+                        <input id="ie-prenom" type="text" maxlength="40" autocomplete="given-name" required>
+                    </div>
 
-                • développer les stratégies,
-                les automatismes et la manipulation
-                pour mieux comprendre ;
+                </div>
 
-                <br>
+                <div class="identite-eleve__actions">
+                    <button type="submit" id="ie-valider" class="identite-eleve__bouton">Valider</button>
+                    <button type="button" id="ie-changer" class="identite-eleve__bouton identite-eleve__bouton--discret" hidden>Changer d'élève</button>
+                </div>
 
-                • favoriser la socialisation
-                et l’apprentissage collaboratif
-                à travers le jeu ;
+                <p id="ie-etat" class="ie-etat" role="status" aria-live="polite"></p>
 
-                <br>
+            </form>
 
-                • développer la confiance en soi
-                et le plaisir d’apprendre.
-
-                <br><br>
-
-                <strong>
-                    Apprendre, c’est essayer.
-                    Apprendre, c’est aussi se tromper.
-                    Et c’est une excellente chose.
-                </strong>
-
-                <br><br>
-
-                En mathématiques comme en sciences,
-                les erreurs ne sont pas des obstacles :
-                elles sont des étapes.
-                Elles permettent de comprendre,
-                d’ajuster ses méthodes
-                et de progresser.
-
-                <br><br>
-
-                <strong>
-                    Prends de la hauteur.
-                    Ose essayer.
-                    Ose te tromper.
-                    Ose recommencer.
-                </strong>
-
-                <br><br>
-
-                Chaque défi relevé,
-                chaque erreur corrigée,
-                chaque tentative
-                te rapproche de tes objectifs.
-
-                <br><br>
-
-                Comme Jean Mermoz,
-
-                <strong>
-                    explore,
-                    innove,
-                    dépasse-toi
-                    et avance avec ton équipe.
-                </strong>
-
-                <br><br>
+            <p>
 
                 Ce tableau de bord est là
                 pour t’accompagner :
@@ -493,6 +448,8 @@
 <script src="https://www.geogebra.org/apps/deployggb.js"></script>
 
 <script src="./js/code.js"></script>
+
+<script src="./js/identification-eleve.js" defer></script>
 
 <!-- =====================================================
      BOUTON « IMPRIMER EN PDF » POUR GÉOGÉBRA (Classic / 3D)
