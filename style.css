@@ -554,6 +554,13 @@ html, body {
 .ie-etat.info   { color: #0d4f8a; }
 .ie-etat.erreur { color: #9b1c1c; }
 
+#home-message .identite-eleve--enseignant {
+    text-align: center;
+    font-weight: 700;
+    color: #0d4f8a;
+    background: #eaf3fb;
+}
+
 @media print {
     .identite-eleve { display: none; }
 }
