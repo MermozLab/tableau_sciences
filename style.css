@@ -458,3 +458,103 @@ html, body {
         max-height: none;
     }
 }
+
+/* ===== Accueil : identification de l'élève (js/identification-eleve.js) ===== */
+.identite-eleve {
+    width: 100%;
+    max-width: 520px;
+    margin: 8px auto 24px;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 2px solid #c9dbec;
+    border-radius: 14px;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+#home-message .identite-eleve__titre {
+    margin: 0 0 12px;
+    text-align: center;
+    color: #0d4f8a;
+    font-size: 1.25rem;
+}
+
+.identite-eleve__champs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.identite-eleve__champ {
+    flex: 1 1 200px;
+}
+
+.identite-eleve label {
+    display: block;
+    margin: 0 0 4px;
+    font-weight: 700;
+}
+
+.identite-eleve input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    font: inherit;
+    border: 2px solid #c9dbec;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #12263a;
+}
+
+.identite-eleve input[readonly] {
+    background: #eaf3fb;
+}
+
+.identite-eleve input:focus-visible,
+.identite-eleve__bouton:focus-visible {
+    outline: 3px solid #2e86e0;
+    outline-offset: 2px;
+}
+
+.identite-eleve__actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.identite-eleve__bouton {
+    font: inherit;
+    font-weight: 700;
+    padding: 10px 22px;
+    border-radius: 10px;
+    border: 2px solid #1b6ca8;
+    background: #1b6ca8;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.identite-eleve__bouton:hover { background: #0d4f8a; border-color: #0d4f8a; }
+.identite-eleve__bouton[disabled] { opacity: .6; cursor: wait; }
+.identite-eleve__bouton[hidden] { display: none; }
+
+.identite-eleve__bouton--discret {
+    background: #ffffff;
+    color: #0d4f8a;
+}
+.identite-eleve__bouton--discret:hover { background: #eaf3fb; }
+
+#home-message .ie-etat {
+    margin: 12px 0 0;
+    min-height: 1.4em;
+    text-align: center;
+    font-weight: 700;
+}
+.ie-etat.ok     { color: #17613a; }
+.ie-etat.info   { color: #0d4f8a; }
+.ie-etat.erreur { color: #9b1c1c; }
+
+@media print {
+    .identite-eleve { display: none; }
+}
+
