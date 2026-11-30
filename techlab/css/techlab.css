@@ -9,6 +9,7 @@
   --domaine-suivi-1:#8B5CF6; --domaine-suivi-2:#6D28D9;        /* = TP Optique */
   --domaine-notices-1:#4B5563; --domaine-notices-2:#1F2937;    /* = TP Mécanique */
   --domaine-images-1:#10B981; --domaine-images-2:#059669;      /* = TP Signaux */
+  --domaine-alertes-1:#DC2626; --domaine-alertes-2:#991B1B;
   --bleu-clair:#2e86e0; --fond:#f4f4f4; --carte:#ffffff; --texte:#12263a; --texte-doux:#4a6076;
   --bord:#c9dbec; --ok:#17613a; --erreur:#9b1c1c; --rayon:14px;
   --police:'Atkinson Hyperlegible',Verdana,'DejaVu Sans',Arial,sans-serif;
@@ -37,6 +38,7 @@ h1+#app{margin-top:1.5rem}
 .suivi{--domaine-accent:#6D28D9;--domaine-accent-fonce:#5B21B6}
 .notices{--domaine-accent:#374151;--domaine-accent-fonce:#1F2937}
 .images{--domaine-accent:#059669;--domaine-accent-fonce:#047857}
+.alertes{--domaine-accent:#B91C1C;--domaine-accent-fonce:#7F1D1D}
 
 .barre{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1.25rem}
 .barre input[type=search]{flex:1 1 240px}
@@ -116,9 +118,26 @@ th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
 .tp-card.suivi{background:linear-gradient(135deg,var(--domaine-suivi-1),var(--domaine-suivi-2))}
 .tp-card.notices{background:linear-gradient(135deg,var(--domaine-notices-1),var(--domaine-notices-2))}
 .tp-card.images{background:linear-gradient(135deg,var(--domaine-images-1),var(--domaine-images-2))}
+.tp-card.alertes{background:linear-gradient(135deg,var(--domaine-alertes-1),var(--domaine-alertes-2))}
 .tp-grid-outils{grid-template-columns:none;display:flex;flex-wrap:wrap;justify-content:center;gap:25px}
 .tp-card-outil{width:180px;height:180px;border-radius:50%;flex:none}
 .tp-card-outil i{font-size:2.4rem}
 .tp-card-outil span{padding:0 20px;font-size:1.05rem}
 @media (max-width:768px){.tp-grid{grid-template-columns:1fr;gap:18px;padding:10px}.tp-card{height:140px;font-size:1.1rem}.tp-card i{font-size:2.2rem}.tp-card-outil{width:150px;height:150px}.tp-card-outil span{font-size:.9rem}}
 .container{width:100%;padding:20px}
+
+/* ===== Alertes anti-triche (alertes-triche.html) ===== */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.25rem}
+.panneau.stat{text-align:center;margin:0}
+.stat .num{font-size:2.2rem;font-weight:700;line-height:1.1;color:var(--domaine-accent-fonce)}
+.stat .lbl{color:var(--texte-doux);font-weight:700}
+.barre.cases{margin:.9rem 0 .4rem;gap:1.5rem}
+label.case{display:inline-flex;align-items:center;gap:.5rem;margin:0;font-weight:400;cursor:pointer}
+label.case input{width:auto}
+.maj{margin:0 0 0 auto;font-size:.95rem}
+.btn.petit{padding:.3rem .7rem;font-size:.92rem;white-space:nowrap}
+.badge.a-traiter{border-color:var(--erreur);color:var(--erreur);background:#fdeaea}
+.badge.vue{border-color:var(--ok);color:var(--ok);background:#e5f5ec}
+body.alertes td code{font-size:.92rem;word-break:break-all}
+body.alertes tr.nouvelle td{background:#fff6d6}
+body.alertes td.vide{border:0}
