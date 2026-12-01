@@ -145,7 +145,9 @@
           : "Impossible d'enregistrer ce résultat pour le moment. Ton travail reste valable, tu peux continuer.";
       });
     } else if (cloud && cloud.disponible()) {
-      message.textContent = "Pour garder une trace de tes ateliers, retrouve ton historique en haut de la page.";
+      message.textContent = cloud.modePole()
+        ? "Ce résultat n'est PAS enregistré : identifie-toi en haut de la page (prénom et nom) pour suivre ta progression."
+        : "Pour garder une trace de tes ateliers, retrouve ton historique en haut de la page.";
     }
   }
 
@@ -264,11 +266,20 @@
   document.getElementById("btn-retour-liste-histo").addEventListener("click", afficherListe);
   window.addEventListener("hashchange", suivreAdresse);
 
+  // Lien « pôle » : les liens vers le parcours individuel gardent le mode pôle (connexion nom + prénom).
+  if (cloud && cloud.modePole()) {
+    document.querySelectorAll('a[href^="parcours.html"]').forEach((a) => {
+      a.setAttribute("href", a.getAttribute("href").replace("parcours.html", "parcours.html?pole=1"));
+    });
+  }
+
   if (cloud && document.getElementById("panneau-eleve")) {
     cloud.monterPanneau(document.getElementById("panneau-eleve"), {
       onConnecte: (res) => {
         const nb = (res.historique || []).length;
-        const message = res.nouveau
+        const message = res.pole
+          ? (res.nouveau ? "Dossier du pôle ouvert : ta progression est enregistrée." : "Dossier retrouvé : " + nb + " activité" + (nb > 1 ? "s" : "") + " dans ton historique.")
+          : res.nouveau
           ? "Nouveau dossier créé. Si tu pensais en avoir déjà un, vérifie l'orthographe de ton prénom, de ton nom et ta date de naissance."
           : "Dossier retrouvé : " + nb + " activité" + (nb > 1 ? "s" : "") + " dans ton historique.";
         const etat = document.querySelector("#panneau-eleve .mlds-etat");

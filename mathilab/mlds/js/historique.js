@@ -29,6 +29,16 @@
       .replace(/[^a-z]/g, "");
   }
 
+  /** Classe « pôle » : identification par nom + prénom, vérifiée côté serveur (liste de la classe POLE). */
+  function estPole(classe) { return normaliser(classe) === "pole"; }
+  /** Lien dédié au pôle : …/mlds/index.html?pole=1 (ou ?classe=pole). */
+  function modePole() {
+    try {
+      const q = new URLSearchParams(location.search);
+      return q.get("pole") === "1" || estPole(q.get("classe"));
+    } catch (e) { return false; }
+  }
+
   async function calculerCle(nom, prenom, ddn) {
     const n = normaliser(nom);
     const p = normaliser(prenom);
@@ -73,6 +83,8 @@
   const MLDSCloud = {
     disponible,
     session: lireSession,
+    estPole,
+    modePole,
 
     /** Ouvre (ou crée) le dossier de l'élève et renvoie { nouveau, historique, etats }. */
     async ouvrirSession({ nom, prenom, ddn, classe }) {
@@ -81,6 +93,15 @@
       const resultat = await rpc("mlds_ouvrir", { p_cle: cle, p_classe: classe || null });
       ecrireSession({ cle, prenom: (prenom || "").trim() });
       return resultat;
+    },
+
+    /** Ouvre le dossier d'un élève du pôle (nom + prénom, sans date de naissance).
+     *  La clé est fournie par le serveur : le même élève retrouve le même dossier sur tous les postes. */
+    async ouvrirSessionPole({ nom, prenom }) {
+      if (!disponible()) throw new Error("L'historique en ligne n'est pas disponible sur cet appareil.");
+      const res = await rpc("mlds_ouvrir_pole", { p_nom: nom || "", p_prenom: prenom || "" });
+      ecrireSession({ cle: res.cle, prenom: res.prenom || (prenom || "").trim(), pole: true });
+      return res;
     },
 
     /** Recharge l'historique de la session en cours. */
@@ -153,10 +174,11 @@
             '<div class="mlds-actions">' +
             (opt.onHistorique ? '<button type="button" class="mlds-btn mlds-btn-principal" data-act="historique"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Mon historique</button>' : "") +
             '<button type="button" class="mlds-btn" data-act="changer"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Changer d\'élève</button>' +
-            '<button type="button" class="mlds-btn mlds-btn-danger" data-act="effacer"><i class="fa-solid fa-trash" aria-hidden="true"></i> Effacer mon historique</button>' +
+            (s.pole ? "" : '<button type="button" class="mlds-btn mlds-btn-danger" data-act="effacer"><i class="fa-solid fa-trash" aria-hidden="true"></i> Effacer mon historique</button>') +
             '</div><p class="mlds-etat" role="status" aria-live="polite"></p></section>';
           conteneur.querySelector('[data-act="changer"]').addEventListener("click", () => { MLDSCloud.deconnecter(); });
-          conteneur.querySelector('[data-act="effacer"]').addEventListener("click", async () => {
+          const bEff = conteneur.querySelector('[data-act="effacer"]');
+          if (bEff) bEff.addEventListener("click", async () => {
             if (!window.confirm("Effacer pour toujours ton historique ? Cette action est définitive.")) return;
             const etat = conteneur.querySelector(".mlds-etat");
             try { await MLDSCloud.effacer(); } catch (e) { etat.textContent = "Impossible d'effacer pour le moment : " + e.message; }
@@ -165,7 +187,16 @@
           if (bh) bh.addEventListener("click", opt.onHistorique);
           return;
         }
-        conteneur.innerHTML =
+        const pole = modePole();
+        conteneur.innerHTML = pole ?
+          '<section class="mlds-id" aria-labelledby="mlds-id-titre">' +
+          '<h2 id="mlds-id-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Pôle : identifie-toi pour garder ta progression</h2>' +
+          '<p>Écris ton prénom et ton nom, comme sur la liste de la classe. Tes ateliers et ton positionnement sont enregistrés pour suivre tes progrès.</p>' +
+          '<form class="mlds-form" novalidate>' +
+          champ("mlds-prenom", "Prénom", "text", 'autocomplete="off" required') +
+          champ("mlds-nom", "Nom", "text", 'autocomplete="off" required') +
+          '<button type="submit" class="mlds-btn mlds-btn-principal"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Commencer</button>' +
+          '</form><p class="mlds-etat" role="status" aria-live="polite"></p></section>' :
           '<section class="mlds-id" aria-labelledby="mlds-id-titre">' +
           '<h2 id="mlds-id-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Retrouve ton historique</h2>' +
           '<p>C\'est facultatif. Avec ton prénom, ton nom et ta date de naissance, tes résultats sont gardés et tu les retrouves sur n\'importe quel ordinateur. Sans ça, tu travailles normalement : rien n\'est enregistré.</p>' +
@@ -189,7 +220,10 @@
           etat.textContent = "Recherche de ton dossier…";
           try {
             const classeEl = form.querySelector("#mlds-classe");
-            const res = await MLDSCloud.ouvrirSession({
+            const res = pole ? await MLDSCloud.ouvrirSessionPole({
+              nom: form.querySelector("#mlds-nom").value,
+              prenom: form.querySelector("#mlds-prenom").value
+            }) : await MLDSCloud.ouvrirSession({
               nom: form.querySelector("#mlds-nom").value,
               prenom: form.querySelector("#mlds-prenom").value,
               ddn: form.querySelector("#mlds-ddn").value,

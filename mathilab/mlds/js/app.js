@@ -8,6 +8,9 @@ const STORAGE_KEY = "mlds_dossiers_v1";
 const cloud = window.MLDSCloud || null; // historique en ligne (js/historique.js), facultatif
 let syncTimer = null;
 
+const poleCourant = () => Boolean(cloud && (cloud.modePole() || cloud.estPole(state.eleve.classe)));
+const jeuxTraces = new Set(); // un jeu n'est enregistré qu'une fois par séance
+
 const state = {
   view: "parcours",  // parcours | jeux
   jeuOuvert: null,   // null | "expressions" | "calcul" | "memoire"
@@ -19,6 +22,7 @@ const state = {
   ddn: "",        // date de naissance : jamais stockée en local, sert seulement à retrouver le dossier en ligne
   cloudMsg: ""
 };
+if (cloud && cloud.modePole()) state.eleve.classe = "POLE";
 
 // ---------------------------------------------------------------- Storage --
 function loadDossiers() {
@@ -269,7 +273,9 @@ function renderIdentite() {
       <p class="module-meta">Facultatif. Les modules du parcours complémentaire s'appuient sur des jeux en ligne et des activités papier tirés du livret de vacances 3e et de jeux de référence.</p>
     </div>
     ${
-      cloud && cloud.disponible()
+      cloud && cloud.disponible() && poleCourant()
+        ? `<p class="cloud-aide">Classe du pôle : écris ton prénom et ton nom comme sur la liste de la classe. Ton positionnement, tes ateliers et tes modules réalisés sont enregistrés pour suivre ta progression, sur n'importe quel ordinateur. Les notes de suivi restent sur cet ordinateur.</p>`
+        : cloud && cloud.disponible()
         ? `<div class="row">
       <div class="field">
         <label for="ddn">Date de naissance (pour retrouver ton dossier en ligne)</label>
@@ -302,7 +308,28 @@ function renderIdentite() {
     }
     const message = section.querySelector("#cloud-message");
 
-    if (cloud && cloud.disponible() && state.ddn) {
+    if (poleCourant()) {
+      // Élèves du pôle : le suivi est obligatoire, on ne démarre pas sans dossier en ligne.
+      if (!state.eleve.prenom || !state.eleve.nom) {
+        message.textContent = "Renseigne ton prénom ET ton nom.";
+        return;
+      }
+      if (!cloud.disponible()) {
+        message.textContent = "L'historique en ligne n'est pas disponible sur cet appareil : demande à ton professeur.";
+        return;
+      }
+      state.eleve.classe = "POLE";
+      message.textContent = "Recherche de ton dossier…";
+      try {
+        const res = await cloud.ouvrirSessionPole({ nom: state.eleve.nom, prenom: state.eleve.prenom });
+        state.eleve.prenom = res.prenom || state.eleve.prenom;
+        const restaure = restaurerDepuisCloud(res);
+        state.cloudMsg = restaure ? "Dossier retrouvé : on reprend où tu t'étais arrêté(e)." : "Dossier du pôle ouvert : ta progression est enregistrée.";
+      } catch (e) {
+        message.textContent = e.message || "Connexion impossible pour le moment. Réessaie dans un instant.";
+        return;
+      }
+    } else if (cloud && cloud.disponible() && state.ddn) {
       if (!state.eleve.prenom || !state.eleve.nom) {
         message.textContent = "Pour l'historique en ligne, renseigne ton prénom ET ton nom.";
         return;
@@ -348,6 +375,13 @@ function renderIdentite() {
       const id = e.target.value;
       if (!id) return;
       const d = dossiers[id];
+      if (cloud && (cloud.modePole() || cloud.estPole(d.eleve.classe))) {
+        // Pôle : on repasse par la connexion en ligne pour que le travail soit tracé.
+        state.eleve = Object.assign({ complementaire: false }, d.eleve, { classe: "POLE" });
+        state.cloudMsg = "Pôle : clique sur « Commencer le positionnement » pour te reconnecter à ton dossier.";
+        render();
+        return;
+      }
       if (cloud && cloud.session()) cloud.deconnecter(); // un dossier local n'est jamais synchronisé avec la session d'un autre élève
       state.dossierId = id;
       state.eleve = Object.assign({ complementaire: false }, d.eleve);
@@ -513,6 +547,10 @@ function ouvrirJeu(id) {
   if (typeof JEUX_RENDERERS === "undefined" || !JEUX_RENDERERS[id]) return false;
   state.view = "jeux";
   state.jeuOuvert = id;
+  if (cloud && cloud.session() && !jeuxTraces.has(id)) {
+    jeuxTraces.add(id);
+    cloud.enregistrer("module", "jeu-" + id, "Jeu : " + id, undefined, undefined, { type: "jeu" });
+  }
   render();
   window.scrollTo(0, 0);
   return true;
