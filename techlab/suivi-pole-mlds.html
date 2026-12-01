@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suivi du pôle (MLDS) — TechLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="css/techlab.css">
+  <style>
+    .pole-grille { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .pole-carte { border: 1px solid #b8c7da; border-radius: 10px; padding: 14px 16px; background: #fff; color: #14213d; }
+    .pole-carte h2 { margin: 0 0 4px; font-size: 1.15rem; }
+    .pole-meta { margin: 0 0 10px; font-size: .9rem; color: #3a4a63; }
+    .pole-carte table { width: 100%; border-collapse: collapse; font-size: .9rem; margin: 6px 0 10px; }
+    .pole-carte th, .pole-carte td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #dde5ef; }
+    .pole-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .8rem; font-weight: 700; }
+    .pole-ok { background: #d6f0dc; color: #14532d; } .pole-non { background: #fde2e2; color: #7f1d1d; }
+    .pole-prog { font-weight: 700; }
+    .pole-barre { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #e5ebf3; margin: 2px 0 6px; }
+    .pole-barre span { display: block; }
+    .pole-vert { background: #2e9e57; } .pole-orange { background: #e8a33c; } .pole-rouge { background: #d9534f; }
+  </style>
+</head>
+<body class="alertes">
+  <header class="entete">
+    <a class="logo" href="index.html" aria-label="TechLab, accueil">
+      <span class="logo-icone"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i></span>
+      <span class="logo-texte"><span class="tech">Tech</span><span class="lab">Lab</span></span>
+    </a>
+    <a class="retour" href="index.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Accueil TechLab</a>
+  </header>
+  <main>
+    <h1><i class="fas fa-route" aria-hidden="true"></i> Suivi du pôle — parcours MLDS</h1>
+    <p class="sous-titre">Positionnement, ateliers et modules des élèves de la classe « POLE ». Réservé aux comptes enseignants.</p>
+    <div id="app"><p class="vide">Chargement…</p></div>
+  </main>
+  <script type="module" src="js/suivi-pole-mlds.js"></script>
+</body>
+</html>
