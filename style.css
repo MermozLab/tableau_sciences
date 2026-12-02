@@ -56,6 +56,23 @@ html, body {
     font-size: 22px;
 }
 
+/* Menu verrouillé tant que l'élève n'est pas identifié */
+.menu.menu--verrouille {
+    filter: grayscale(1);
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+#home-message .ie-verrou {
+    margin: 0 0 8px;
+    font-weight: 700;
+    color: #9b1c1c;
+}
+
+#home-message .ie-verrou[hidden] {
+    display: none;
+}
+
 /* =============================== */
 /* SOUS-MENU */
 /* =============================== */
@@ -561,7 +578,9 @@ html, body {
     background: #eaf3fb;
 }
 
+.identite-eleve[hidden],
+.identite-eleve__champs[hidden] { display: none; }
+
 @media print {
     .identite-eleve { display: none; }
 }
-
