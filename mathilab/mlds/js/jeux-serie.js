@@ -614,6 +614,112 @@
     return it;
   };
 
+
+  // --- Troisième vague : calcul littéral (2), Thalès (2), trigonométrie, arithmétique -----------
+  const estPremier = (n) => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+  const facteursPremiers = (n) => { const f = {}; let m = n; for (let d = 2; d * d <= m; d++) while (m % d === 0) { f[d] = (f[d] || 0) + 1; m /= d; } if (m > 1) f[m] = (f[m] || 0) + 1; return f; };
+  const ecritureFacteurs = (f) => Object.keys(f).map(Number).sort((a, b) => a - b).map((p) => (f[p] > 1 ? p + sup(f[p]) : String(p))).join(" × ");
+
+  /** Calcul littéral (2) : factoriser, traduire en expression, programmes de calcul. */
+  GEN.litteral2 = () => {
+    const it = [];
+    for (let i = 0; i < 2; i++) {
+      const k = rnd(2, 6), a = rnd(1, 5), b = rnd(1, 9);
+      it.push(qcm(`Factorise ${lin(k * a, k * b)} en mettant ${k} en facteur.`, `${k}(${lin(a, b)})`, [`${k}(${lin(k * a, k * b)})`, `${k}(${lin(a, k * b)})`, `${k}(${lin(k * a, b)})`],
+        `${k} est un facteur commun : ${k} × ${fmt(a === 1 ? 1 : a)}x et ${k} × ${b}. Vérifie en redéveloppant : ${k}(${lin(a, b)}) = ${lin(k * a, k * b)}.`, "Cherche un nombre qui divise les deux termes, puis vérifie en redéveloppant."));
+    }
+    const traduire = [
+      () => { const n = rnd(3, 9); return qcm(`Un cahier coûte x €. Quel est le prix de ${n} cahiers ?`, `${n}x`, [`x + ${n}`, `x ÷ ${n}`, `${n} − x`], `${n} fois le prix d’un cahier : ${n} × x.`, "Plusieurs articles au même prix : on multiplie."); },
+      () => { const m = pick([10, 15, 20]), q = pick([2, 3, 4]); return qcm(`Un forfait coûte ${m} € par mois plus ${q} € par Go utilisé. On note x le nombre de Go. Quel est le prix du mois ?`, `${m} + ${q}x`, [`${m}x + ${q}`, `${m + q}x`, `${m} × ${q} + x`], `Une part fixe (${m} €) plus ${q} € pour chaque Go : ${m} + ${q}x.`, "Qu’est-ce qui est fixe ? Qu’est-ce qui dépend de x ?"); },
+      () => { const k = rnd(2, 9); return qcm(`Léa a x ans. Sa sœur a ${k} ans de plus qu’elle. Quel est l’âge de sa sœur ?`, `x + ${k}`, [`x − ${k}`, `${k}x`, `${k} − x`], `« ${k} ans de plus » : on ajoute ${k} à x.`, "« De plus » veut dire qu’on ajoute."); },
+      () => it_perimetre()
+    ];
+    const it_perimetre = () => qcm("Un carré a un côté de x cm. Quel est son périmètre ?", "4x", ["x + 4", "x²", "2x"], "Un carré a 4 côtés égaux : 4 × x.", "Combien un carré a-t-il de côtés égaux ?");
+    melange(traduire).slice(0, 2).forEach((f) => it.push(f()));
+    const m = rnd(2, 6), a = rnd(2, 9);
+    it.push(Math.random() < 0.5
+      ? qcm(`Programme de calcul : « Pense à un nombre x, multiplie-le par ${m}, puis ajoute ${a}. » Quelle expression obtient-on ?`, `${m}x + ${a}`, [`${m}(x + ${a})`, `${m + a}x`, `x + ${m * a}`], `x × ${m} donne ${m}x, puis on ajoute ${a}.`, "Suis le programme dans l’ordre, étape par étape.")
+      : qcm(`Programme de calcul : « Pense à un nombre x, ajoute ${a}, puis multiplie le résultat par ${m}. » Quelle expression obtient-on ?`, `${m}(x + ${a})`, [`${m}x + ${a}`, `${a}(x + ${m})`, `x + ${a} × ${m}`], `On ajoute d’abord : x + ${a}, puis on multiplie tout le résultat : ${m}(x + ${a}). Les parenthèses sont indispensables.`, "Quand on multiplie tout le résultat, il faut des parenthèses."));
+    const x = rnd(2, 9), mm = rnd(2, 6), aa = rnd(2, 9);
+    it.push(num(`Programme de calcul : « Pense à ${x}, multiplie-le par ${mm}, puis ajoute ${aa}. » Quel est le résultat ?`, x * mm + aa, { indice: "Fais les opérations dans l’ordre du programme.", expl: `${x} × ${mm} = ${x * mm}, puis + ${aa} = ${x * mm + aa}.` }));
+    return it;
+  };
+
+  /** Thalès (2) : ombres et maquettes. */
+  GEN.thales2 = () => {
+    const it = [];
+    const ombre = () => { const rap = pick([2, 3, 4, 5]), o1 = pick([2, 3, 4]), h1 = pick([1.5, 2, 1, 1.2]); return { rap, o1, h1, o2: o1 * rap, H: arrondi(h1 * rap, 2) }; };
+    let o = ombre();
+    it.push(num(`À midi, un bâton de ${fmt(o.h1)} m projette une ombre de ${o.o1} m. Au même moment, un arbre projette une ombre de ${o.o2} m. Quelle est la hauteur de l’arbre ?`, o.H, { unite: "m", indice: "Les rayons du soleil sont parallèles : les deux triangles sont en situation de Thalès.", expl: `Rapport des ombres : ${o.o2} ÷ ${o.o1} = ${o.rap}. Hauteur : ${fmt(o.h1)} × ${o.rap} = ${fmt(o.H)} m.` }));
+    o = ombre();
+    it.push(num(`Un poteau de ${fmt(o.h1)} m projette une ombre de ${o.o1} m. Un immeuble projette au même moment une ombre de ${o.o2} m. Quelle est sa hauteur ?`, o.H, { unite: "m", indice: "Hauteur / ombre est la même pour les deux.", expl: `${o.o2} ÷ ${o.o1} = ${o.rap}, donc ${fmt(o.h1)} × ${o.rap} = ${fmt(o.H)} m.` }));
+    const k = pick([2, 3, 4]), a = rnd(2, 5), c = rnd(2, 6);
+    it.push(num(`(MN) // (BC). AM = ${a} cm, AB = ${a * k} cm, AN = ${c} cm. Quelle est la longueur AC ?`, c * k, { unite: "cm", meta: { k, a, m: c }, indice: "AM/AB = AN/AC. Cherche le rapport entre AB et AM.", expl: `AB ÷ AM = ${k}, donc AC = ${c} × ${k} = ${c * k} cm.` }));
+    const E = pick([20, 25, 50]), H = pick([2, 3, 4]);
+    it.push(num(`Une maquette est à l’échelle 1/${E}. Un bâtiment réel mesure ${H} m de haut. Quelle est la hauteur de la maquette en cm ?`, H * 100 / E, { unite: "cm", indice: `${H} m = ${H * 100} cm, puis divise par ${E}.`, expl: `${H * 100} ÷ ${E} = ${fmt(H * 100 / E)} cm.` }));
+    it.push(qcm("Pour utiliser le théorème de Thalès dans un triangle, quelle condition est indispensable ?", "Deux droites parallèles", ["Deux droites perpendiculaires", "Un triangle isocèle", "Deux triangles de même aire"], "Thalès s’utilise quand une droite est parallèle à un côté du triangle.", "Pense à la droite (MN) et au côté [BC]."));
+    it.push(qcm("(MN) // (BC) avec M sur [AB] et N sur [AC]. Quelle égalité est vraie ?", "AM/AB = MN/BC", ["AM/AB = BC/MN", "AM/MB = MN/BC", "AM/AN = AB/BC"], "Chaque rapport compare une longueur du petit triangle à la longueur correspondante du grand.", "Petit triangle en haut, grand triangle en bas de chaque rapport."));
+    return it;
+  };
+
+  /** Trigonométrie : choisir la bonne relation, calculer un côté ou un angle (calculatrice en degrés). */
+  GEN.trigo = () => {
+    const it = [];
+    const nom = () => pick([["E", "F", "G"], ["M", "N", "P"], ["R", "S", "T"], ["A", "B", "C"], ["K", "L", "Z"]]);
+    const noms = (P, Q, R) => ({ adj: P + Q, opp: Q + R, hyp: P + R });
+    const rel = (kind, P, Q, R) => {
+      const c = noms(P, Q, R), tous = [["adj", "hyp"], ["opp", "hyp"], ["opp", "adj"], ["hyp", "adj"], ["hyp", "opp"], ["adj", "opp"]];
+      const bonne = { cos: ["adj", "hyp"], sin: ["opp", "hyp"], tan: ["opp", "adj"] }[kind];
+      const t = (p) => `${kind} = ${c[p[0]]}/${c[p[1]]}`;
+      return qcm(`Le triangle ${P}${Q}${R} est rectangle en ${Q}. Pour l’angle en ${P}, quelle égalité est correcte ?`, t(bonne), tous.filter((p) => p.join() !== bonne.join()).map(t),
+        `Pour l’angle en ${P} : adjacent = [${c.adj}], opposé = [${c.opp}], hypoténuse = [${c.hyp}]. ${{ cos: "cos = adjacent ÷ hypoténuse", sin: "sin = opposé ÷ hypoténuse", tan: "tan = opposé ÷ adjacent" }[kind]}.`,
+        "Adjacent = côté qui touche l’angle (sans être l’hypoténuse). Opposé = côté en face de l’angle.");
+    };
+    const kinds = melange(["cos", "sin", "tan"]);
+    let [P, Q, R] = nom(); it.push(rel(kinds[0], P, Q, R));
+    [P, Q, R] = nom(); it.push(rel(kinds[1], P, Q, R));
+    const sc = pick([
+      ["Je connais l’hypoténuse et l’angle, je cherche le côté adjacent.", "le cosinus"],
+      ["Je connais l’hypoténuse et l’angle, je cherche le côté opposé.", "le sinus"],
+      ["Je connais le côté adjacent et l’angle, je cherche le côté opposé.", "la tangente"],
+      ["Je connais le côté opposé et l’hypoténuse, je cherche l’angle.", "le sinus"]
+    ]);
+    it.push(qcm(`${sc[0]} Quelle relation dois-je utiliser ?`, sc[1], ["le cosinus", "le sinus", "la tangente"].filter((x) => x !== sc[1]), "On choisit la relation qui contient les deux côtés concernés (ou le côté et l’angle).", "Écris : je connais …, je cherche …, donc j’utilise …"));
+    const ang = () => pick([20, 25, 30, 35, 40, 45, 50, 55, 60]), rad = (d) => d * Math.PI / 180;
+    let A1 = ang(), H = pick([8, 10, 12, 15, 20]);
+    it.push(num(`Dans un triangle rectangle, l’hypoténuse mesure ${H} cm et un angle aigu mesure ${A1}°. Quelle est la longueur du côté opposé à cet angle, arrondie au dixième ?`, Math.round(H * Math.sin(rad(A1)) * 10) / 10, { unite: "cm", tol: 0.05, meta: { op: "sin", H, ang: A1 }, indice: "sin = opposé ÷ hypoténuse, donc opposé = hypoténuse × sin(angle). Calculatrice en degrés.", expl: `${H} × sin(${A1}°) ≈ ${fmt(Math.round(H * Math.sin(rad(A1)) * 10) / 10)} cm.` }));
+    A1 = ang(); H = pick([8, 10, 12, 15, 20]);
+    it.push(num(`Dans un triangle rectangle, l’hypoténuse mesure ${H} cm et un angle aigu mesure ${A1}°. Quelle est la longueur du côté adjacent à cet angle, arrondie au dixième ?`, Math.round(H * Math.cos(rad(A1)) * 10) / 10, { unite: "cm", tol: 0.05, meta: { op: "cos", H, ang: A1 }, indice: "cos = adjacent ÷ hypoténuse, donc adjacent = hypoténuse × cos(angle).", expl: `${H} × cos(${A1}°) ≈ ${fmt(Math.round(H * Math.cos(rad(A1)) * 10) / 10)} cm.` }));
+    const [o, a] = pick([[3, 4], [5, 12], [6, 8], [4, 5], [7, 10], [9, 12]]);
+    it.push(num(`Dans un triangle rectangle, le côté opposé à l’angle α mesure ${o} cm et le côté adjacent ${a} cm. Quelle est la mesure de α, arrondie au degré ?`, Math.round(Math.atan(o / a) * 180 / Math.PI), { unite: "°", tol: 0.5, meta: { op: "atan", o, a }, indice: "tan α = opposé ÷ adjacent. Utilise la touche tan⁻¹ de la calculatrice, en degrés.", expl: `tan α = ${o}/${a} ≈ ${fmt(Math.round(o / a * 1000) / 1000)}, donc α ≈ ${Math.round(Math.atan(o / a) * 180 / Math.PI)}°.` }));
+    return it;
+  };
+
+  /** Arithmétique : divisibilité, nombres premiers, PGCD, décomposition. */
+  GEN.arith = () => {
+    const it = [];
+    const d = pick([3, 9, 4, 5]);
+    const crit = { 3: "la somme des chiffres est divisible par 3", 9: "la somme des chiffres est divisible par 9", 4: "le nombre formé par les deux derniers chiffres est divisible par 4", 5: "le chiffre des unités est 0 ou 5" };
+    let bonne, autres;
+    do { bonne = d * rnd(Math.ceil(100 / d), Math.floor(900 / d)); autres = []; while (autres.length < 3) { const x = rnd(100, 900); if (x % d !== 0 && !autres.includes(x)) autres.push(x); } } while (false);
+    it.push(qcm(`Quel nombre est divisible par ${d} ?`, String(bonne), autres.map(String), `${bonne} est divisible par ${d} : ${crit[d]}.`, `Critère de divisibilité par ${d} : ${crit[d]}.`));
+    const prem = pick([13, 17, 19, 23, 29, 31, 37, 41, 43, 47]), comp = melange([21, 27, 33, 39, 49, 51, 57, 63, 69, 77, 87, 91]).slice(0, 3);
+    it.push(qcm("Quel nombre est premier ?", String(prem), comp.map(String), `${prem} n’a que deux diviseurs : 1 et lui-même. Les autres ont un diviseur de plus (3, 7…).`, "Un nombre premier n’est divisible que par 1 et par lui-même."));
+    let g = pick([2, 3, 4, 5, 6, 7, 8, 9]), p1, q1;
+    do { p1 = rnd(2, 9); q1 = rnd(2, 9); } while (p1 === q1 || gcd(p1, q1) !== 1);
+    it.push(num(`Calcule le PGCD de ${g * p1} et ${g * q1}.`, g, { meta: { a: g * p1, b: g * q1 }, indice: "Cherche le plus grand nombre qui divise les deux (liste leurs diviseurs).", expl: `${g * p1} = ${g} × ${p1} et ${g * q1} = ${g} × ${q1} ; ${p1} et ${q1} n’ont pas d’autre diviseur commun que 1, donc le PGCD est ${g}.` }));
+    const n = pick([12, 18, 20, 24, 28, 30, 36]);
+    const divs = []; for (let k = 1; k <= n; k++) if (n % k === 0) divs.push(k);
+    it.push(num(`Combien le nombre ${n} a-t-il de diviseurs ?`, divs.length, { indice: "Cherche-les par paires : 1 × " + n + ", 2 × …", expl: `Les diviseurs de ${n} sont : ${divs.join(", ")}. Il y en a ${divs.length}.` }));
+    const m = pick([12, 18, 20, 24, 30, 36, 40, 45, 50, 60, 72, 75, 90, 100]), f = facteursPremiers(m), bon = ecritureFacteurs(f), plusPetit = Math.min(...Object.keys(f).map(Number));
+    const f2 = { ...f }; const premier = Object.keys(f2).map(Number)[0]; f2[premier] = f2[premier] + 1;
+    const f3 = { ...f }; const dernier = Object.keys(f3).map(Number).pop(); delete f3[dernier]; f3[dernier === 2 ? 3 : 2] = (f3[dernier === 2 ? 3 : 2] || 0) + 1;
+    it.push(qcm(`Décompose ${m} en produit de facteurs premiers.`, bon, [`${plusPetit} × ${m / plusPetit}`, ecritureFacteurs(f2), ecritureFacteurs(f3)], `${m} = ${bon}. Chaque facteur est un nombre premier.`, "Divise par 2 tant que c’est possible, puis par 3, puis par 5…"));
+    const [pp, qq] = (() => { let a, b; do { b = rnd(3, 9); a = rnd(1, b - 1); } while (gcd(a, b) !== 1); return [a, b]; })(), kk = rnd(3, 9);
+    it.push(frac(`Rends la fraction ${pp * kk}/${qq * kk} irréductible en utilisant le PGCD.`, pp * kk, qq * kk, `PGCD(${pp * kk}, ${qq * kk}) = ${kk}. On divise le haut et le bas par ${kk} : ${pp}/${qq}.`, "Divise le numérateur et le dénominateur par leur PGCD."));
+    return it;
+  };
+
   // ==========================================================================
   // CATALOGUE : un jeu par compétence
   // ==========================================================================
@@ -642,6 +748,10 @@
     { id: "s-equations-2", competence: "alg_equations", titre: "Chasse à l’erreur", sousTitre: "Équations : trouver l’erreur, vérifier, x des deux côtés", gen: GEN.equations2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
     { id: "s-pythagore-2", competence: "geo_pythagore", titre: "Pythagore à la calculatrice", sousTitre: "Résultats arrondis au dixième, choix de la bonne relation", gen: GEN.pythagore2, consigne: "Utilise la touche √ de ta calculatrice. Arrondis au dixième (virgule acceptée)." },
     { id: "s-fractions-2", competence: "num_fractions", titre: "Fractions : comparer et convertir", sousTitre: "Comparer, écrire en décimal et en pourcentage, fraction d’une quantité", gen: GEN.fractions2, consigne: "Réponds par un nombre, une fraction irréductible (3/4) ou choisis la bonne proposition." },
+    { id: "s-litteral-2", competence: "alg_calcul_litteral", titre: "Programmes de calcul", sousTitre: "Factoriser, traduire en expression, programmes de calcul", gen: GEN.litteral2, consigne: "Choisis la bonne écriture ou réponds par un nombre." },
+    { id: "s-thales-2", competence: "geo_thales", titre: "Ombres et maquettes", sousTitre: "Thalès en situation : ombres, échelles, maquettes", gen: GEN.thales2, consigne: "Réponds par un nombre (la virgule est acceptée) ou choisis la bonne proposition." },
+    { id: "s-trigonometrie", competence: "cmp_trigonometrie", titre: "Cosinus, sinus ou tangente ?", sousTitre: "Choisir la bonne relation, calculer un côté ou un angle", gen: GEN.trigo, consigne: "Mets ta calculatrice en mode degrés. Arrondis comme demandé." },
+    { id: "s-arithmetique", competence: "cmp_arithmetique", titre: "Diviseurs, premiers et PGCD", sousTitre: "Critères de divisibilité, nombres premiers, PGCD, décomposition", gen: GEN.arith, consigne: "Choisis la bonne proposition ou réponds par un nombre ou une fraction irréductible." },
     { id: "s-homothetie", competence: "cmp_homothetie", titre: "Photocopieuse magique", sousTitre: "Homothétie, agrandissement et réduction", gen: GEN.homothetie, consigne: "Réponds par un nombre ou choisis la bonne proposition." }
   ];
 
