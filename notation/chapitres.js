@@ -149,11 +149,11 @@
       const [{ data: man, error: errMan }, { data: aff, error: errAff }, { data: nman, error: errNman }] = await Promise.all([
         sb.from('notation_cotations_manuelles').select('*').eq('chapitre', chap.id),
         sb.from('notation_affectations').select('copie_id,composante').eq('chapitre', chap.id),
-        sb.from('notation_notes_manuelles').select('eleve_cle,composante,note_10').eq('chapitre', chap.id)
+        sb.from('notation_notes_manuelles').select('eleve_cle,composante,note_10,absent').eq('chapitre', chap.id)
       ]);
       state.manuel = new Map(); state.aff = new Map(); state.notesMan = new Map();
       if (errNman) state.erreurPm = state.erreurPm || ('Notes saisies à la main illisibles : ' + errNman.message);
-      else (nman || []).forEach(m => state.notesMan.set(`${m.eleve_cle}|${m.composante}`, Number(m.note_10)));
+      else (nman || []).forEach(m => state.notesMan.set(`${m.eleve_cle}|${m.composante}`, m.absent ? 'A' : Number(m.note_10)));
       if (!errMan) (man || []).forEach(m => state.manuel.set(`${m.eleve_cle}|${m.competence}`, m.valeur));
       if (!errAff) (aff || []).forEach(a => state.aff.set(a.copie_id, a.composante));
       state.horsConfig = await lireHorsConfig();
@@ -303,16 +303,20 @@
       }
       r.def = def;
       const saisie = state.notesMan.get(`${e.cle}|${def.id}`);
-      r.saisie = saisie != null && !Number.isNaN(saisie);
-      if (r.saisie) {
+      r.absent = saisie === 'A';                                // « A » : élève absent, composante non comptée
+      r.saisie = saisie != null && !r.absent && !Number.isNaN(saisie);
+      if (r.absent) {
+        r.note = null; r.complet = true; r.manque = 0; r.reste = '';
+        r.detail = 'absent (A) : composante non comptée dans la moyenne';
+      } else if (r.saisie) {
         const auto = r.note;
         r.note = saisie; r.complet = true; r.manque = 0; r.reste = '';
         r.detail = `note saisie à la main : ${fmt(saisie, 1)}/10` + (auto != null ? ` (calcul automatique : ${fmt(auto, 1)}/10)` : '');
       }
       const niveauOk = !def.niveaux.length || !e.niveau || def.niveaux.includes(e.niveau);
-      r.na = r.note == null && !niveauOk;                       // onglet / quiz d'une autre classe
-      r.facultatif = r.note == null && niveauOk && !def.requis;  // jamais « à faire »
-      r.compte = r.note != null || (niveauOk && def.requis);
+      r.na = r.note == null && !niveauOk && !r.absent;                       // onglet / quiz d'une autre classe
+      r.facultatif = r.note == null && niveauOk && !def.requis && !r.absent;  // jamais « à faire »
+      r.compte = r.note != null || (niveauOk && def.requis && !r.absent);
       if (!r.compte) { r.complet = true; r.reste = ''; }
       return r;
     });
@@ -362,6 +366,7 @@
   function cellule(c, e) {
     const cible = `${esc(e.cle)}|${esc(c.def.id)}`;
     const noteBtn = (txt, cls, titre) => `<button type="button" class="${cls}" data-note="${cible}" title="${titre}">${txt}</button>`;
+    if (c.absent) return `<td>${noteBtn('A', 'btn-note btn-absent', 'Absent — non compté dans la moyenne. Cliquer pour modifier')}</td>`;
     if (c.na) return `<td><span class="petit" title="Concerne une autre classe">— autre niveau</span></td>`;
     if (c.facultatif) return `<td>${noteBtn('facultatif', 'petit btn-note', 'Facultatif — cliquer pour saisir une note à la main')}</td>`;
     const valeur = c.note != null ? `<span class="note fait">${fmt(c.note, 1)}<small>/10</small></span>${c.saisie ? ' <span class="stylo" aria-hidden="true">✎</span>' : ''}` : '';
@@ -377,7 +382,7 @@
   }
 
   function ligneDetail(e, colspan) {
-    const li = e.res.comps.filter(c => c.compte || c.note != null).map(c => `<li><strong>${esc(c.def.libelle)}</strong> : ${c.detail}</li>`).join('');
+    const li = e.res.comps.filter(c => c.compte || c.note != null || c.absent).map(c => `<li><strong>${esc(c.def.libelle)}</strong> : ${c.detail}</li>`).join('');
     const co = CFG.competences.map(c => { const x = e.res.competences[c.code]; return `${esc(c.nom)} : ${x.avg == null ? 'non évalué' : fmt(x.avg, 2) + '/2'}${x.manuel ? ' (corrigé : ' + esc(libNiveau(x.niveau)) + ')' : ''}`; }).join(' · ');
     return `<tr class="detail"><td colspan="${colspan}"><ul>${li}</ul><p class="petit">Classe ${esc(NIVEAU_LIB[e.niveau] || 'non détectée')} — cotation moyenne par compétence : ${co}</p></td></tr>`;
   }
@@ -500,7 +505,7 @@
 
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
-      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés.${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
+      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
       : `<p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
@@ -545,11 +550,12 @@
     const [cle, comp] = cibleNote.split('|'); const e = state.eleves.find(x => x.cle === cle); if (!e) return;
     const def = state.chap.composantes.find(c => c.id === comp); const existante = state.notesMan.get(cibleNote);
     boite.innerHTML = `<div class="tete">${esc(e.nom)} — ${esc(def ? def.libelle : comp)}</div>
-      <label class="champ-note">Note sur 10
-        <input type="text" inputmode="decimal" id="note-saisie" autocomplete="off" placeholder="ex. 7,5" value="${existante != null ? esc(String(existante).replace('.', ',')) : ''}"></label>
+      <label class="champ-note">Note sur 10 (ou A si absent)
+        <input type="text" inputmode="decimal" id="note-saisie" autocomplete="off" placeholder="ex. 7,5 ou A" value="${existante != null ? esc(String(existante).replace('.', ',')) : ''}"></label>
       <p class="petit" id="note-erreur" role="alert" hidden></p>
       <div class="actions-note">
         <button type="button" data-note-action="ok" class="primaire">Enregistrer</button>
+        <button type="button" data-note-action="absent">Absent (A)</button>
         ${existante != null ? '<button type="button" data-note-action="suppr">Supprimer la saisie</button>' : ''}
         <button type="button" data-note-action="annuler">Annuler</button>
       </div>`;
@@ -559,22 +565,25 @@
     boite.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - boite.offsetHeight - 8)) + 'px';
     const champ = boite.querySelector('#note-saisie'); champ.focus(); champ.select();
   }
-  async function enregistrerNote(supprimer) {
+  async function enregistrerNote(supprimer, absent = false) {
     if (!cibleNote) return;
     const [cle, comp] = cibleNote.split('|'); const e = state.eleves.find(x => x.cle === cle); if (!e) return;
     const q = sb.from('notation_notes_manuelles'); let valeur = null;
     if (!supprimer) {
       const brut = boite.querySelector('#note-saisie').value.trim().replace(',', '.');
-      valeur = brut === '' ? NaN : Number(brut);
-      if (!Number.isFinite(valeur) || valeur < 0 || valeur > 10) {
-        const err = boite.querySelector('#note-erreur'); err.textContent = 'Saisissez un nombre entre 0 et 10.'; err.hidden = false; return;
+      if (absent || /^(a|abs|absent)$/i.test(brut)) { absent = true; valeur = 'A'; }
+      else {
+        valeur = brut === '' ? NaN : Number(brut);
+        if (!Number.isFinite(valeur) || valeur < 0 || valeur > 10) {
+          const err = boite.querySelector('#note-erreur'); err.textContent = 'Saisissez un nombre entre 0 et 10, ou A si l’élève est absent.'; err.hidden = false; return;
+        }
+        valeur = Math.round(valeur * 100) / 100;
       }
-      valeur = Math.round(valeur * 100) / 100;
     }
     const cible = cibleNote; fermerNote();
     const { error } = supprimer
       ? await q.delete().match({ eleve_cle: cle, chapitre: state.chap.id, composante: comp })
-      : await q.upsert({ eleve_cle: cle, chapitre: state.chap.id, composante: comp, note_10: valeur, eleve_nom: e.nom, updated_at: new Date().toISOString() }, { onConflict: 'eleve_cle,chapitre,composante' });
+      : await q.upsert({ eleve_cle: cle, chapitre: state.chap.id, composante: comp, note_10: absent ? null : valeur, absent, eleve_nom: e.nom, updated_at: new Date().toISOString() }, { onConflict: 'eleve_cle,chapitre,composante' });
     if (error) { setStatut('Enregistrement impossible : ' + error.message, true); return; }
     if (supprimer) state.notesMan.delete(cible); else state.notesMan.set(cible, valeur);
     e.res = calculer(e); rendre();
@@ -582,7 +591,7 @@
   boite.addEventListener('click', ev => {
     const a = ev.target.closest('[data-note-action]'); if (!a) return;
     const act = a.dataset.noteAction;
-    if (act === 'annuler') fermerNote(); else enregistrerNote(act === 'suppr');
+    if (act === 'annuler') fermerNote(); else enregistrerNote(act === 'suppr', act === 'absent');
   });
   boite.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'note-saisie') { ev.preventDefault(); enregistrerNote(false); } });
   document.addEventListener('click', ev => { if (!boite.hidden && !boite.contains(ev.target) && !ev.target.closest('[data-note]')) fermerNote(); });
@@ -640,7 +649,7 @@
     const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
     const nb = v => v == null ? '' : String(Math.round(v * 100) / 100).replace('.', ',');
     const tete = ['Élève', 'Classe', ...chap.composantes.map(d => `${d.libelle} /10`), 'Activités faites', 'Moyenne provisoire /20', 'Note /20 (reste = 0)', 'Reste à faire', ...CFG.competences.map(c => `${c.nom} (niveau)`)];
-    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => nb(c.note)), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
+    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => c.absent ? 'A' : nb(c.note)), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
     const csv = '\ufeff' + [tete, ...lignes].map(l => l.map(cell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

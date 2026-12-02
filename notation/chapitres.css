@@ -99,6 +99,8 @@ button.afaire:hover,button.afaire:focus-visible{background:var(--bleu-clair)}
 .btn-valeur{border-radius:6px;padding:.05rem .3rem}
 .btn-valeur:hover{background:var(--bleu-clair)}
 .btn-valeur.saisie{box-shadow:inset 0 0 0 1.5px var(--bleu)}
+.btn-absent{border-radius:6px;padding:.05rem .5rem;font-weight:700;color:var(--gris);background:#eceff3;box-shadow:inset 0 0 0 1.5px var(--gris)}
+.btn-absent:hover,.btn-absent:focus-visible{background:var(--bleu-clair);color:var(--bleu)}
 .btn-note:focus-visible{outline:3px solid #f6a800}
 .stylo{color:var(--bleu);font-size:.8rem}
 .menu-note{width:17rem;padding:.5rem}
