@@ -18,3 +18,13 @@
 .serie-bilan { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.25rem; }
 .serie-statut { font-size: 0.9rem; color: var(--ink-soft); min-height: 1.2em; }
 @media print { .serie-actions { display: none; } }
+
+/* Jeux conseillés (élèves du pôle) */
+.conseils { margin: 18px 0 22px; padding: 14px 18px; border: 2px solid #1b6ca8; border-radius: 10px; background: rgba(27, 108, 168, 0.06); }
+.conseils h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.conseils h3 { margin: 12px 0 4px; font-size: 1rem; color: #0d4f8a; }
+.conseils-ligne { margin: 8px 0; }
+.conseils-comp { margin: 0 0 4px; font-weight: 600; font-size: 0.95rem; }
+.conseils-jeux { display: flex; flex-wrap: wrap; gap: 8px; }
+.conseils-jeux button { padding: 6px 12px; font-size: 0.92rem; }
+@media print { .conseils { display: none; } }
