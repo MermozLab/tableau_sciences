@@ -1187,6 +1187,75 @@
     return section;
   }
 
+
+  // ==========================================================================
+  // JEUX CONSEILLÉS (élèves du pôle) : calculés à partir du POSITIONNEMENT INITIAL
+  // ==========================================================================
+  /**
+   * À partir des niveaux du premier positionnement ({ competence: "rouge"|"orange"|"vert" }),
+   * liste les compétences qui demandent le plus d’entraînement et les jeux associés.
+   * « aDecouvrir » = non maîtrisées (rouge), « aConsolider » = fragiles (orange).
+   * Aucun classement par score, aucun délai : l’élève choisit à son rythme.
+   */
+  function conseils(niveaux) {
+    const sortie = { aDecouvrir: [], aConsolider: [], maitrisees: 0, evaluees: 0 };
+    if (!niveaux || typeof PARCOURS_DATA === "undefined") return sortie;
+    PARCOURS_DATA.forEach((d) => d.competences.forEach((c) => {
+      const n = niveaux[c.id];
+      if (!n) return;
+      sortie.evaluees++;
+      if (n === "vert") { sortie.maitrisees++; return; }
+      const ids = [];
+      ["remobilisation", "consolidation"].forEach((t) => ((c.modules && c.modules[t] && c.modules[t].jeux) || []).forEach((id) => { if (!ids.includes(id)) ids.push(id); }));
+      ids.sort((a, b) => (b.startsWith("s-") ? 1 : 0) - (a.startsWith("s-") ? 1 : 0));
+      const jeux = ids.map((id) => (typeof JEUX_LISTE !== "undefined" ? JEUX_LISTE.find((j) => j.id === id) : null)).filter(Boolean).map((j) => ({ id: j.id, titre: j.titre }));
+      if (!jeux.length) return;
+      (n === "rouge" ? sortie.aDecouvrir : sortie.aConsolider).push({ id: c.id, label: c.label, jeux });
+    }));
+    return sortie;
+  }
+
+  /** Bloc « Des jeux pour toi » (élèves du pôle connectés). ouvrir(id) ouvre un jeu. Retourne null hors pôle. */
+  function blocConseils(ouvrir) {
+    const cloud = window.MLDSCloud || null;
+    const session = cloud && cloud.session ? cloud.session() : null;
+    if (!session || !session.pole) return null;
+    const sec = el("section", "conseils");
+    sec.setAttribute("aria-labelledby", "conseils-titre");
+    sec.innerHTML = `<h2 id="conseils-titre">🎯 Des jeux pour toi, à ton rythme</h2>`;
+    const corps = el("div", "conseils-corps", "<p>Je cherche les jeux qui te conviennent…</p>");
+    sec.appendChild(corps);
+    cloud.positionnementInitial().then((init) => {
+      corps.innerHTML = "";
+      if (!init || !init.niveaux) {
+        corps.appendChild(el("p", "", "Fais d’abord ton positionnement : je te proposerai ensuite les jeux qui correspondent à ce que tu veux travailler."));
+        return;
+      }
+      const c = conseils(init.niveaux);
+      const date = new Date(init.date);
+      const quand = isNaN(date) ? "" : " du " + date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+      corps.appendChild(el("p", "", `Ces jeux correspondent aux compétences qui demandaient le plus d’entraînement à ton premier positionnement${echap(quand)}. Choisis ceux que tu veux, dans l’ordre que tu veux : il n’y a ni note ni limite de temps.`));
+      const groupe = (titre, liste) => {
+        if (!liste.length) return;
+        const g = el("div", "conseils-groupe");
+        g.appendChild(el("h3", "", echap(titre)));
+        liste.forEach((comp) => {
+          const ligne = el("div", "conseils-ligne");
+          ligne.appendChild(el("p", "conseils-comp", echap(comp.label)));
+          const btns = el("div", "conseils-jeux");
+          comp.jeux.forEach((j) => btns.appendChild(bouton("🎲 " + j.titre, "secondary", () => ouvrir(j.id))));
+          ligne.appendChild(btns);
+          g.appendChild(ligne);
+        });
+        corps.appendChild(g);
+      };
+      groupe("À découvrir en premier", c.aDecouvrir);
+      groupe("Pour consolider", c.aConsolider);
+      if (!c.aDecouvrir.length && !c.aConsolider.length) corps.appendChild(el("p", "", "Bravo : toutes les compétences évaluées étaient déjà maîtrisées. Tu peux jouer pour le plaisir !"));
+    });
+    return sec;
+  }
+
   // ==========================================================================
   // ENREGISTREMENT ET RATTACHEMENT AUX MODULES
   // ==========================================================================
@@ -1210,5 +1279,5 @@
     });
   }
 
-  window.MLDS_SERIE = { JEUX_SERIE, GEN, verifier, parseNum, fmt, reponseTexte, decimal, reduire };
+  window.MLDS_SERIE = { JEUX_SERIE, GEN, conseils, blocConseils, verifier, parseNum, fmt, reponseTexte, decimal, reduire };
 })();

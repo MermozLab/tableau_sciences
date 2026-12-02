@@ -29,6 +29,8 @@
       .replace(/[^a-z]/g, "");
   }
 
+  let cacheInitial = null; // { cle, valeur } : positionnement initial déjà lu
+
   /** Classe « pôle » : identification par nom + prénom, vérifiée côté serveur (liste de la classe POLE). */
   function estPole(classe) { return normaliser(classe) === "pole"; }
   /** Lien dédié au pôle : …/mlds/index.html?pole=1 (ou ?classe=pole). */
@@ -102,6 +104,20 @@
       const res = await rpc("mlds_ouvrir_pole", { p_nom: nom || "", p_prenom: prenom || "" });
       ecrireSession({ cle: res.cle, prenom: res.prenom || (prenom || "").trim(), pole: true });
       return res;
+    },
+
+    /** Premier positionnement noté de l'élève du pôle connecté : { date, niveaux } ou null (mis en cache). */
+    async positionnementInitial() {
+      const s = lireSession();
+      if (!s || !s.pole || !disponible()) return null;
+      if (cacheInitial && cacheInitial.cle === s.cle && cacheInitial.valeur) return cacheInitial.valeur;
+      try {
+        const v = await rpc("mlds_initial", { p_cle: s.cle });
+        cacheInitial = { cle: s.cle, valeur: v || null };
+        return v || null;
+      } catch (e) {
+        return null;
+      }
     },
 
     /** Recharge l'historique de la session en cours. */

@@ -135,16 +135,20 @@ function render() {
   const main = document.createElement("main");
   main.className = "main";
   if (state.view === "jeux") {
-    main.appendChild(
-      renderJeuxSection(state.jeuOuvert, (id) => {
-        state.jeuOuvert = id;
-        render();
-      })
-    );
+    const sec = renderJeuxSection(state.jeuOuvert, (id) => {
+      state.jeuOuvert = id;
+      render();
+    });
+    main.appendChild(sec);
+    if (!state.jeuOuvert) ajouterConseils(sec, 2);
   } else {
     if (state.step === "identite") main.appendChild(renderIdentite());
     if (state.step === "positionnement") main.appendChild(renderPositionnement());
-    if (state.step === "plan") main.appendChild(renderPlan());
+    if (state.step === "plan") {
+      const plan = renderPlan();
+      main.appendChild(plan);
+      ajouterConseils(plan, 2);
+    }
   }
   app.appendChild(main);
 }
@@ -540,6 +544,15 @@ function renderLivret(livret) {
   `;
   details.appendChild(inner);
   return details;
+}
+
+/** Élèves du pôle : bloc « Des jeux pour toi » (calculé sur le premier positionnement), inséré après le titre et l'introduction. */
+function ajouterConseils(section, position) {
+  if (!cloud || !cloud.session() || !cloud.session().pole || !window.MLDS_SERIE) return;
+  const bloc = window.MLDS_SERIE.blocConseils((id) => ouvrirJeu(id));
+  if (!bloc) return;
+  const ref = section.children[position] || null;
+  section.insertBefore(bloc, ref);
 }
 
 /** Ouvre un jeu (onglet « Jeux & activités »). Retourne false si le jeu n'existe pas. */
