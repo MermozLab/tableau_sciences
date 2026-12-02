@@ -249,5 +249,11 @@ export const JEUX_COMP = {
   "jeu-s-frequences-2": "don_frequences",
   "jeu-s-indicateurs-2": "don_indicateurs",
   "jeu-s-vocabulaire-2": "geo_vocabulaire",
+  "jeu-s-scientifique-2": "num_scientifique",
+  "jeu-s-perimetre-aire-2": "geo_perimetre_aire",
+  "jeu-s-equations-av": "cmp_equations",
+  "jeu-s-automatismes": "cmp_automatismes",
+  "jeu-s-raisonnement": "cmp_raisonnement",
+  "jeu-s-vocabulaire-math": "cmp_vocabulaire",
   "jeu-s-homothetie": "cmp_homothetie"
 };
