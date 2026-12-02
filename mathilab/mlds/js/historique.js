@@ -29,8 +29,6 @@
       .replace(/[^a-z]/g, "");
   }
 
-  let cacheInitial = null; // { cle, valeur } : positionnement initial déjà lu
-
   /** Classe « pôle » : identification par nom + prénom, vérifiée côté serveur (liste de la classe POLE). */
   function estPole(classe) { return normaliser(classe) === "pole"; }
   /** Lien dédié au pôle : …/mlds/index.html?pole=1 (ou ?classe=pole). */
@@ -40,6 +38,17 @@
       return q.get("pole") === "1" || estPole(q.get("classe"));
     } catch (e) { return false; }
   }
+
+  /** Identité validée sur l'accueil de Mermoz Lab (js/identification-eleve.js, localStorage « mermoz_eleve »). */
+  function identiteAccueil() {
+    try {
+      const e = JSON.parse(localStorage.getItem("mermoz_eleve") || "null");
+      if (e && e.nom && e.prenom) return { nom: String(e.nom), prenom: String(e.prenom), classe: String(e.classe || "") };
+    } catch (err) { /* stockage indisponible */ }
+    return null;
+  }
+  /** Repère « nom|prénom » normalisé : sert à vérifier que la session ouverte est bien celle de l'élève de l'accueil. */
+  function reperePersonne(nom, prenom) { return normaliser(nom) + "|" + normaliser(prenom); }
 
   async function calculerCle(nom, prenom, ddn) {
     const n = normaliser(nom);
@@ -87,13 +96,19 @@
     session: lireSession,
     estPole,
     modePole,
+    identiteAccueil,
+    /** Vrai si la session ouverte est celle de l'élève identifié sur l'accueil. */
+    correspond(identite) {
+      const s = lireSession();
+      return Boolean(s && s.qui && identite && s.qui === reperePersonne(identite.nom, identite.prenom));
+    },
 
     /** Ouvre (ou crée) le dossier de l'élève et renvoie { nouveau, historique, etats }. */
     async ouvrirSession({ nom, prenom, ddn, classe }) {
       if (!disponible()) throw new Error("L'historique en ligne n'est pas disponible sur cet appareil.");
       const cle = await calculerCle(nom, prenom, ddn);
       const resultat = await rpc("mlds_ouvrir", { p_cle: cle, p_classe: classe || null });
-      ecrireSession({ cle, prenom: (prenom || "").trim() });
+      ecrireSession({ cle, prenom: (prenom || "").trim(), qui: reperePersonne(nom, prenom) });
       return resultat;
     },
 
@@ -104,20 +119,6 @@
       const res = await rpc("mlds_ouvrir_pole", { p_nom: nom || "", p_prenom: prenom || "" });
       ecrireSession({ cle: res.cle, prenom: res.prenom || (prenom || "").trim(), pole: true });
       return res;
-    },
-
-    /** Premier positionnement noté de l'élève du pôle connecté : { date, niveaux } ou null (mis en cache). */
-    async positionnementInitial() {
-      const s = lireSession();
-      if (!s || !s.pole || !disponible()) return null;
-      if (cacheInitial && cacheInitial.cle === s.cle && cacheInitial.valeur) return cacheInitial.valeur;
-      try {
-        const v = await rpc("mlds_initial", { p_cle: s.cle });
-        cacheInitial = { cle: s.cle, valeur: v || null };
-        return v || null;
-      } catch (e) {
-        return null;
-      }
     },
 
     /** Recharge l'historique de la session en cours. */
@@ -170,11 +171,47 @@
 
     /** Construit le panneau « Retrouve ton historique » dans un conteneur. */
     monterPanneau(conteneur, options) {
-      const opt = Object.assign({ avecClasse: false, onConnecte: null, onHistorique: null }, options);
+      const opt = Object.assign({ avecClasse: false, depuisAccueil: false, onConnecte: null, onHistorique: null }, options);
 
       function champ(id, libelle, type, extra) {
         return '<div class="mlds-champ"><label for="' + id + '">' + libelle + '</label>' +
           '<input id="' + id + '" type="' + type + '" ' + (extra || "") + '></div>';
+      }
+
+      /** Élève déjà identifié sur l'accueil : nom et prénom préremplis, il confirme avec sa date de naissance. */
+      function dessinerConfirmation(accueil) {
+        conteneur.innerHTML =
+          '<section class="mlds-id" aria-labelledby="mlds-id-titre">' +
+          '<h2 id="mlds-id-titre"><i class="fa-solid fa-user-check" aria-hidden="true"></i> Bonjour ' + echapper(accueil.prenom) + ', confirme que c\'est bien toi</h2>' +
+          '<p>Ton prénom et ton nom viennent de l\'accueil de Mermoz Lab. Écris ta date de naissance pour ouvrir ton parcours individuel.</p>' +
+          '<form class="mlds-form" novalidate>' +
+          champ("mlds-prenom", "Prénom", "text", 'value="' + attr(accueil.prenom) + '" readonly') +
+          champ("mlds-nom", "Nom", "text", 'value="' + attr(accueil.nom) + '" readonly') +
+          champ("mlds-ddn", "Date de naissance", "date", "required") +
+          '<button type="submit" class="mlds-btn mlds-btn-principal"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Confirmer et ouvrir mon parcours</button>' +
+          '</form><p class="mlds-etat" role="status" aria-live="polite"></p>' +
+          '<p><a href="../../index.html">Ce n\'est pas moi : retour à l\'accueil de Mermoz Lab</a></p></section>';
+
+        const form = conteneur.querySelector("form");
+        const etat = conteneur.querySelector(".mlds-etat");
+        form.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const bouton = form.querySelector("button[type=submit]");
+          bouton.disabled = true;
+          etat.textContent = "Vérification…";
+          try {
+            const res = await MLDSCloud.ouvrirSession({
+              nom: accueil.nom,
+              prenom: accueil.prenom,
+              ddn: form.querySelector("#mlds-ddn").value,
+              classe: accueil.classe && accueil.classe !== "Autre_classe" ? accueil.classe : null
+            });
+            if (opt.onConnecte) opt.onConnecte(res);
+          } catch (e) {
+            etat.textContent = e.message || "Connexion impossible pour le moment. Réessaie dans un instant.";
+            bouton.disabled = false;
+          }
+        });
       }
 
       function dessiner() {
@@ -188,7 +225,7 @@
             '<section class="mlds-id mlds-id-ok" aria-label="Historique personnel">' +
             '<p class="mlds-bonjour"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <strong>Bonjour ' + echapper(s.prenom) + '.</strong> Ton historique est actif : tes résultats sont enregistrés.</p>' +
             '<div class="mlds-actions">' +
-            (opt.onHistorique ? '<button type="button" class="mlds-btn mlds-btn-principal" data-act="historique"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Mon historique</button>' : "") +
+            (opt.onHistorique ? '<button type="button" class="mlds-btn mlds-btn-principal" data-act="historique"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Mon bilan de progression</button>' : "") +
             '<button type="button" class="mlds-btn" data-act="changer"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Changer d\'élève</button>' +
             (s.pole ? "" : '<button type="button" class="mlds-btn mlds-btn-danger" data-act="effacer"><i class="fa-solid fa-trash" aria-hidden="true"></i> Effacer mon historique</button>') +
             '</div><p class="mlds-etat" role="status" aria-live="polite"></p></section>';
@@ -204,6 +241,8 @@
           return;
         }
         const pole = modePole();
+        const accueil = !pole && opt.depuisAccueil ? identiteAccueil() : null;
+        if (accueil) { dessinerConfirmation(accueil); return; }
         conteneur.innerHTML = pole ?
           '<section class="mlds-id" aria-labelledby="mlds-id-titre">' +
           '<h2 id="mlds-id-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Pôle : identifie-toi pour garder ta progression</h2>' +
@@ -264,6 +303,7 @@
     d.textContent = texte || "";
     return d.innerHTML;
   }
+  function attr(texte) { return echapper(texte).replace(/"/g, "&quot;"); }
 
   window.MLDSCloud = MLDSCloud;
 })();
