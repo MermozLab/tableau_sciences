@@ -720,6 +720,124 @@
     return it;
   };
 
+
+  // --- Quatrième vague : proportionnalité (2 jeux), fréquences, indicateurs, vocabulaire ------------
+  /** Proportionnalité (2) : reconnaître, compléter un tableau, TVA, vitesse. */
+  GEN.proportionnalite2 = () => {
+    const it = [];
+    const prop = ["Le prix de n baguettes à 0,90 € l’une", "La distance parcourue à vitesse constante selon la durée", "Le prix de n kilos de pommes au prix du kilo", "La quantité de farine selon le nombre de personnes d’une recette"];
+    const non = ["La taille d’un enfant selon son âge", "Le prix d’un forfait avec un abonnement fixe de 10 € plus 2 € par Go", "L’aire d’un carré selon la longueur de son côté", "L’âge de Paul selon l’âge de sa sœur"];
+    const bonneS = pick(prop);
+    it.push(qcm("Quelle situation est une situation de proportionnalité ?", bonneS, melange(non).slice(0, 3), "Dans une situation proportionnelle, si on double une quantité, l’autre double aussi.", "Si je double la quantité de départ, est-ce que l’autre double ?"));
+    const tableau = (oui) => {
+      const k = pick([2, 3, 4, 1.5, 2.5]), xs = melange([2, 4, 6, 8, 10]).slice(0, 3).sort((a, b) => a - b);
+      const ys = xs.map((x) => arrondi(x * k, 2));
+      if (!oui) ys[2] = ys[2] + pick([-2, -1, 1, 2]);
+      return qcm(`Ce tableau est-il un tableau de proportionnalité ? x : ${xs.join(" ; ")} — y : ${ys.map(fmt).join(" ; ")}`,
+        oui ? `Oui, le coefficient est ${fmt(k)}` : "Non, les quotients y ÷ x ne sont pas tous égaux",
+        oui ? ["Non, les quotients y ÷ x ne sont pas tous égaux", `Oui, le coefficient est ${fmt(k + 1)}`] : [`Oui, le coefficient est ${fmt(ys[0] / xs[0])}`, "Oui, car y augmente quand x augmente"],
+        oui ? `y ÷ x = ${fmt(k)} pour chaque colonne.` : `Les quotients valent ${xs.map((x, i) => fmt(Math.round(ys[i] / x * 100) / 100)).join(" ; ")} : ils ne sont pas tous égaux.`, "Calcule y ÷ x pour chaque colonne : le résultat doit être toujours le même.");
+    };
+    it.push(tableau(true), tableau(false));
+    const k = pick([1.5, 2.5, 3, 4]), xs = [pick([2, 4]), pick([6, 8]), pick([10, 12])];
+    it.push(num(`Tableau de proportionnalité : x vaut ${xs[0]} ; ${xs[1]} ; ${xs[2]} et y vaut ${fmt(xs[0] * k)} ; ${fmt(xs[1] * k)} ; ?. Quelle est la valeur qui manque ?`, arrondi(xs[2] * k, 2), { indice: `Cherche d’abord le coefficient : ${fmt(xs[0] * k)} ÷ ${xs[0]}.`, expl: `Coefficient : ${fmt(k)}. ${xs[2]} × ${fmt(k)} = ${fmt(xs[2] * k)}.` }));
+    const HT = pick([50, 80, 120, 150, 200]);
+    it.push(num(`Un article coûte ${HT} € hors taxe. La TVA est de 20 %. Quel est son prix TTC (toutes taxes comprises) ?`, arrondi(HT * 1.2, 2), { unite: "€", indice: "Ajouter 20 % revient à multiplier par 1,2.", expl: `${HT} × 1,2 = ${fmt(HT * 1.2)} €.` }));
+    const v = pick([40, 60, 80, 90]), t = pick([[2, "2 h"], [1.5, "1 h 30 min"], [2.5, "2 h 30 min"], [0.5, "30 min"]]);
+    it.push(num(`Un cycliste roule à ${v} km/h de façon constante. Quelle distance parcourt-il en ${t[1]} ?`, arrondi(v * t[0], 2), { unite: "km", indice: "Distance = vitesse × durée (la durée en heures).", expl: `${t[1]} = ${fmt(t[0])} h, donc ${v} × ${fmt(t[0])} = ${fmt(v * t[0])} km.` }));
+    return it;
+  };
+
+  /** Recette / courses (2) : prix au kilo, adapter, comparer, coût total. */
+  GEN.recette2 = () => {
+    const it = [];
+    const g = pick([200, 250, 300, 400]), pg = pick([1.5, 2, 3, 4.5]);
+    it.push(num(`${g} g de fromage coûtent ${fmt(pg * g / 100)} €. Quel est le prix d’un kilo ?`, arrondi(pg * g / 100 * 1000 / g, 2), { unite: "€", indice: "1 kg = 1 000 g : combien de fois la quantité de départ dans 1 000 g ?", expl: `1 000 ÷ ${g} = ${fmt(1000 / g)} fois, donc ${fmt(pg * g / 100)} × ${fmt(1000 / g)} = ${fmt(pg * 10)} €.` }));
+    const q = pick([[125, "farine"], [75, "sucre"], [250, "lait"]]), p6 = pick([[6, 18], [6, 9], [4, 10], [2, 6]]);
+    it.push(num(`Pour ${p6[0]} crêpes, il faut ${q[0]} ${q[1] === "lait" ? "mL" : "g"} de ${q[1]}. Quelle quantité faut-il pour ${p6[1]} crêpes ?`, arrondi(q[0] * p6[1] / p6[0], 2), { unite: q[1] === "lait" ? "mL" : "g", indice: `Cherche pour 1 crêpe : ${q[0]} ÷ ${p6[0]}.`, expl: `${q[0]} × ${p6[1]} ÷ ${p6[0]} = ${fmt(q[0] * p6[1] / p6[0])}.` }));
+    const q2 = pick([[200, "farine"], [120, "beurre"], [80, "sucre"], [400, "lait"]]), n = pick([2, 3, 6, 8]);
+    it.push(num(`Une recette pour 4 personnes demande ${q2[0]} ${q2[1] === "lait" ? "mL" : "g"} de ${q2[1]}. Quelle quantité faut-il pour ${n} personnes ?`, arrondi(q2[0] * n / 4, 2), { unite: q2[1] === "lait" ? "mL" : "g", indice: "Pour 1 personne, divise par 4.", expl: `${q2[0]} ÷ 4 = ${fmt(q2[0] / 4)} par personne, donc × ${n} = ${fmt(q2[0] * n / 4)}.` }));
+    const k1 = pick([1, 1.2, 1.5]), p1 = pick([3, 4, 5]), k2 = pick([0.5, 0.8, 1]), p2 = pick([6, 8, 10]);
+    it.push(num(`Pour un repas, on achète ${fmt(k1)} kg de légumes à ${p1} € le kilo et ${fmt(k2)} kg de fromage à ${p2} € le kilo. Quel est le coût total ?`, arrondi(k1 * p1 + k2 * p2, 2), { unite: "€", indice: "Calcule chaque achat, puis additionne.", expl: `${fmt(k1)} × ${p1} = ${fmt(k1 * p1)} € et ${fmt(k2)} × ${p2} = ${fmt(k2 * p2)} €, soit ${fmt(k1 * p1 + k2 * p2)} €.` }));
+    const A = { q: 250, p: pick([1.5, 2]) }, B = { q: 500, p: pick([2.5, 3.5]) };
+    const kgA = A.p * 1000 / A.q, kgB = B.p * 1000 / B.q;
+    if (Math.abs(kgA - kgB) < 0.01) B.p += 0.5;
+    const a = A.p * 1000 / A.q, b = B.p * 1000 / B.q;
+    it.push(qcm(`Un paquet de ${A.q} g coûte ${fmt(A.p)} € et un paquet de ${B.q} g coûte ${fmt(B.p)} €. Lequel est le moins cher au kilo ?`, a < b ? `Le paquet de ${A.q} g (${fmt(a)} €/kg)` : `Le paquet de ${B.q} g (${fmt(b)} €/kg)`,
+      [a < b ? `Le paquet de ${B.q} g (${fmt(b)} €/kg)` : `Le paquet de ${A.q} g (${fmt(a)} €/kg)`, "Ils coûtent pareil au kilo"], `Prix au kilo : ${fmt(a)} € pour le premier, ${fmt(b)} € pour le second.`, "Ramène chaque prix à 1 kg pour comparer."));
+    const pers = pick([[6, 3], [8, 2], [12, 3]]), qq = pick([240, 360, 480]);
+    it.push(num(`Pour ${pers[0]} personnes, il faut ${qq} g de riz. Quelle quantité faut-il pour ${pers[1]} personnes ?`, arrondi(qq * pers[1] / pers[0], 2), { unite: "g", indice: "Moins de personnes : moins de riz. Passe par 1 personne.", expl: `${qq} ÷ ${pers[0]} = ${fmt(qq / pers[0])} par personne, × ${pers[1]} = ${fmt(qq * pers[1] / pers[0])} g.` }));
+    return it;
+  };
+
+  /** Fréquences (2) : lire un tableau d’effectifs. */
+  GEN.frequences2 = () => {
+    const it = [];
+    const sujets = [["Couleur préférée", ["bleu", "vert", "rouge", "noir"]], ["Moyen de transport", ["bus", "vélo", "à pied", "voiture"]], ["Sport pratiqué", ["foot", "danse", "natation", "basket"]]];
+    const [titre, mods] = pick(sujets);
+    const tot = pick([20, 25, 50]);
+    let c; do { c = [rnd(2, tot / 2), rnd(2, tot / 2), rnd(2, tot / 2), 0]; c[3] = tot - c[0] - c[1] - c[2]; } while (c[3] < 2 || new Set(c).size < 4);
+    const tableau = `${titre} : ${mods.map((m, i) => `${m} ${c[i]}`).join(", ")}.`;
+    const pc = (i) => c[i] * 100 / tot;
+    it.push(num(`${tableau} Quel est l’effectif total ?`, tot, { indice: "Additionne tous les effectifs.", expl: `${c.join(" + ")} = ${tot}.` }));
+    const i = rnd(0, 3);
+    it.push(num(`${tableau} Quelle est la fréquence (en %) de « ${mods[i]} » ?`, pc(i), { unite: "%", indice: `Fréquence = effectif ÷ effectif total, puis × 100.`, expl: `${c[i]} ÷ ${tot} × 100 = ${fmt(pc(i))} %.` }));
+    const j = (i + 1) % 4;
+    it.push(num(`${tableau} Quelle est la fréquence (en écriture décimale) de « ${mods[j]} » ?`, arrondi(c[j] / tot, 4), { tol: 0.0005, indice: "Divise l’effectif de la modalité par l’effectif total.", expl: `${c[j]} ÷ ${tot} = ${fmt(c[j] / tot)}.` }));
+    const mx = c.indexOf(Math.max(...c));
+    it.push(qcm(`${tableau} Quelle modalité a la plus grande fréquence ?`, mods[mx], mods.filter((_, k) => k !== mx), `Le plus grand effectif (${c[mx]}) donne la plus grande fréquence.`, "Cherche le plus grand effectif."));
+    const N = pick([40, 50, 80, 100, 200]), pcn = pick([10, 20, 25, 30, 50]);
+    it.push(num(`Dans un sondage de ${N} personnes, ${pcn} % répondent « oui ». Combien de personnes cela représente-t-il ?`, N * pcn / 100, { indice: `${pcn} % de ${N} = ${N} × ${pcn} ÷ 100.`, expl: `${N} × ${pcn} ÷ 100 = ${fmt(N * pcn / 100)}.` }));
+    it.push(qcm("Quelle est la somme de toutes les fréquences d’une série ?", "100 % (ou 1)", ["10 %", "50 %", "Cela dépend de l’effectif total"], "Toutes les fréquences ensemble représentent l’ensemble des données : 100 %.", "Toutes les parts du camembert recollées ensemble forment le tout."));
+    return it;
+  };
+
+  /** Indicateurs (2) : quel indicateur choisir, médiane avec effectifs, moyenne pondérée, valeur manquante. */
+  GEN.indicateurs2 = () => {
+    const it = [];
+    it.push(qcm("On veut savoir quelle valeur partage la série en deux groupes de même effectif. Quel indicateur choisit-on ?", "La médiane", ["La moyenne", "L’étendue", "Le mode"], "La médiane sépare la série en deux moitiés : autant de valeurs en dessous qu’au-dessus.", "Pense à « la valeur du milieu »."));
+    it.push(qcm("On veut savoir quelle pointure de chaussures a été le plus souvent vendue. Quel indicateur choisit-on ?", "Le mode", ["La moyenne", "La médiane", "L’étendue"], "Le mode est la valeur qui revient le plus souvent.", "Cherche la valeur la plus fréquente."));
+    const med = () => { const n = 7, L = Array.from({ length: n }, () => rnd(5, 20)), S = [...L].sort((a, b) => a - b); return { L, S, m: S[3] }; };
+    const o = med();
+    it.push(num(`Notes de 7 élèves : ${o.L.join(" ; ")}. Quelle est la médiane ?`, o.m, { meta: { L: o.L }, indice: "Range les notes dans l’ordre croissant, puis prends celle du milieu.", expl: `Dans l’ordre : ${o.S.join(" ; ")}. La 4e valeur est ${o.m}.` }));
+    const notes = [8, 10, 12, 14], eff = [rnd(1, 4), rnd(2, 5), rnd(2, 5), rnd(1, 4)], T = eff.reduce((a, b) => a + b, 0), som = notes.reduce((a, n, i) => a + n * eff[i], 0);
+    it.push(num(`Notes d’une classe : ${eff.map((e, i) => `${e} élève${e > 1 ? "s" : ""} à ${notes[i]}`).join(", ")}. Quelle est la moyenne, arrondie au dixième ?`, arrondi(som / T, 1), { tol: 0.05, meta: { notes, eff }, indice: `Multiplie chaque note par son effectif, additionne, puis divise par ${T}.`, expl: `Somme : ${som}. ${som} ÷ ${T} ≈ ${fmt(arrondi(som / T, 1))}.` }));
+    let n1, n2, manque, cible;
+    do { n1 = rnd(8, 16); n2 = rnd(8, 16); manque = rnd(6, 18); cible = (n1 + n2 + manque) / 3; } while (!Number.isInteger(cible) || cible > 17);
+    it.push(num(`Léa a eu ${n1} et ${n2}. Quelle note doit-elle obtenir au prochain devoir pour avoir une moyenne de ${cible} sur 3 notes ?`, manque, { meta: { manque }, indice: `Le total à atteindre est ${cible} × 3.`, expl: `${cible} × 3 = ${cible * 3} ; ${cible * 3} − ${n1} − ${n2} = ${manque}.` }));
+    const sal = [1500, 1600, 1700, 1800, 9000];
+    it.push(qcm(`Salaires d’une petite entreprise : ${sal.map(fmt).join(" ; ")} €. Quel indicateur décrit le mieux un salaire « habituel » ?`, "La médiane (1700 €)", ["La moyenne (3120 €)", "L’étendue (7500 €)", "Le plus grand salaire"], "Un seul très gros salaire tire la moyenne vers le haut ; la médiane reste représentative.", "Un salaire très élevé change-t-il beaucoup la moyenne ? Et la médiane ?"));
+    return it;
+  };
+
+  /** Vocabulaire de géométrie (2) : figure mystère, notations, types d’angles. */
+  GEN.vocabulaire2 = () => {
+    const it = [];
+    const FIG = [
+      ["un carré", "quatre côtés de même longueur et quatre angles droits"],
+      ["un rectangle", "quatre angles droits et deux côtés voisins de longueurs différentes"],
+      ["un losange", "quatre côtés de même longueur mais aucun angle droit"],
+      ["un parallélogramme", "des côtés opposés parallèles deux à deux, aucun angle droit et deux côtés voisins de longueurs différentes"],
+      ["un triangle isocèle", "trois côtés dont exactement deux ont la même longueur"],
+      ["un triangle équilatéral", "trois côtés de même longueur"],
+      ["un triangle rectangle", "trois côtés et un angle droit"]
+    ];
+    melange(FIG).slice(0, 3).forEach(([nom, desc]) => it.push(qcm(`Quelle est la figure qui a : ${desc} ?`, nom, melange(FIG.filter((f) => f[0] !== nom)).slice(0, 3).map((f) => f[0]), `C’est ${nom} : ${desc}.`, "Compare les côtés puis les angles de chaque figure proposée.")));
+    const NOT = [
+      ["Comment note-t-on la droite qui passe par A et B ?", "(AB)", ["[AB]", "[AB)", "AB"]],
+      ["Comment note-t-on le segment d’extrémités A et B ?", "[AB]", ["(AB)", "[AB)", "(AB]"]],
+      ["Comment note-t-on la demi-droite d’origine A qui passe par B ?", "[AB)", ["(AB)", "[AB]", "(AB]"]],
+      ["Comment note-t-on la longueur du segment [AB] ?", "AB", ["(AB)", "[AB]", "[AB)"]],
+      ["Que signifie (d) // (d’) ?", "Les droites (d) et (d’) sont parallèles", ["Les droites (d) et (d’) sont perpendiculaires", "Les droites (d) et (d’) se coupent", "Les droites (d) et (d’) ont la même longueur"]],
+      ["Que signifie (d) ⊥ (d’) ?", "Les droites (d) et (d’) sont perpendiculaires", ["Les droites (d) et (d’) sont parallèles", "Les droites (d) et (d’) sont égales", "Les droites (d) et (d’) sont courbes"]]
+    ];
+    melange(NOT).slice(0, 2).forEach(([q, b, o]) => it.push(qcm(q, b, o, `La bonne écriture est : ${b}.`, "Crochets = bout fermé, parenthèses = pas de bout.")));
+    const deg = pick([25, 40, 60, 75, 90, 100, 120, 150, 180]);
+    const nomAngle = deg < 90 ? "aigu" : deg === 90 ? "droit" : deg < 180 ? "obtus" : "plat";
+    it.push(qcm(`Un angle de ${deg}° est…`, `un angle ${nomAngle}`, ["un angle aigu", "un angle droit", "un angle obtus", "un angle plat"].filter((x) => x !== `un angle ${nomAngle}`), `${deg}° ${deg < 90 ? "< 90°" : deg === 90 ? "= 90°" : deg < 180 ? "est entre 90° et 180°" : "= 180°"} : c’est un angle ${nomAngle}.`, "Compare avec l’angle droit (90°) et l’angle plat (180°)."));
+    return it;
+  };
+
   // ==========================================================================
   // CATALOGUE : un jeu par compétence
   // ==========================================================================
@@ -752,6 +870,11 @@
     { id: "s-thales-2", competence: "geo_thales", titre: "Ombres et maquettes", sousTitre: "Thalès en situation : ombres, échelles, maquettes", gen: GEN.thales2, consigne: "Réponds par un nombre (la virgule est acceptée) ou choisis la bonne proposition." },
     { id: "s-trigonometrie", competence: "cmp_trigonometrie", titre: "Cosinus, sinus ou tangente ?", sousTitre: "Choisir la bonne relation, calculer un côté ou un angle", gen: GEN.trigo, consigne: "Mets ta calculatrice en mode degrés. Arrondis comme demandé." },
     { id: "s-arithmetique", competence: "cmp_arithmetique", titre: "Diviseurs, premiers et PGCD", sousTitre: "Critères de divisibilité, nombres premiers, PGCD, décomposition", gen: GEN.arith, consigne: "Choisis la bonne proposition ou réponds par un nombre ou une fraction irréductible." },
+    { id: "s-proportionnalite-2", competence: "alg_proportionnalite", titre: "Proportionnel ou pas ?", sousTitre: "Reconnaître la proportionnalité, tableaux, TVA, vitesse", gen: GEN.proportionnalite2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
+    { id: "s-recette-2", competence: "tp_proportionnalite_recette", titre: "Au marché", sousTitre: "Prix au kilo, adapter une recette, comparer, coût total", gen: GEN.recette2, consigne: "Réponds par un nombre (la virgule est acceptée) ou choisis la bonne proposition." },
+    { id: "s-frequences-2", competence: "don_frequences", titre: "Lire un tableau d’effectifs", sousTitre: "Effectif total, fréquences, pourcentages", gen: GEN.frequences2, consigne: "Lis bien le tableau avant de répondre." },
+    { id: "s-indicateurs-2", competence: "don_indicateurs", titre: "Quel indicateur choisir ?", sousTitre: "Médiane, moyenne avec effectifs, valeur manquante", gen: GEN.indicateurs2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
+    { id: "s-vocabulaire-2", competence: "geo_vocabulaire", titre: "La figure mystère", sousTitre: "Figures, notations et types d’angles", gen: GEN.vocabulaire2, consigne: "Choisis la bonne proposition." },
     { id: "s-homothetie", competence: "cmp_homothetie", titre: "Photocopieuse magique", sousTitre: "Homothétie, agrandissement et réduction", gen: GEN.homothetie, consigne: "Réponds par un nombre ou choisis la bonne proposition." }
   ];
 
