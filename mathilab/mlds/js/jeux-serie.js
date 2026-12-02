@@ -1,0 +1,747 @@
+/**
+ * jeux-serie.js — Séries de jeux mathématiques « une compétence = un jeu ».
+ * À charger APRÈS game.js et game-complementaire.js (utilise gEscape, shuffle,
+ * JEUX_LISTE, JEUX_RENDERERS) et AVANT app.js. Utilise PARCOURS_DATA (data.js) pour
+ * rattacher chaque jeu aux modules de la compétence correspondante.
+ *
+ * 22 jeux : les 21 compétences du parcours de base + « Homothétie, agrandissement-
+ * réduction et Thalès » (parcours complémentaire). Les valeurs sont tirées au hasard
+ * à chaque partie ; chaque partie compte 6 questions et est enregistrée dans
+ * l’historique de l’élève (type « atelier », ref « jeu-<id> ») quand il est identifié.
+ * Les états sont distingués par une icône et un texte, jamais par la couleur seule.
+ * Les générateurs sont exposés dans window.MLDS_SERIE pour être testés.
+ */
+(function () {
+  "use strict";
+
+  // ==========================================================================
+  // OUTILS
+  // ==========================================================================
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const melange = (arr) => {
+    if (typeof shuffle === "function") return shuffle(arr);
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  };
+  const echap = (s) => (typeof gEscape === "function" ? gEscape(s) : String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
+  const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+  const arrondi = (n, d) => { const p = Math.pow(10, d === undefined ? 6 : d); return Math.round(n * p) / p; };
+
+  /** Écriture française : virgule décimale, vrai signe moins, espace fine entre milliers (≥ 5 chiffres). */
+  function fmt(n) {
+    const s = String(arrondi(n)).replace(".", ",");
+    const neg = s.startsWith("-");
+    const [ent, dec] = (neg ? s.slice(1) : s).split(",");
+    const g = ent.length > 4 ? ent.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") : ent;
+    return (neg ? "−" : "") + g + (dec ? "," + dec : "");
+  }
+  function parseNum(s) {
+    const t = String(s == null ? "" : s).replace(/[\s\u202f\u00a0]/g, "").replace(",", ".").replace("−", "-");
+    const m = t.match(/^-?\d+(\.\d+)?/);
+    return m ? Number(m[0]) : NaN;
+  }
+  const reduire = (n, d) => { const g = gcd(n, d) || 1; return [n / g, d / g]; };
+  const fracTxt = (n, d) => (d === 1 ? String(n) : n + "/" + d);
+  const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻" };
+  const sup = (e) => String(e).split("").map((c) => SUP[c]).join("");
+  /** a·x + b, avec les signes qui vont bien. */
+  function lin(a, b) {
+    const t = (a === 1 ? "" : a === -1 ? "−" : fmt(a)) + "x";
+    return b === 0 ? t : t + (b > 0 ? " + " + fmt(b) : " − " + fmt(-b));
+  }
+  /** Chaîne décimale de M × 10^k (M entier). */
+  function decimal(M, k) {
+    const s = String(M);
+    if (k >= 0) return fmt(Number(s + "0".repeat(k)));
+    const d = -k;
+    return d >= s.length ? "0," + "0".repeat(d - s.length) + s : s.slice(0, s.length - d) + "," + s.slice(s.length - d);
+  }
+
+  /** Question à choix : « bonne » + au plus 3 mauvaises réponses distinctes. */
+  function qcm(texte, bonne, autres, expl, indice) {
+    const vues = new Set([String(bonne)]);
+    const propres = [];
+    autres.forEach((a) => { const s = String(a); if (!vues.has(s)) { vues.add(s); propres.push(s); } });
+    return { type: "qcm", texte, bonne: String(bonne), autres: propres.slice(0, 3), expl, indice };
+  }
+  /** Question à réponse numérique (tol = écart accepté). */
+  function num(texte, reponse, opt) {
+    const o = opt || {};
+    return { type: "num", texte, reponse, tol: o.tol || 0, unite: o.unite || "", expl: o.expl, indice: o.indice, meta: o.meta };
+  }
+  /** Question à réponse fraction irréductible (ou nombre entier). */
+  function frac(texte, n, d, expl, indice) {
+    const [rn, rd] = reduire(n, d);
+    return { type: "frac", texte, n: rn, d: rd, reponse: rn / rd, expl, indice };
+  }
+
+  function verifier(item, saisie) {
+    if (item.type === "qcm") return { ok: saisie === item.bonne };
+    if (item.type === "num") {
+      const v = parseNum(saisie);
+      return { ok: !isNaN(v) && Math.abs(v - item.reponse) <= (item.tol || 1e-9) };
+    }
+    const t = String(saisie || "").replace(/[\s\u202f\u00a0]/g, "").replace("−", "-");
+    const m = t.match(/^(-?\d+)\/(\d+)$/);
+    if (m) {
+      const n = Number(m[1]), d = Number(m[2]);
+      if (!d) return { ok: false };
+      if (n * item.d !== item.n * d) return { ok: false };
+      const [rn, rd] = reduire(n, d);
+      if (rn !== n || rd !== d) return { ok: false, msg: "Ta fraction vaut la bonne valeur, mais elle peut encore être simplifiée." };
+      return { ok: true };
+    }
+    const v = parseNum(t);
+    return { ok: !isNaN(v) && /^-?\d+$/.test(t) && item.d === 1 && v === item.n };
+  }
+  const reponseTexte = (item) =>
+    item.type === "qcm" ? item.bonne : item.type === "num" ? fmt(item.reponse) + (item.unite ? " " + item.unite : "") : fracTxt(item.n, item.d);
+
+  // ==========================================================================
+  // GÉNÉRATEURS (un par compétence)
+  // ==========================================================================
+  const GEN = {};
+
+  // --- Algèbre ---------------------------------------------------------------
+  GEN.priorites = () => {
+    const it = [];
+    let a = rnd(2, 9), b = rnd(2, 9), c = rnd(2, 9), d = rnd(1, a);
+    it.push(num(`Calcule : ${a} + ${b} × ${c} − ${d}`, a + b * c - d, { indice: "La multiplication passe avant l’addition et la soustraction.", expl: `${b} × ${c} = ${b * c}, puis ${a} + ${b * c} − ${d} = ${a + b * c - d}.` }));
+    a = rnd(2, 8); b = rnd(2, 8); c = rnd(2, 6); d = rnd(1, 9);
+    it.push(num(`Calcule : (${a} + ${b}) × ${c} − ${d}`, (a + b) * c - d, { indice: "Les parenthèses passent avant tout le reste.", expl: `(${a} + ${b}) = ${a + b}, puis ${a + b} × ${c} = ${(a + b) * c}, puis − ${d}.` }));
+    a = rnd(3, 9); b = rnd(2, 9); c = rnd(2, 9); d = rnd(2, 9);
+    it.push(num(`Calcule : ${a} × ${b} − ${c} × ${d}`, a * b - c * d, { indice: "Fais les deux multiplications d’abord. Le résultat peut être négatif.", expl: `${a * b} − ${c * d} = ${a * b - c * d}.` }));
+    a = rnd(2, 9); b = rnd(2, 9); c = rnd(2, 9);
+    it.push(num(`Calcule : −${a} + ${b} − ${c}`, -a + b - c, { indice: "Pense à une ligne graduée : tu pars de −" + a + ".", expl: `−${a} + ${b} = ${-a + b}, puis − ${c} = ${-a + b - c}.` }));
+    a = rnd(2, 12); b = rnd(2, 9);
+    it.push(num(`Calcule : ${a} − (−${b})`, a + b, { indice: "Soustraire un nombre négatif revient à ajouter son opposé.", expl: `${a} − (−${b}) = ${a} + ${b} = ${a + b}.` }));
+    a = rnd(2, 9); b = rnd(2, 6); c = rnd(5, 12); d = rnd(1, 4);
+    it.push(num(`Calcule : ${a} + ${b} × (${c} − ${d})`, a + b * (c - d), { indice: "Parenthèses d’abord, puis la multiplication, puis l’addition.", expl: `(${c} − ${d}) = ${c - d}, ${b} × ${c - d} = ${b * (c - d)}, puis + ${a}.` }));
+    return it;
+  };
+
+  GEN.litteral = () => {
+    const it = [];
+    let k1 = rnd(2, 9), k2 = rnd(2, 9); while (k2 === k1 || k1 + k2 === k1 * k2) k2 = rnd(2, 9);
+    it.push(qcm(`Réduis : ${k1}x + ${k2}x`, `${k1 + k2}x`, [`${k1 * k2}x`, `${k1 + k2}x²`, `${k1 + k2}`], `${k1}x + ${k2}x = (${k1} + ${k2})x : on additionne les coefficients de x.`, "x représente un nombre : 3 fois ce nombre + 2 fois ce nombre, ça fait combien de fois ce nombre ?"));
+    const k3 = rnd(2, 9), c = rnd(2, 9);
+    it.push(qcm(`Réduis : ${k1}x + ${c} + ${k3}x`, `${k1 + k3}x + ${c}`, [`${k1 + k3 + c}x`, `${k1 + k3}x² + ${c}`, `${c}x + ${k1 + k3}`], "On regroupe les termes en x entre eux ; le nombre seul reste à part.", "On ne peut pas additionner « des x » avec des nombres seuls."));
+    let k = rnd(2, 9), a = rnd(2, 9);
+    it.push(qcm(`Développe : ${k}(x + ${a})`, `${k}x + ${k * a}`, [`${k}x + ${a}`, `x + ${k * a}`, `${k + a}x`], `${k} multiplie chaque terme de la parenthèse : ${k} × x et ${k} × ${a}.`, "Le nombre devant la parenthèse multiplie les DEUX termes."));
+    k = rnd(2, 9); a = rnd(2, 9);
+    it.push(qcm(`Développe : ${k}(x − ${a})`, `${k}x − ${k * a}`, [`${k}x − ${a}`, `${k}x + ${k * a}`, `x − ${k * a}`], `${k} × x = ${k}x et ${k} × (−${a}) = −${k * a}.`, "Attention au signe moins dans la parenthèse."));
+    a = rnd(3, 9); const b = rnd(1, a - 1);
+    it.push(qcm(`Développe : (x + ${a})(x − ${b})`, `x² + ${a - b === 1 ? "" : a - b}x − ${a * b}`, [`x² + ${a + b}x − ${a * b}`, `x² + ${a - b === 1 ? "" : a - b}x + ${a * b}`, `x² − ${a * b}`], `x² − ${b}x + ${a}x − ${a * b} = x² + ${a - b}x − ${a * b}.`, "Multiplie chaque terme de la 1re parenthèse par chaque terme de la 2e : 4 produits."));
+    k = rnd(2, 6); const m = rnd(1, 9), x = rnd(2, 9);
+    it.push(num(`Calcule ${k}x + ${m} pour x = ${x}`, k * x + m, { indice: "Remplace x par " + x + " puis calcule.", expl: `${k} × ${x} + ${m} = ${k * x + m}.` }));
+    return it;
+  };
+
+  GEN.equations = () => {
+    const it = [];
+    let a = rnd(2, 9), x = rnd(2, 12), b = rnd(1, 12);
+    const cons = "Fais la même chose des deux côtés, comme sur une balance.";
+    it.push(num(`Résous : x + ${a} = ${x + a}`, x, { indice: cons, expl: `On retire ${a} des deux côtés : x = ${x + a} − ${a} = ${x}.`, meta: { a: 1, b: a, c: x + a } }));
+    a = rnd(2, 9); x = rnd(2, 12);
+    it.push(num(`Résous : ${a}x = ${a * x}`, x, { indice: "Divise les deux côtés par " + a + ".", expl: `x = ${a * x} ÷ ${a} = ${x}.`, meta: { a, b: 0, c: a * x } }));
+    a = rnd(2, 9); x = rnd(2, 12); b = rnd(1, 12);
+    it.push(num(`Résous : ${a}x + ${b} = ${a * x + b}`, x, { indice: cons, expl: `${a}x = ${a * x + b} − ${b} = ${a * x}, donc x = ${x}.`, meta: { a, b, c: a * x + b } }));
+    a = rnd(2, 9); x = rnd(3, 12); b = rnd(1, a * x - 1);
+    it.push(num(`Résous : ${a}x − ${b} = ${a * x - b}`, x, { indice: "Pour enlever « − " + b + " », ajoute " + b + " des deux côtés.", expl: `${a}x = ${a * x - b} + ${b} = ${a * x}, donc x = ${x}.`, meta: { a, b: -b, c: a * x - b } }));
+    a = rnd(2, 6); x = -rnd(2, 6); b = rnd(5, 14);
+    it.push(num(`Résous : ${a}x + ${b} = ${fmt(a * x + b)}`, x, { indice: "La solution peut être négative.", expl: `${a}x = ${fmt(a * x + b)} − ${b} = ${fmt(a * x)}, donc x = ${fmt(x)}.`, meta: { a, b, c: a * x + b } }));
+    a = rnd(2, 9); x = rnd(2, 10); b = rnd(2, 15);
+    it.push(num(`Résous : ${a}x + ${b} = ${a * x + b}. Que vaut ${a}x ?`, a * x, { indice: "Retire " + b + " des deux côtés.", expl: `${a}x = ${a * x + b} − ${b} = ${a * x}.`, meta: { a: 1, b: 0, c: a * x } }));
+    return it;
+  };
+
+  GEN.proportionnalite = () => {
+    const it = [];
+    const objets = [["stylos", 0.8], ["cahiers", 1.5], ["croissants", 1.1], ["baguettes", 0.9], ["tickets de bus", 1.2], ["classeurs", 2.5]];
+    const tirer = () => { const [o, p] = pick(objets); const n1 = rnd(2, 5); let n2 = rnd(6, 12); return { o, p, n1, n2 }; };
+    for (let i = 0; i < 3; i++) {
+      const { o, p, n1, n2 } = tirer();
+      it.push(num(`${n1} ${o} coûtent ${fmt(n1 * p)} €. Combien coûtent ${n2} ${o} ?`, arrondi(n2 * p, 2), { unite: "€", indice: `Cherche d’abord le prix d’un seul : ${fmt(n1 * p)} ÷ ${n1}.`, expl: `Prix d’un : ${fmt(p)} €. Pour ${n2} : ${n2} × ${fmt(p)} = ${fmt(n2 * p)} €.` }));
+    }
+    for (let i = 0; i < 2; i++) {
+      const P = pick([40, 60, 80, 120, 150, 200]), t = pick([10, 15, 20, 25, 30, 50]);
+      it.push(num(`Un article coûte ${P} €. Il est soldé de ${t} %. Quel est le montant de la remise ?`, arrondi(P * t / 100, 2), { unite: "€", indice: `${t} % = ${t} pour 100 : calcule ${P} × ${t} ÷ 100.`, expl: `${P} × ${t} ÷ 100 = ${fmt(P * t / 100)} €.` }));
+    }
+    const kc = pick([1.5, 2.5, 3]), n1 = pick([2, 4, 6]), n2 = pick([8, 10, 12]);
+    it.push(num(`Dans un tableau de proportionnalité, ${n1} devient ${fmt(n1 * kc)}. Que devient ${n2} ?`, arrondi(n2 * kc, 2), { indice: `Trouve le coefficient : ${fmt(n1 * kc)} ÷ ${n1}.`, expl: `Coefficient : ${fmt(kc)}. ${n2} × ${fmt(kc)} = ${fmt(n2 * kc)}.` }));
+    return it;
+  };
+
+  GEN.miseEnEquation = () => {
+    const it = [];
+    const prix = () => {
+      const x = pick([0.8, 1.1, 1.2, 1.5, 2, 2.5]), n = rnd(2, 5), e = pick([0.5, 1, 1.5, 2, 3]);
+      const [o, e1] = pick([["baguette", "un pain aux raisins"], ["cahier", "un stylo"], ["croissant", "un jus de fruit"]]);
+      const T = arrondi(n * x + e, 2);
+      return qcm(`Un(e) ${o} coûte x €. Léa achète ${n} ${o}s et ${e1} à ${fmt(e)} €. Elle paie ${fmt(T)} € en tout. Quelle équation permet de trouver x ?`,
+        `${n}x + ${fmt(e)} = ${fmt(T)}`, [`${n} + x + ${fmt(e)} = ${fmt(T)}`, `${n}x = ${fmt(T)} + ${fmt(e)}`, `x + ${n} × ${fmt(e)} = ${fmt(T)}`],
+        `${n} ${o}s coûtent ${n}x, on ajoute ${fmt(e)} € : ${n}x + ${fmt(e)} = ${fmt(T)}.`, "Écris d’abord le prix de plusieurs articles identiques avec x.");
+    };
+    const reduc = () => {
+      const x = rnd(30, 80), k = pick([5, 10, 15, 20]);
+      return qcm(`Un jean coûte x €. Avec une réduction de ${k} €, Tom paie ${x - k} €. Quelle équation ?`, `x − ${k} = ${x - k}`, [`x + ${k} = ${x - k}`, `${k} − x = ${x - k}`, `${k}x = ${x - k}`],
+        `Une réduction se retire du prix de départ : x − ${k}.`, "Une réduction fait baisser le prix : plus ou moins ?");
+    };
+    const forfait = () => {
+      const f = pick([10, 15, 20]), p = pick([2, 3, 4]), n = rnd(2, 6);
+      return qcm(`Un forfait coûte ${f} € par mois, plus ${p} € par Go utilisé. On note x le nombre de Go. La facture est de ${f + p * n} €. Quelle équation ?`,
+        `${f} + ${p}x = ${f + p * n}`, [`${f}x + ${p} = ${f + p * n}`, `${f + p}x = ${f + p * n}`, `${f} + x = ${f + p * n}`],
+        `${f} € fixes + ${p} € × x Go : ${f} + ${p}x.`, "Qu’est-ce qui est fixe ? Qu’est-ce qui dépend de x ?");
+    };
+    return melange([prix(), prix(), reduc(), reduc(), forfait(), forfait()]);
+  };
+
+  // --- Géométrie -------------------------------------------------------------
+  const VOCAB = [
+    ["Partie de droite limitée par deux points.", "un segment"],
+    ["Ligne droite qui n’a ni début ni fin.", "une droite"],
+    ["Partie de droite qui commence en un point et ne s’arrête jamais.", "une demi-droite"],
+    ["Angle qui mesure exactement 90°.", "un angle droit"],
+    ["Angle dont la mesure est inférieure à 90°.", "un angle aigu"],
+    ["Angle dont la mesure est comprise entre 90° et 180°.", "un angle obtus"],
+    ["Deux droites qui se coupent en formant un angle droit.", "des droites perpendiculaires"],
+    ["Deux droites du plan qui ne se coupent jamais.", "des droites parallèles"],
+    ["Segment qui relie le centre d’un cercle à un point du cercle.", "un rayon"],
+    ["Segment qui passe par le centre et relie deux points du cercle.", "un diamètre"],
+    ["Côté opposé à l’angle droit dans un triangle rectangle.", "l’hypoténuse"],
+    ["Quadrilatère qui a quatre angles droits.", "un rectangle"],
+    ["Quadrilatère dont les quatre côtés ont la même longueur (angles droits non obligatoires).", "un losange"],
+    ["Triangle qui a deux côtés de même longueur.", "un triangle isocèle"],
+    ["Triangle dont les trois côtés ont la même longueur.", "un triangle équilatéral"],
+    ["Polygone qui a cinq côtés.", "un pentagone"],
+    ["Point d’un segment situé à égale distance de ses deux extrémités.", "le milieu"]
+  ];
+  GEN.vocabulaire = () => melange(VOCAB).slice(0, 6).map(([def, mot]) =>
+    qcm(def, mot, melange(VOCAB.filter((v) => v[1] !== mot).map((v) => v[1])).slice(0, 3), `C’est ${mot}.`, "Lis chaque mot de la définition : un seul mot de la liste convient."));
+
+  GEN.perimetreAire = () => {
+    const it = [];
+    let L = rnd(6, 15), l = rnd(3, L - 1);
+    it.push(num(`Un rectangle mesure ${L} m de long et ${l} m de large. Quel est son périmètre ?`, 2 * (L + l), { unite: "m", indice: "Le périmètre est le tour de la figure : 2 × (longueur + largeur).", expl: `2 × (${L} + ${l}) = ${2 * (L + l)} m.` }));
+    L = rnd(6, 15); l = rnd(3, L - 1);
+    it.push(num(`Un terrain rectangulaire mesure ${L} m sur ${l} m. Quelle est son aire ?`, L * l, { unite: "m²", indice: "Aire du rectangle : longueur × largeur.", expl: `${L} × ${l} = ${L * l} m².` }));
+    const c = rnd(3, 12);
+    it.push(Math.random() < 0.5
+      ? num(`Un carré a un côté de ${c} cm. Quelle est son aire ?`, c * c, { unite: "cm²", indice: "Aire du carré : côté × côté.", expl: `${c} × ${c} = ${c * c} cm².` })
+      : num(`Un carré a un côté de ${c} cm. Quel est son périmètre ?`, 4 * c, { unite: "cm", indice: "Un carré a 4 côtés égaux.", expl: `4 × ${c} = ${4 * c} cm.` }));
+    let b = rnd(4, 14), h = rnd(3, 10); if ((b * h) % 2) b++;
+    it.push(num(`Un triangle a une base de ${b} cm et une hauteur de ${h} cm. Quelle est son aire ?`, b * h / 2, { unite: "cm²", indice: "Aire du triangle : base × hauteur ÷ 2.", expl: `${b} × ${h} ÷ 2 = ${b * h / 2} cm².` }));
+    const r = pick([2, 5, 10]);
+    it.push(Math.random() < 0.5
+      ? num(`Prends π = 3,14. Un disque a un rayon de ${r} m. Quelle est son aire ?`, arrondi(3.14 * r * r, 2), { unite: "m²", indice: "Aire du disque : π × rayon × rayon.", expl: `3,14 × ${r} × ${r} = ${fmt(3.14 * r * r)} m².` })
+      : num(`Prends π = 3,14. Un cercle a un rayon de ${r} m. Quelle est sa circonférence ?`, arrondi(2 * 3.14 * r, 2), { unite: "m", indice: "Circonférence : 2 × π × rayon.", expl: `2 × 3,14 × ${r} = ${fmt(2 * 3.14 * r)} m.` }));
+    const A = rnd(6, 10), B = rnd(4, 6), s = rnd(2, 4);
+    it.push(num(`Une figure est composée d’un rectangle de ${A} m sur ${B} m et d’un carré de ${s} m de côté. Quelle est son aire totale ?`, A * B + s * s, { unite: "m²", indice: "Calcule l’aire de chaque morceau, puis additionne.", expl: `${A} × ${B} + ${s} × ${s} = ${A * B} + ${s * s} = ${A * B + s * s} m².` }));
+    return it;
+  };
+
+  const TRIPLES = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25], [12, 16, 20], [20, 21, 29], [15, 20, 25]];
+  GEN.pythagore = () => {
+    const t = () => { const tr = pick(TRIPLES); return Math.random() < 0.5 ? tr : [tr[1], tr[0], tr[2]]; };
+    const it = [];
+    let [a, b, c] = t();
+    it.push(num(`Un triangle rectangle a deux côtés de l’angle droit de ${a} cm et ${b} cm. Quelle est la longueur de l’hypoténuse ?`, c, { unite: "cm", meta: { a, b, c }, indice: "Hypoténuse² = a² + b².", expl: `${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c}, et √${c * c} = ${c} cm.` }));
+    [a, b, c] = t();
+    it.push(num(`Dans un triangle rectangle, l’hypoténuse mesure ${c} cm et un côté de l’angle droit ${a} cm. Quelle est la longueur de l’autre côté ?`, b, { unite: "cm", meta: { a, b, c }, indice: "Côté² = hypoténuse² − autre côté².", expl: `${c}² − ${a}² = ${c * c} − ${a * a} = ${b * b}, et √${b * b} = ${b} cm.` }));
+    [a, b, c] = t();
+    it.push(num(`Une échelle de ${c} m est appuyée contre un mur. Son pied est à ${a} m du mur. À quelle hauteur touche-t-elle le mur ?`, b, { unite: "m", meta: { a, b, c }, indice: "L’échelle est l’hypoténuse du triangle mur–sol–échelle.", expl: `${c}² − ${a}² = ${b * b}, donc la hauteur est ${b} m.` }));
+    [a, b, c] = t();
+    it.push(num(`Un rectangle mesure ${a} cm sur ${b} cm. Quelle est la longueur de sa diagonale ?`, c, { unite: "cm", meta: { a, b, c }, indice: "La diagonale coupe le rectangle en deux triangles rectangles.", expl: `${a}² + ${b}² = ${c * c}, donc la diagonale mesure ${c} cm.` }));
+    [a, b, c] = t();
+    const vrai = Math.random() < 0.5, cc = vrai ? c : c + 1;
+    it.push(qcm(`Le triangle de côtés ${a} cm, ${b} cm et ${cc} cm est-il rectangle ?`,
+      vrai ? `Oui, car ${a}² + ${b}² = ${cc}²` : `Non, car ${a}² + ${b}² ≠ ${cc}²`,
+      vrai ? [`Non, car ${a}² + ${b}² ≠ ${cc}²`] : [`Oui, car ${a}² + ${b}² = ${cc}²`],
+      `${a}² + ${b}² = ${a * a + b * b} et ${cc}² = ${cc * cc}.`, "Compare le carré du plus grand côté avec la somme des carrés des deux autres."));
+    [a, b, c] = t();
+    it.push(num(`Une rampe de ${c} m de long monte à ${b} m de hauteur. Quelle est la distance horizontale parcourue au sol ?`, a, { unite: "m", meta: { a, b, c }, indice: "La rampe est l’hypoténuse.", expl: `${c}² − ${b}² = ${a * a}, donc ${a} m.` }));
+    return it;
+  };
+
+  GEN.thales = () => {
+    const it = [];
+    let k = pick([2, 3, 4]), a = rnd(2, 5), m = rnd(2, 6);
+    it.push(num(`Dans le triangle ABC, M est sur [AB] et N sur [AC] avec (MN) // (BC). AM = ${a} cm, AB = ${a * k} cm, MN = ${m} cm. Quelle est la longueur BC ?`, m * k, { unite: "cm", meta: { k, a, m }, indice: "AB/AM = BC/MN : le rapport d’agrandissement est AB ÷ AM.", expl: `Rapport : ${a * k} ÷ ${a} = ${k}. BC = ${m} × ${k} = ${m * k} cm.` }));
+    k = pick([2, 3, 4]); a = rnd(2, 5); const n = rnd(2, 6);
+    it.push(num(`Même figure : AM = ${a} cm, AB = ${a * k} cm, AN = ${n} cm. Quelle est la longueur AC ?`, n * k, { unite: "cm", meta: { k, a, m: n }, indice: "AC/AN = AB/AM.", expl: `Rapport ${k}. AC = ${n} × ${k} = ${n * k} cm.` }));
+    const w = pick([6, 8, 10, 12]), h = pick([4, 6, 9]), kk = pick([2, 2.5, 3]);
+    it.push(num(`Une photo de ${w} cm de large est agrandie avec un rapport ${fmt(kk)}. Quelle est la nouvelle largeur ?`, arrondi(w * kk, 2), { unite: "cm", indice: "Multiplie par le rapport d’agrandissement.", expl: `${w} × ${fmt(kk)} = ${fmt(w * kk)} cm.` }));
+    const E = pick([50, 100, 200]), d = pick([4, 6, 8, 10]);
+    it.push(num(`Sur un plan à l’échelle 1/${E}, un mur mesure ${d} cm. Quelle est sa longueur réelle en mètres ?`, d * E / 100, { unite: "m", indice: `1 cm sur le plan = ${E} cm en vrai.`, expl: `${d} × ${E} = ${d * E} cm = ${fmt(d * E / 100)} m.` }));
+    const cote = pick([8, 12, 14, 16, 20]);
+    it.push(num(`Un triangle est réduit de moitié (rapport 0,5). Un de ses côtés mesure ${cote} cm. Que mesure-t-il après la réduction ?`, cote / 2, { unite: "cm", indice: "Réduire de moitié, c’est diviser par 2.", expl: `${cote} × 0,5 = ${cote / 2} cm.` }));
+    it.push(qcm("Dans la configuration de Thalès (MN) // (BC), quel rapport est égal à AM/AB ?", "AN/AC", ["AN/NC", "MN/AB", "AC/AN"], "Les rapports de Thalès comparent des longueurs correspondantes : AM/AB = AN/AC = MN/BC.", "Le numérateur est toujours la petite figure, le dénominateur la grande."));
+    return it;
+  };
+
+  GEN.reperage = () => {
+    const it = [];
+    // Coordonnées non nulles et « sans coïncidence » pour que les 4 propositions soient bien distinctes.
+    const coord = () => {
+      for (;;) {
+        const a = rnd(-6, 8), b = rnd(-6, 8);
+        if (a && b && a !== b && a !== -b && b !== -2 * a && a !== -2 * b) return [a, b];
+      }
+    };
+    let [x, y] = coord();
+    it.push(qcm(`Le point A a pour coordonnées (${fmt(x)} ; ${fmt(y)}). Quelle est son abscisse ?`, fmt(x), [fmt(y), fmt(x + y), fmt(-x)], "L’abscisse est la première coordonnée : on lit sur l’axe horizontal.", "Abscisse = horizontal (comme « à plat »)."));
+    [x, y] = coord();
+    it.push(qcm(`Le point B a pour coordonnées (${fmt(x)} ; ${fmt(y)}). Quelle est son ordonnée ?`, fmt(y), [fmt(x), fmt(x + y), fmt(-y)], "L’ordonnée est la deuxième coordonnée : on lit sur l’axe vertical.", "Ordonnée = verticale."));
+    for (let i = 0; i < 2; i++) {
+      x = rnd(1, 7) * pick([-1, 1]); y = rnd(1, 7) * pick([-1, 1]);
+      const pos = (sx, sy) => `${sx > 0 ? "à droite" : "à gauche"} de l’axe vertical et ${sy > 0 ? "au-dessus" : "au-dessous"} de l’axe horizontal`;
+      it.push(qcm(`Où se trouve le point C(${fmt(x)} ; ${fmt(y)}) ?`, pos(x, y), [pos(-x, y), pos(x, -y), pos(-x, -y)], `Abscisse ${x > 0 ? "positive" : "négative"} et ordonnée ${y > 0 ? "positive" : "négative"}.`, "Regarde le signe de chaque coordonnée."));
+    }
+    let x1 = rnd(-6, 2), x2 = x1 + rnd(2, 8); y = rnd(-5, 5);
+    it.push(Math.random() < 0.5
+      ? num(`A(${fmt(x1)} ; ${fmt(y)}) et B(${fmt(x2)} ; ${fmt(y)}). Quelle est la distance AB ?`, x2 - x1, { indice: "Les deux points ont la même ordonnée : compte l’écart entre les abscisses.", expl: `${fmt(x2)} − (${fmt(x1)}) = ${x2 - x1}.` })
+      : num(`A(${fmt(y)} ; ${fmt(x1)}) et B(${fmt(y)} ; ${fmt(x2)}). Quelle est la distance AB ?`, x2 - x1, { indice: "Les deux points ont la même abscisse : compte l’écart entre les ordonnées.", expl: `${fmt(x2)} − (${fmt(x1)}) = ${x2 - x1}.` }));
+    const [da, db, dc] = pick(TRIPLES.slice(0, 5)), x0 = rnd(-3, 3), y0 = rnd(-3, 3);
+    it.push(num(`A(${fmt(x0)} ; ${fmt(y0)}) et B(${fmt(x0 + da)} ; ${fmt(y0 + db)}). Quelle est la distance AB ?`, dc, { meta: { da, db, dc }, indice: "Fais un triangle rectangle : écart horizontal et écart vertical, puis Pythagore.", expl: `Écarts : ${da} et ${db}. AB² = ${da * da} + ${db * db} = ${dc * dc}, donc AB = ${dc}.` }));
+    return it;
+  };
+
+  // --- TP cuisine ---------------------------------------------------------------
+  GEN.mesures = () => {
+    const it = [];
+    const conv = [
+      (v) => num(`Convertis ${fmt(v)} mL en cL.`, v / 10, { unite: "cL", indice: "1 cL = 10 mL.", expl: `${fmt(v)} ÷ 10 = ${fmt(v / 10)} cL.` }),
+      (v) => num(`Convertis ${fmt(v / 100)} L en mL.`, v * 10, { unite: "mL", indice: "1 L = 1 000 mL.", expl: `${fmt(v / 100)} × 1 000 = ${fmt(v * 10)} mL.` }),
+      (v) => num(`Convertis ${fmt(v)} cL en L.`, v / 100, { unite: "L", indice: "1 L = 100 cL.", expl: `${fmt(v)} ÷ 100 = ${fmt(v / 100)} L.` }),
+      (v) => num(`Convertis ${fmt(v)} g en kg.`, v / 1000, { unite: "kg", indice: "1 kg = 1 000 g.", expl: `${fmt(v)} ÷ 1 000 = ${fmt(v / 1000)} kg.` }),
+      (v) => num(`Convertis ${fmt(v / 100)} kg en g.`, v * 10, { unite: "g", indice: "1 kg = 1 000 g.", expl: `${fmt(v / 100)} × 1 000 = ${fmt(v * 10)} g.` })
+    ];
+    melange(conv).forEach((f) => it.push(f(pick([25, 50, 75, 125, 150, 200, 250, 330, 500]))));
+    const v = pick([20, 25, 30]), n = rnd(4, 8);
+    it.push(num(`Une bouteille contient ${fmt(v * n / 100)} L. Combien de verres de ${v} cL peut-on remplir ?`, n, { indice: "Convertis la bouteille en cL.", expl: `${fmt(v * n / 100)} L = ${v * n} cL, et ${v * n} ÷ ${v} = ${n} verres.` }));
+    return it;
+  };
+
+  GEN.recette = () => {
+    const it = [];
+    const ingr = [["farine", 200, "g"], ["sucre", 100, "g"], ["beurre", 80, "g"], ["chocolat", 120, "g"], ["lait", 40, "cL"], ["crème", 20, "cL"]];
+    for (let i = 0; i < 3; i++) {
+      const [nom, q, u] = pick(ingr), n = pick([2, 6, 8, 10, 12]);
+      it.push(num(`La recette pour 4 personnes demande ${q} ${u} de ${nom}. Quelle quantité faut-il pour ${n} personnes ?`, q * n / 4, { unite: u, indice: `Calcule d’abord la quantité pour 1 personne : ${q} ÷ 4.`, expl: `Pour 1 : ${q / 4} ${u}. Pour ${n} : ${q / 4} × ${n} = ${q * n / 4} ${u}.` }));
+    }
+    const g = pick([125, 250, 500]);
+    it.push(num(`Le chocolat coûte 8 € le kilo. Combien coûtent ${g} g de chocolat ?`, g * 8 / 1000, { unite: "€", indice: "Convertis les grammes en kilos.", expl: `${g} g = ${fmt(g / 1000)} kg ; ${fmt(g / 1000)} × 8 = ${fmt(g * 8 / 1000)} €.` }));
+    const n = pick([4, 5, 8]), cp = pick([0.75, 1.5, 2, 2.5]);
+    it.push(num(`Une recette pour ${n} personnes coûte ${fmt(n * cp)} € en ingrédients. Quel est le coût par personne ?`, cp, { unite: "€", indice: "Divise le coût total par le nombre de personnes.", expl: `${fmt(n * cp)} ÷ ${n} = ${fmt(cp)} €.` }));
+    const p = pick([2, 3]), q = pick([120, 180, 240]);
+    it.push(num(`Pour ${p * 2} personnes, il faut ${q} g de beurre. Combien faut-il de beurre pour ${p} personnes ?`, q / 2, { unite: "g", indice: "Pour deux fois moins de personnes, deux fois moins de beurre.", expl: `${q} ÷ 2 = ${q / 2} g.` }));
+    return it;
+  };
+
+  GEN.recipients = () => {
+    const it = [];
+    for (let i = 0; i < 2; i++) {
+      const d = pick([6, 8, 10]), h = pick([8, 9, 10, 12]);
+      it.push(num(`Un mug cylindrique a un diamètre de ${d} cm et une hauteur de ${h} cm. Quel est son volume en mL (π = 3,14, arrondi à l’unité) ?`, Math.round(3.14 * (d / 2) * (d / 2) * h), { unite: "mL", tol: 1, meta: { d, h }, indice: "Volume du cylindre : π × rayon × rayon × hauteur. Le rayon est la moitié du diamètre. 1 cm³ = 1 mL.", expl: `Rayon ${d / 2} cm. 3,14 × ${d / 2} × ${d / 2} × ${h} = ${fmt(3.14 * (d / 2) * (d / 2) * h)} cm³, soit environ ${Math.round(3.14 * (d / 2) * (d / 2) * h)} mL.` }));
+    }
+    const L = rnd(15, 25), l = rnd(8, 12), h = rnd(5, 8);
+    it.push(num(`Un moule rectangulaire mesure ${L} cm sur ${l} cm, avec ${h} cm de profondeur. Quelle est sa contenance en mL ?`, L * l * h, { unite: "mL", indice: "Volume : longueur × largeur × hauteur, en cm³. 1 cm³ = 1 mL.", expl: `${L} × ${l} × ${h} = ${fmt(L * l * h)} cm³ = ${fmt(L * l * h)} mL.` }));
+    const c = rnd(4, 8);
+    it.push(num(`Un cube a une arête de ${c} cm. Combien de mL d’eau peut-il contenir ?`, c * c * c, { unite: "mL", indice: "Volume du cube : arête × arête × arête.", expl: `${c} × ${c} × ${c} = ${c * c * c} cm³ = ${c * c * c} mL.` }));
+    const V = pick([250, 400, 600, 750]);
+    it.push(num(`Un récipient a un volume de ${V} cm³. Quelle est sa contenance en cL ?`, V / 10, { unite: "cL", indice: "1 cm³ = 1 mL et 10 mL = 1 cL.", expl: `${V} cm³ = ${V} mL = ${fmt(V / 10)} cL.` }));
+    const p = pick([200, 250]), ok = p * 1.3 <= 300;
+    it.push(qcm(`Un mug contient 300 mL. La pâte du mug cake fait ${p} mL et gonfle de 30 % à la cuisson. Va-t-elle déborder ?`,
+      ok ? `Non : ${fmt(p * 1.3)} mL ≤ 300 mL` : `Oui : ${fmt(p * 1.3)} mL > 300 mL`,
+      [ok ? `Oui : ${fmt(p * 1.3)} mL > 300 mL` : `Non : ${fmt(p * 1.3)} mL ≤ 300 mL`, `Non : ${p} mL < 300 mL (sans tenir compte du gonflement)`, `Oui : ${p + 30} mL > 300 mL`],
+      `${p} × 1,3 = ${fmt(p * 1.3)} mL.`, "30 % de gonflement : multiplie par 1,3."));
+    it.push(qcm("Un récipient fait 1 L. Combien de cm³ contient-il ?", "1 000 cm³", ["100 cm³", "10 cm³", "10 000 cm³"], "1 L = 1 000 mL = 1 000 cm³.", "1 mL = 1 cm³."));
+    return it;
+  };
+
+  GEN.puissanceTemps = () => {
+    const it = [];
+    const couples = [[800, 400], [800, 600], [900, 600], [600, 900], [800, 1000], [700, 350], [1000, 500]];
+    for (let i = 0; i < 4; i++) {
+      const [P1, P2] = pick(couples), g = gcd(P1, P2), u = P2 / g;
+      const m = rnd(Math.ceil(30 / u), Math.floor(240 / u));
+      const t1 = u * m, t2 = t1 * P1 / P2;
+      it.push(num(`Une recette cuit ${t1} s à ${P1} W. Combien de secondes faut-il à ${P2} W ?`, t2, { unite: "s", meta: { t1, P1, P2 }, indice: "Moins de puissance : cuisson plus longue. Utilise t₂ = t₁ × P₁ ÷ P₂.", expl: `${t1} × ${P1} ÷ ${P2} = ${t2} s.` }));
+    }
+    const [A, B] = pick([[800, 600], [900, 700], [800, 500]]);
+    it.push(qcm(`Le four fait ${B} W alors que la recette est prévue pour ${A} W. Le temps de cuisson doit…`, "augmenter", ["diminuer", "rester le même"], "Moins de puissance : il faut cuire plus longtemps.", "Un four moins puissant chauffe moins vite."));
+    it.push(qcm(`Le four fait ${A + 100} W alors que la recette est prévue pour ${A} W. Le temps de cuisson doit…`, "diminuer", ["augmenter", "rester le même"], "Plus de puissance : il faut cuire moins longtemps.", "Un four plus puissant chauffe plus vite."));
+    return it;
+  };
+
+  // --- Nombres et calculs ---------------------------------------------------------
+  GEN.fractions = () => {
+    const it = [];
+    const irr = () => { let p, q; do { q = rnd(3, 9); p = rnd(1, q - 1); } while (gcd(p, q) !== 1); return [p, q]; };
+    let [p, q] = irr(), k = rnd(2, 5);
+    it.push(frac(`Simplifie la fraction ${p * k}/${q * k} (écris la fraction irréductible).`, p * k, q * k, `On divise le haut et le bas par ${k} : ${p}/${q}.`, "Cherche un nombre qui divise le haut ET le bas."));
+    const d = rnd(6, 10), a = rnd(1, 3), b = rnd(1, 3);
+    it.push(frac(`Une tablette est partagée en ${d} carrés égaux. Tom en mange ${a}, Léa en mange ${b}. Quelle fraction de la tablette ont-ils mangée ensemble ? (irréductible)`, a + b, d, `${a}/${d} + ${b}/${d} = ${a + b}/${d}, puis on simplifie.`, "Même dénominateur : on additionne seulement les numérateurs."));
+    const couples = [[1, 2, 1, 4], [2, 3, 1, 6], [1, 4, 3, 8], [1, 3, 1, 6], [3, 4, 1, 8], [2, 5, 1, 10]];
+    let [n1, d1, n2, d2] = pick(couples);
+    it.push(frac(`Calcule ${n1}/${d1} + ${n2}/${d2} (fraction irréductible).`, n1 * (d2 / d1) + n2, d2, `On met au même dénominateur ${d2} : ${n1 * (d2 / d1)}/${d2} + ${n2}/${d2}.`, "Mets les deux fractions au même dénominateur avant d’additionner."));
+    [n1, d1, n2, d2] = pick([[3, 4, 1, 8], [5, 6, 1, 3], [7, 10, 1, 5], [1, 2, 1, 6]]);
+    const Dsub = d1 * d2 / gcd(d1, d2);
+    it.push(frac(`Calcule ${n1}/${d1} − ${n2}/${d2} (fraction irréductible).`, n1 * (Dsub / d1) - n2 * (Dsub / d2), Dsub, `Dénominateur commun ${Dsub} : ${n1 * (Dsub / d1)}/${Dsub} − ${n2 * (Dsub / d2)}/${Dsub}.`, "Même dénominateur d’abord, puis on soustrait les numérateurs."));
+    [p, q] = irr(); const N = q * rnd(2, 6);
+    it.push(num(`Calcule ${p}/${q} de ${N}.`, N / q * p, { indice: `Divise ${N} par ${q}, puis multiplie par ${p}.`, expl: `${N} ÷ ${q} = ${N / q}, puis × ${p} = ${N / q * p}.` }));
+    const cock = pick([[1, 2, 1, 4], [1, 3, 1, 2], [1, 4, 2, 5], [1, 5, 1, 2]]);
+    const D = cock[1] * cock[3] / gcd(cock[1], cock[3]);
+    it.push(frac(`Un cocktail contient ${cock[0]}/${cock[1]} de jus d’orange et ${cock[2]}/${cock[3]} de jus de pomme, le reste est de l’ananas. Quelle fraction est de l’ananas ?`, D - cock[0] * (D / cock[1]) - cock[2] * (D / cock[3]), D, `Le tout vaut ${D}/${D}. On retire ${cock[0] * (D / cock[1])}/${D} et ${cock[2] * (D / cock[3])}/${D}.`, "Le tout, c’est 1 = (dénominateur commun)/(dénominateur commun)."));
+    return it;
+  };
+
+  GEN.scientifique = () => {
+    const mant = () => { let M; do { M = rnd(11, 99); } while (M % 10 === 0); return M; };
+    const expo = () => pick([-6, -5, -4, -3, -2, 3, 4, 5, 6, 7]);
+    const it = [];
+    for (let i = 0; i < 2; i++) {
+      const M = mant(), e = expo(), m = fmt(M / 10);
+      it.push(qcm(`Écris ${decimal(M, e - 1)} en écriture scientifique.`, `${m} × 10${sup(e)}`, [`${m} × 10${sup(e + 1)}`, `${m} × 10${sup(e - 1)}`, `${M} × 10${sup(e - 1)}`],
+        `On place la virgule après le premier chiffre : ${m}, et on compte les rangs : 10${sup(e)}.`, "Un seul chiffre non nul avant la virgule, puis une puissance de 10."));
+    }
+    for (let i = 0; i < 2; i++) {
+      const M = mant(), e = pick([2, 3, 4, 5]), m = fmt(M / 10);
+      it.push(qcm(`Écris ${m} × 10${sup(e)} en écriture décimale.`, decimal(M, e - 1), [decimal(M, e), decimal(M, e - 2), decimal(M, -e)],
+        `Multiplier par 10${sup(e)}, c’est décaler la virgule de ${e} rangs vers la droite.`, "Un exposant positif rend le nombre plus grand."));
+    }
+    const e1 = rnd(3, 5), e2 = e1 + 1, a = rnd(5, 9), b = rnd(1, 4);
+    it.push(qcm(`Quel nombre est le plus grand : ${a} × 10${sup(e1)} ou ${b} × 10${sup(e2)} ?`, `${b} × 10${sup(e2)}`, [`${a} × 10${sup(e1)}`, "Ils sont égaux"], `On compare d’abord les exposants : ${e2} > ${e1}.`, "Compare d’abord l’exposant de 10, puis le nombre devant."));
+    const [e, f, g, u] = melange([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const h = rnd(0, 999) * 10 + u;
+    const nb = `${h},${e}${f}${g}`;
+    it.push(qcm(`Dans ${nb}, quel est le chiffre des millièmes ?`, String(g), [String(e), String(f), String(u)], "Après la virgule : dixièmes, centièmes, millièmes.", "Le 3e chiffre après la virgule."));
+    return it;
+  };
+
+  // --- Données ------------------------------------------------------------------------
+  GEN.frequences = () => {
+    const it = [];
+    let b = rnd(2, 6), r = rnd(3, 9), v = rnd(2, 6), j = rnd(1, 4);
+    it.push(num(`Une urne contient ${b} boules bleues, ${r} rouges, ${v} vertes et ${j} jaunes. Quel est l’effectif total ?`, b + r + v + j, { indice: "Additionne tous les effectifs.", expl: `${b} + ${r} + ${v} + ${j} = ${b + r + v + j}.` }));
+    const tot = pick([10, 20, 25, 50]), vv = rnd(1, tot / 2);
+    it.push(num(`Dans une urne de ${tot} boules, ${vv} sont vertes. Quelle est la fréquence des boules vertes (écriture décimale) ?`, arrondi(vv / tot, 4), { tol: 0.0005, indice: "Fréquence = effectif ÷ effectif total.", expl: `${vv} ÷ ${tot} = ${fmt(vv / tot)}.` }));
+    for (let i = 0; i < 2; i++) {
+      const N = pick([20, 25, 40, 50]);
+      const pcts = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80].filter((p) => (N * p) % 100 === 0);
+      const pc = pick(pcts), k = N * pc / 100;
+      it.push(num(`Dans une classe de ${N} élèves, ${k} sont demi-pensionnaires. Quel pourcentage cela représente-t-il ?`, pc, { unite: "%", indice: "Calcule la fréquence puis multiplie par 100.", expl: `${k} ÷ ${N} = ${fmt(k / N)}, soit ${pc} %.` }));
+    }
+    const m = pick([20, 25, 30, 40, 50, 60]);
+    it.push(num(`Des céréales contiennent 82 g de glucides pour 100 g. Combien de glucides dans un bol de ${m} g ?`, arrondi(82 * m / 100, 2), { unite: "g", indice: "Proportionnalité : pour 1 g, 82 ÷ 100.", expl: `82 × ${m} ÷ 100 = ${fmt(82 * m / 100)} g.` }));
+    const e = [rnd(2, 6), rnd(3, 8), rnd(4, 9)], T = e[0] + e[1] + e[2], pc = e[1] * 100 / T;
+    it.push(num(`Trois choix de collation : ${e[0]}, ${e[1]} et ${e[2]} élèves. Quel pourcentage a choisi la deuxième (arrondi à l’unité) ?`, Math.round(pc), { unite: "%", tol: 1, indice: "Effectif total d’abord : " + T + ".", expl: `${e[1]} ÷ ${T} × 100 ≈ ${Math.round(pc)} %.` }));
+    return it;
+  };
+
+  GEN.indicateurs = () => {
+    const it = [];
+    const liste = (n, lo, hi, multiple) => {
+      for (let essai = 0; essai < 200; essai++) {
+        const L = Array.from({ length: n }, () => rnd(lo, hi));
+        if (!multiple || L.reduce((s, x) => s + x, 0) % n === 0) return L;
+      }
+      return Array.from({ length: n }, () => lo);
+    };
+    for (let i = 0; i < 2; i++) {
+      const n = pick([4, 5, 6]), L = liste(n, 5, 18, true);
+      it.push(num(`Notes d’un élève : ${L.join(" ; ")}. Quelle est la moyenne ?`, L.reduce((s, x) => s + x, 0) / n, { meta: { L }, indice: "Moyenne = somme ÷ nombre de valeurs.", expl: `Somme : ${L.reduce((s, x) => s + x, 0)} ; ${L.reduce((s, x) => s + x, 0)} ÷ ${n} = ${L.reduce((s, x) => s + x, 0) / n}.` }));
+    }
+    for (let i = 0; i < 2; i++) {
+      const n = i ? 6 : 5, L = liste(n, 1000, 3500).map((x) => Math.round(x / 50) * 50), S = [...L].sort((a, b) => a - b);
+      const med = n % 2 ? S[(n - 1) / 2] : (S[n / 2 - 1] + S[n / 2]) / 2;
+      it.push(num(`Salaires (en €) : ${L.map(fmt).join(" ; ")}. Quel est le salaire médian ?`, med, { unite: "€", meta: { L }, indice: "Range d’abord les valeurs dans l’ordre croissant.", expl: `Dans l’ordre : ${S.map(fmt).join(" ; ")}. ${n % 2 ? "La valeur du milieu est " + fmt(med) : "La médiane est la moyenne des deux valeurs du milieu : " + fmt(med)} €.` }));
+    }
+    const L = liste(6, 3, 19);
+    it.push(num(`Températures relevées : ${L.join(" ; ")}. Quelle est l’étendue ?`, Math.max(...L) - Math.min(...L), { meta: { L }, indice: "Étendue = plus grande valeur − plus petite valeur.", expl: `${Math.max(...L)} − ${Math.min(...L)} = ${Math.max(...L) - Math.min(...L)}.` }));
+    const notes = [8, 10, 12, 14], eff = [rnd(1, 4), rnd(2, 6), rnd(2, 6), rnd(1, 4)], T = eff.reduce((s, x) => s + x, 0);
+    const moy = notes.reduce((s, x, i) => s + x * eff[i], 0) / T;
+    it.push(num(`Diagramme en bâtons : ${eff[0]} élèves ont ${notes[0]}, ${eff[1]} ont ${notes[1]}, ${eff[2]} ont ${notes[2]}, ${eff[3]} ont ${notes[3]}. Quelle est la note moyenne (arrondie au dixième) ?`, arrondi(moy, 1), { tol: 0.05, indice: `Effectif total : ${T}. Multiplie chaque note par son effectif.`, expl: `Somme : ${notes.reduce((s, x, i) => s + x * eff[i], 0)} ; ÷ ${T} ≈ ${fmt(arrondi(moy, 1))}.` }));
+    return it;
+  };
+
+  // --- Résolution de problèmes --------------------------------------------------------------
+  GEN.comprendre = () => {
+    const mk = [
+      () => { const p = rnd(15, 40), e = rnd(8, 15), a = rnd(2, 4), b = rnd(1, 3), c = pick(["bleue", "verte", "rouge"]);
+        return { texte: `Un magasin vend des pulls à ${p} € et des écharpes à ${e} €. Léa achète ${a} pulls et ${b} écharpes. Elle possède une carte de fidélité ${c}.`, question: "Combien Léa paie-t-elle ?", autres: ["Combien coûte un pull ?", "Combien Léa a-t-elle de cartes ?", "Combien d’écharpes reste-t-il ?"], donnees: [`le prix d’un pull (${p} €)`, `le prix d’une écharpe (${e} €)`, `le nombre de pulls (${a})`], inutile: `la couleur de la carte de fidélité (${c})` }; },
+      () => { const h = pick(["7 h 40", "8 h 15", "6 h 50"]), d = pick([35, 45, 50]), n = rnd(20, 45), nom = pick(["Durand", "Martin", "Leroy"]);
+        return { texte: `Un bus part de Vire à ${h}. Il roule ${d} minutes. Il transporte ${n} passagers et son chauffeur s’appelle M. ${nom}.`, question: "À quelle heure le bus arrive-t-il ?", autres: ["Combien de passagers descendent ?", "Quelle distance le bus parcourt-il ?", "Combien coûte le trajet ?"], donnees: [`l’heure de départ (${h})`, `la durée du trajet (${d} min)`, `la ville de départ (Vire)`], inutile: `le nom du chauffeur (M. ${nom})` }; },
+      () => { const n = rnd(6, 14), m = pick([60, 80, 120]), age = rnd(30, 58);
+        return { texte: `Un camion transporte ${n} palettes de ${m} kg chacune. Son chauffeur a ${age} ans.`, question: "Quelle est la masse totale transportée ?", autres: ["Quel âge a le chauffeur ?", "Combien de palettes reste-t-il ?", "Quelle distance le camion parcourt-il ?"], donnees: [`le nombre de palettes (${n})`, `la masse d’une palette (${m} kg)`, `le fait que les palettes sont identiques`], inutile: `l’âge du chauffeur (${age} ans)` }; },
+      () => { const L = rnd(6, 12), l = rnd(4, 8), f = rnd(2, 5);
+        return { texte: `Une salle mesure ${L} m de long et ${l} m de large. Elle a ${f} fenêtres. On veut carreler le sol.`, question: "Quelle est l’aire du sol à carreler ?", autres: ["Quel est le prix d’une fenêtre ?", "Quelle est la hauteur de la salle ?", "Combien de fenêtres faut-il ouvrir ?"], donnees: [`la longueur (${L} m)`, `la largeur (${l} m)`, `le fait qu’on carrelle le sol`], inutile: `le nombre de fenêtres (${f})` }; }
+    ];
+    const it = [];
+    melange(mk).slice(0, 3).forEach((f) => {
+      const s = f();
+      it.push(qcm(`${s.texte} Quelle information est inutile pour répondre ?`, s.inutile, s.donnees, "Cette information ne sert pas à calculer ce qu’on cherche.", "Pour chaque information, demande-toi : en ai-je besoin pour calculer ?"));
+      it.push(qcm(`${s.texte} Quelle est la question posée dans ce problème, si on cherche à calculer ?`, s.question, s.autres, "La question est ce qu’on cherche : c’est elle qui guide les calculs.", "Cherche la phrase qui demande un résultat."));
+    });
+    return melange(it);
+  };
+
+  GEN.modeliser = () => {
+    const it = [];
+    const T1 = rnd(20, 50) * 2, k1 = rnd(2, 5) * 2;
+    it.push(qcm(`Deux frères ont ${T1} billes. Paul en a ${k1} de plus que Hugo. On note x le nombre de billes d’Hugo. Quelle équation traduit le problème ?`, `2x + ${k1} = ${T1}`, [`x + ${k1} = ${T1}`, `2x − ${k1} = ${T1}`, `x + ${k1}x = ${T1}`], `Hugo : x ; Paul : x + ${k1}. Ensemble : x + (x + ${k1}) = 2x + ${k1}.`, "Dessine deux barres : une pour Hugo, une un peu plus longue pour Paul."));
+    it.push(qcm(`Dans le problème des billes (Paul en a ${k1} de plus que Hugo), on pose l’équation 2x + ${k1} = ${T1}. Que représente x ?`, "le nombre de billes d’Hugo", ["le nombre de billes de Paul", `le total de billes (${T1})`, `la différence entre les deux (${k1})`], `Dans « x + (x + ${k1}) », le premier x est Hugo et x + ${k1} est Paul.`, "Qui a « x » et qui a « x + " + k1 + " » ?"));
+    const k2 = rnd(3, 8), T2 = rnd(20, 40) * 2 - k2 + (k2 % 2);
+    it.push(qcm(`Marie a ${k2} ans de plus que sa sœur. À elles deux, elles ont ${T2 + k2 * 0} ans. On note x l’âge de la sœur. Quelle équation ?`, `x + (x + ${k2}) = ${T2}`, [`x + ${k2} = ${T2}`, `x × ${k2} = ${T2}`, `x − ${k2} = ${T2}`], `Sœur : x ; Marie : x + ${k2} ; total : x + (x + ${k2}).`, "Écris l’âge de chacune avec x."));
+    const k3 = rnd(2, 6), P = 4 * rnd(5, 12) + 2 * k3;
+    it.push(qcm(`Un rectangle a un périmètre de ${P} cm. Sa longueur dépasse sa largeur de ${k3} cm. On note x la largeur. Quelle équation ?`, `2x + 2(x + ${k3}) = ${P}`, [`x + x + ${k3} = ${P}`, `2x + ${k3} = ${P}`, `x(x + ${k3}) = ${P}`], `Longueur : x + ${k3}. Périmètre : 2 × largeur + 2 × longueur.`, "Le périmètre, c’est 2 largeurs + 2 longueurs."));
+    const k4 = rnd(1, 3);
+    it.push(qcm(`Un cahier coûte ${k4} € de plus qu’un stylo. On note x le prix d’un stylo. Quel est le prix de 2 cahiers ?`, `2(x + ${k4})`, [`2x + ${k4}`, `2x`, `x + ${2 * k4}`], `Un cahier : x + ${k4}. Deux cahiers : 2 × (x + ${k4}).`, "Commence par le prix d’un seul cahier."));
+    it.push(qcm("Dans un problème, on pose « x = le prix d’une baguette ». Que faut-il toujours faire à la fin ?", "Calculer x, vérifier, puis écrire une phrase réponse", ["Écrire seulement la valeur de x", "Recommencer le problème", "Rien : l’équation suffit"], "On résout, on vérifie dans l’énoncé, puis on répond avec une phrase.", "Une bonne réponse vérifie et répond à la question posée."));
+    return it;
+  };
+
+  GEN.repondre = () => {
+    const it = [];
+    const objets = [["cahiers", 1.5], ["stylos", 0.8], ["croissants", 1.1]];
+    for (let i = 0; i < 2; i++) {
+      const [o, p] = pick(objets), n1 = rnd(2, 4), n2 = rnd(5, 9);
+      it.push(qcm(`${n1} ${o} coûtent ${fmt(n1 * p)} €. Combien coûtent ${n2} ${o} ? Choisis la réponse complète et correcte.`, `${n2} ${o} coûtent ${fmt(n2 * p)} €.`,
+        [`${n2} ${o} coûtent ${fmt(p)} €.`, `${n2} ${o} coûtent ${fmt(n2 * p)}.`, `${n2} ${o} coûtent ${fmt((n1 + n2) * p)} €.`], `Prix d’un : ${fmt(p)} €, donc ${n2} × ${fmt(p)} = ${fmt(n2 * p)} €. On n’oublie pas l’unité.`, "Une phrase réponse reprend la question et donne l’unité."));
+    }
+    const v = pick([60, 80, 90]), t = pick([2, 3, 4]);
+    it.push(qcm(`Une voiture roule à ${v} km/h pendant ${t} h. Quelle distance parcourt-elle ?`, `Elle parcourt ${v * t} km.`, [`Elle parcourt ${v * t} h.`, `Elle parcourt ${fmt(v / t)} km.`, `Elle parcourt ${v + t} km.`], `Distance = vitesse × temps = ${v} × ${t} = ${v * t} km.`, "Distance = vitesse × temps. L’unité d’une distance est le km."));
+    const bank = [
+      ["la masse d’un croissant", "60 g", ["60 kg", "6 kg", "600 g"]], ["la hauteur d’une porte", "2 m", ["20 m", "2 cm", "0,2 m"]],
+      ["la contenance d’un mug", "250 mL", ["25 L", "2,5 mL", "250 L"]], ["le prix d’une baguette", "1 €", ["10 €", "0,01 €", "100 €"]],
+      ["la vitesse d’un vélo en ville", "20 km/h", ["200 km/h", "2 km/h", "2 000 km/h"]], ["la durée d’un film", "1 h 45", ["10 min", "10 h", "3 jours"]]
+    ];
+    melange(bank).slice(0, 3).forEach(([q, b, a]) => it.push(qcm(`Quelle valeur est vraisemblable pour ${q} ?`, b, a, "On compare avec des objets ou des situations connues : l’ordre de grandeur doit être réaliste.", "Imagine l’objet dans ta main ou la situation dans la vie.")));
+    return it;
+  };
+
+  // --- Parcours complémentaire : homothétie ---------------------------------------------------
+  GEN.homothetie = () => {
+    const it = [];
+    let k = pick([2, 3, 1.5, 2.5]), L = pick([4, 6, 8, 10]);
+    it.push(num(`Un rectangle est agrandi avec un rapport ${fmt(k)}. Sa longueur de ${L} cm devient…`, arrondi(L * k, 2), { unite: "cm", indice: "Les longueurs sont multipliées par le rapport.", expl: `${L} × ${fmt(k)} = ${fmt(L * k)} cm.` }));
+    const r = pick([0.5, 0.25]), L2 = pick([12, 16, 20, 24]);
+    it.push(num(`Une figure est réduite avec un rapport ${fmt(r)}. Un côté de ${L2} cm devient…`, arrondi(L2 * r, 2), { unite: "cm", indice: "Un rapport inférieur à 1 réduit la figure.", expl: `${L2} × ${fmt(r)} = ${fmt(L2 * r)} cm.` }));
+    const c = rnd(2, 5), k2 = pick([2, 3]);
+    it.push(num(`Un carré de côté ${c} cm est agrandi avec un rapport ${k2}. Quelle est la nouvelle aire ?`, (c * k2) * (c * k2), { unite: "cm²", indice: "Calcule d’abord le nouveau côté, puis l’aire.", expl: `Nouveau côté : ${c * k2} cm. Aire : ${c * k2} × ${c * k2} = ${(c * k2) * (c * k2)} cm².` }));
+    const k3 = pick([3, 4, 5]);
+    it.push(qcm(`On agrandit un rectangle avec un rapport ${k3}. Par combien son aire est-elle multipliée ?`, String(k3 * k3), [String(k3), String(2 * k3), String(k3 * k3 * k3)], `L’aire est multipliée par le carré du rapport : ${k3}² = ${k3 * k3}.`, "L’aire a deux dimensions : longueur et largeur sont toutes les deux multipliées."));
+    it.push(qcm("Dans un agrandissement ou une réduction, que devient la mesure d’un angle ?", "elle ne change pas", ["elle est multipliée par le rapport", "elle est multipliée par le carré du rapport", "elle est divisée par le rapport"], "Les angles se conservent : la figure garde la même forme.", "Une photo agrandie a-t-elle des coins plus ouverts ?"));
+    const A = pick([5, 8, 12]), k4 = pick([2, 3]);
+    it.push(num(`Un triangle a une aire de ${A} cm². Il est agrandi avec un rapport ${k4}. Quelle est la nouvelle aire ?`, A * k4 * k4, { unite: "cm²", indice: "Aire × rapport².", expl: `${A} × ${k4}² = ${A} × ${k4 * k4} = ${A * k4 * k4} cm².` }));
+    return it;
+  };
+
+  // ==========================================================================
+  // CATALOGUE : un jeu par compétence
+  // ==========================================================================
+  const JEUX_SERIE = [
+    { id: "s-priorites", competence: "alg_calcul_numerique", titre: "Le bon ordre", sousTitre: "Priorités opératoires et nombres relatifs", gen: GEN.priorites, consigne: "Réponds par un nombre." },
+    { id: "s-litteral", competence: "alg_calcul_litteral", titre: "Lettres en action", sousTitre: "Réduire, développer, remplacer x", gen: GEN.litteral, consigne: "Choisis la bonne écriture, ou réponds par un nombre." },
+    { id: "s-equations", competence: "alg_equations", titre: "La balance mystère", sousTitre: "Résoudre des équations du premier degré", gen: GEN.equations, consigne: "Trouve x. Tu peux utiliser un coup de pouce." },
+    { id: "s-proportionnalite", competence: "alg_proportionnalite", titre: "Le juste prix", sousTitre: "Quatrième proportionnelle, pourcentages, coefficient", gen: GEN.proportionnalite, consigne: "Réponds par un nombre (la virgule est acceptée)." },
+    { id: "s-mise-equation", competence: "alg_mise_en_equation", titre: "Quelle équation ?", sousTitre: "Traduire un énoncé par une équation", gen: GEN.miseEnEquation, consigne: "Choisis l’équation qui traduit l’énoncé." },
+    { id: "s-vocabulaire", competence: "geo_vocabulaire", titre: "Le mot juste", sousTitre: "Vocabulaire de géométrie", gen: GEN.vocabulaire, consigne: "Trouve le mot qui correspond à la définition." },
+    { id: "s-perimetre-aire", competence: "geo_perimetre_aire", titre: "Tour ou surface ?", sousTitre: "Périmètres et aires des figures usuelles", gen: GEN.perimetreAire, consigne: "Réponds par un nombre. π = 3,14." },
+    { id: "s-pythagore", competence: "geo_pythagore", titre: "Chasse à l’hypoténuse", sousTitre: "Théorème de Pythagore", gen: GEN.pythagore, consigne: "Les résultats sont des nombres entiers." },
+    { id: "s-thales", competence: "geo_thales", titre: "Agrandir, réduire", sousTitre: "Proportionnalité géométrique et théorème de Thalès", gen: GEN.thales, consigne: "Réponds par un nombre ou choisis la bonne égalité." },
+    { id: "s-reperage", competence: "geo_reperage", titre: "Bataille de coordonnées", sousTitre: "Repérage dans le plan", gen: GEN.reperage, consigne: "Lis les coordonnées avec soin : abscisse d’abord, ordonnée ensuite." },
+    { id: "s-mesures", competence: "tp_mesures_volumes", titre: "Le verre doseur", sousTitre: "Conversions mL, cL, L, g, kg", gen: GEN.mesures, consigne: "Réponds par un nombre (sans l’unité)." },
+    { id: "s-recette", competence: "tp_proportionnalite_recette", titre: "Recette à la carte", sousTitre: "Adapter une recette et calculer son coût", gen: GEN.recette, consigne: "Réponds par un nombre." },
+    { id: "s-recipients", competence: "tp_volumes_recipients", titre: "Ça rentre dans le mug ?", sousTitre: "Volumes et contenance des récipients", gen: GEN.recipients, consigne: "1 cm³ = 1 mL. π = 3,14." },
+    { id: "s-puissance-temps", competence: "tp_puissance_temps", titre: "Quatre-vingts secondes de plus", sousTitre: "Adapter le temps de cuisson à la puissance", gen: GEN.puissanceTemps, consigne: "Réponds en secondes." },
+    { id: "s-fractions", competence: "num_fractions", titre: "Parts de gâteau", sousTitre: "Fractions : parts, simplification, addition", gen: GEN.fractions, consigne: "Écris les fractions sous la forme 3/4, irréductibles." },
+    { id: "s-scientifique", competence: "num_scientifique", titre: "Petits et grands nombres", sousTitre: "Écriture scientifique et puissances de 10", gen: GEN.scientifique, consigne: "Choisis la bonne écriture." },
+    { id: "s-frequences", competence: "don_frequences", titre: "L’urne et les céréales", sousTitre: "Effectifs, fréquences et pourcentages", gen: GEN.frequences, consigne: "Réponds par un nombre (la virgule est acceptée)." },
+    { id: "s-indicateurs", competence: "don_indicateurs", titre: "Moyenne, médiane, étendue", sousTitre: "Indicateurs et lecture de diagrammes", gen: GEN.indicateurs, consigne: "Réponds par un nombre." },
+    { id: "s-comprendre", competence: "res_comprendre", titre: "Le détective des énoncés", sousTitre: "Comprendre un énoncé : question et information inutile", gen: GEN.comprendre, consigne: "Lis l’énoncé en entier avant de répondre." },
+    { id: "s-modeliser", competence: "res_modeliser", titre: "Du schéma à l’équation", sousTitre: "Choisir l’inconnue et poser l’équation", gen: GEN.modeliser, consigne: "Choisis la bonne proposition." },
+    { id: "s-repondre", competence: "res_calculer_repondre", titre: "La phrase réponse", sousTitre: "Calculer, vérifier et répondre", gen: GEN.repondre, consigne: "Choisis la réponse complète et vraisemblable." },
+    { id: "s-homothetie", competence: "cmp_homothetie", titre: "Photocopieuse magique", sousTitre: "Homothétie, agrandissement et réduction", gen: GEN.homothetie, consigne: "Réponds par un nombre ou choisis la bonne proposition." }
+  ];
+
+  /** Relance le tirage tant que deux questions de la partie sont identiques. */
+  JEUX_SERIE.forEach((j) => {
+    const brut = j.gen;
+    j.gen = function () {
+      let items;
+      for (let essai = 0; essai < 60; essai++) {
+        items = brut();
+        const textes = items.slice(0, 6).map((q) => q.texte);
+        if (new Set(textes).size === textes.length) return items;
+      }
+      return items;
+    };
+  });
+
+  const LIBELLES = {};
+  if (typeof PARCOURS_DATA !== "undefined") PARCOURS_DATA.forEach((d) => d.competences.forEach((c) => { LIBELLES[c.id] = c.label; }));
+  JEUX_SERIE.forEach((j) => {
+    j.source = "Série de jeux du parcours MLDS — compétence : " + (LIBELLES[j.competence] || j.competence) + ". Les valeurs changent à chaque partie. Aucune note : seul ton résultat « du premier coup » est gardé dans ton historique.";
+  });
+
+  // ==========================================================================
+  // INTERFACE
+  // ==========================================================================
+  const NB_PAR_PARTIE = 6;
+
+  function el(tag, cls, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function bouton(texte, cls, fn) {
+    const b = el("button", cls, texte);
+    b.type = "button";
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function rendreSerie(jeu, onBack) {
+    const section = el("section", "serie");
+    section.innerHTML = `<h1>${echap(jeu.titre)}</h1><p class="intro">${echap(jeu.sousTitre)} — ${echap(jeu.consigne)}</p>`;
+    const zone = el("div", "jeu-bloc serie-zone");
+    section.appendChild(zone);
+    const pied = el("p", "jeu-source");
+    pied.textContent = jeu.source;
+    section.appendChild(pied);
+
+    let items, i, bonnes, indices, trace;
+
+    function demarrer() {
+      items = jeu.gen().slice(0, NB_PAR_PARTIE);
+      i = 0; bonnes = 0; indices = 0; trace = [];
+      question();
+    }
+
+    function question() {
+      const it = items[i];
+      zone.innerHTML = "";
+      zone.appendChild(el("p", "serie-progres", `Question ${i + 1} sur ${items.length}`));
+      const enonce = el("p", "serie-enonce");
+      enonce.textContent = it.texte;
+      zone.appendChild(enonce);
+      const retour = el("div", "serie-retour");
+      retour.setAttribute("role", "status");
+      retour.setAttribute("aria-live", "polite");
+      const actions = el("div", "serie-actions");
+      let indiceUtilise = false, repondu = false;
+
+      const finir = (ok, saisie, msg) => {
+        if (repondu) return;
+        repondu = true;
+        if (ok) bonnes++;
+        trace.push({ ok: ok ? 1 : 0, indice: indiceUtilise ? 1 : 0 });
+        zone.querySelectorAll("button.serie-choix, input.serie-saisie, button.serie-valider").forEach((n) => { n.disabled = true; });
+        retour.className = "serie-retour " + (ok ? "serie-ok" : "serie-ko");
+        retour.innerHTML = `<strong>${ok ? "✓ Bien joué." : "✗ Pas tout à fait."}</strong> ` +
+          (ok ? "" : `La bonne réponse : <strong>${echap(reponseTexte(it))}</strong>. `) + (msg ? echap(msg) + " " : "") + (it.expl ? `<span class="serie-expl">${echap(it.expl)}</span>` : "");
+        const suite = bouton(i + 1 < items.length ? "Question suivante →" : "Voir mon bilan →", "primary", () => { i++; if (i < items.length) question(); else bilan(); });
+        actions.appendChild(suite);
+        suite.focus();
+      };
+
+      if (it.type === "qcm") {
+        const grille = el("div", "serie-choix-grille");
+        melange([it.bonne, ...it.autres]).forEach((c) => {
+          const b = bouton(c, "secondary serie-choix", () => finir(c === it.bonne, c));
+          grille.appendChild(b);
+        });
+        zone.appendChild(grille);
+      } else {
+        const ligne = el("div", "serie-ligne");
+        const champ = el("input", "jeu-input serie-saisie");
+        champ.type = "text";
+        champ.inputMode = it.type === "frac" ? "text" : "decimal";
+        champ.autocomplete = "off";
+        champ.setAttribute("aria-label", "Ta réponse");
+        const valider = bouton("Valider", "primary serie-valider", () => {
+          if (!champ.value.trim()) { retour.className = "serie-retour"; retour.textContent = "Écris ta réponse avant de valider."; champ.focus(); return; }
+          const r = verifier(it, champ.value);
+          finir(r.ok, champ.value, r.msg);
+        });
+        champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); valider.click(); } });
+        ligne.appendChild(champ);
+        if (it.unite) ligne.appendChild(el("span", "serie-unite", echap(it.unite)));
+        ligne.appendChild(valider);
+        zone.appendChild(ligne);
+        setTimeout(() => champ.focus(), 0);
+      }
+
+      if (it.indice) {
+        const bi = bouton("💡 Un coup de pouce", "secondary serie-indice", () => {
+          if (indiceUtilise) return;
+          indiceUtilise = true; indices++;
+          bi.disabled = true;
+          const p = el("p", "serie-coup");
+          p.textContent = "Coup de pouce : " + it.indice;
+          zone.insertBefore(p, retour);
+        });
+        actions.appendChild(bi);
+      }
+      zone.appendChild(retour);
+      zone.appendChild(actions);
+    }
+
+    function bilan() {
+      const total = items.length;
+      zone.innerHTML = "";
+      const pc = bonnes / total;
+      const msg = pc >= 0.8 ? "Très bien : cette compétence est bien installée." : pc >= 0.5 ? "C’est en bonne voie : une autre partie te fera progresser." : "Ce n’est pas encore sûr, et c’est normal : reprends avec les coups de pouce.";
+      zone.appendChild(el("h2", "serie-bilan", `${bonnes} bonne${bonnes > 1 ? "s" : ""} réponse${bonnes > 1 ? "s" : ""} sur ${total} du premier coup`));
+      zone.appendChild(el("p", "", echap(msg) + (indices ? ` (${indices} coup${indices > 1 ? "s" : ""} de pouce utilisé${indices > 1 ? "s" : ""})` : "")));
+      const statut = el("p", "serie-statut");
+      statut.setAttribute("role", "status");
+      zone.appendChild(statut);
+      const cloud = window.MLDSCloud || null;
+      if (cloud && cloud.session()) {
+        statut.textContent = "Ajout à ton historique…";
+        cloud.enregistrer("atelier", "jeu-" + jeu.id, "Jeu : " + jeu.titre, bonnes, total, { q: trace, indices, competence: jeu.competence }).then((ok) => {
+          statut.textContent = ok ? "Ce résultat est ajouté à ton historique." : "Impossible d’enregistrer ce résultat pour le moment. Ton travail reste valable.";
+        });
+      } else if (cloud && cloud.disponible() && cloud.modePole()) {
+        statut.textContent = "Ce résultat n’est PAS enregistré : identifie-toi (prénom et nom) pour suivre ta progression.";
+      }
+      const actions = el("div", "serie-actions");
+      actions.appendChild(bouton("Rejouer avec de nouvelles valeurs", "primary", demarrer));
+      actions.appendChild(bouton("← Retour aux jeux", "secondary", onBack));
+      zone.appendChild(actions);
+    }
+
+    demarrer();
+    return section;
+  }
+
+  // ==========================================================================
+  // ENREGISTREMENT ET RATTACHEMENT AUX MODULES
+  // ==========================================================================
+  if (typeof JEUX_LISTE !== "undefined" && typeof JEUX_RENDERERS !== "undefined") {
+    JEUX_SERIE.forEach((jeu) => {
+      if (!JEUX_LISTE.some((j) => j.id === jeu.id)) JEUX_LISTE.push({ id: jeu.id, titre: jeu.titre, sousTitre: jeu.sousTitre, source: jeu.source, competence: jeu.competence });
+      JEUX_RENDERERS[jeu.id] = (onBack) => rendreSerie(jeu, onBack);
+    });
+  }
+  if (typeof PARCOURS_DATA !== "undefined") {
+    JEUX_SERIE.forEach((jeu) => {
+      PARCOURS_DATA.forEach((d) => d.competences.forEach((c) => {
+        if (c.id !== jeu.competence) return;
+        ["remobilisation", "consolidation"].forEach((type) => {
+          const m = c.modules && c.modules[type];
+          if (!m) return;
+          m.jeux = Array.isArray(m.jeux) ? m.jeux : [];
+          if (!m.jeux.includes(jeu.id)) m.jeux.push(jeu.id);
+        });
+      }));
+    });
+  }
+
+  window.MLDS_SERIE = { JEUX_SERIE, GEN, verifier, parseNum, fmt, reponseTexte, decimal, reduire };
+})();

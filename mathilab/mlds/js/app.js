@@ -549,7 +549,8 @@ function ouvrirJeu(id) {
   state.jeuOuvert = id;
   if (cloud && cloud.session() && !jeuxTraces.has(id)) {
     jeuxTraces.add(id);
-    cloud.enregistrer("module", "jeu-" + id, "Jeu : " + id, undefined, undefined, { type: "jeu" });
+    const infoJeu = typeof JEUX_LISTE !== "undefined" ? JEUX_LISTE.find((j) => j.id === id) : null;
+    cloud.enregistrer("module", "jeu-" + id, "Jeu ouvert : " + (infoJeu ? infoJeu.titre : id), undefined, undefined, { type: "jeu", competence: infoJeu ? infoJeu.competence : undefined });
   }
   render();
   window.scrollTo(0, 0);
