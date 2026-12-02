@@ -1,0 +1,20 @@
+/* Séries de jeux par compétence (js/jeux-serie.js).
+   États distingués par une icône et un texte (✓ / ✗), jamais par la couleur seule. */
+.serie-zone { max-width: 46rem; }
+.serie-progres { margin: 0 0 6px; font-size: 0.85rem; color: var(--ink-soft); }
+.serie-enonce { font-size: 1.1rem; line-height: 1.5; margin: 0 0 16px; }
+.serie-choix-grille { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-bottom: 14px; }
+.serie-choix { text-align: left; padding: 12px 14px; font-size: 1rem; white-space: normal; height: auto; }
+.serie-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.serie-saisie { font-size: 1.1rem; padding: 8px 12px; width: 11rem; }
+.serie-unite { font-size: 1rem; color: var(--ink-soft); }
+.serie-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.serie-coup { margin: 10px 0 0; padding: 8px 12px; border-left: 4px solid var(--amber); background: var(--paper); font-size: 0.95rem; }
+.serie-retour { margin-top: 12px; padding: 0; font-size: 0.98rem; line-height: 1.5; }
+.serie-retour.serie-ok, .serie-retour.serie-ko { padding: 10px 14px; border-radius: 8px; border: 2px solid; }
+.serie-retour.serie-ok { border-color: #1b6ca8; background: rgba(27, 108, 168, 0.08); }
+.serie-retour.serie-ko { border-color: #b9822a; background: rgba(226, 166, 59, 0.12); border-style: dashed; }
+.serie-expl { display: block; margin-top: 4px; color: var(--ink-soft); }
+.serie-bilan { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.25rem; }
+.serie-statut { font-size: 0.9rem; color: var(--ink-soft); min-height: 1.2em; }
+@media print { .serie-actions { display: none; } }
