@@ -237,5 +237,8 @@ export const JEUX_COMP = {
   "jeu-s-comprendre": "res_comprendre",
   "jeu-s-modeliser": "res_modeliser",
   "jeu-s-repondre": "res_calculer_repondre",
+  "jeu-s-equations-2": "alg_equations",
+  "jeu-s-pythagore-2": "geo_pythagore",
+  "jeu-s-fractions-2": "num_fractions",
   "jeu-s-homothetie": "cmp_homothetie"
 };

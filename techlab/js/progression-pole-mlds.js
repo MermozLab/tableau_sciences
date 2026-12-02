@@ -3,7 +3,7 @@
 //
 // Règles de calcul (affichées dans la légende de chaque fiche) :
 //  - positionnement initial = le plus ancien positionnement noté ; dernier positionnement = le plus récent ;
-//  - situation actuelle = dernier positionnement, relevée d’UN niveau (†) si une activité liée à la
+//  - situation actuelle = dernier positionnement, relevée d’UN niveau (*) si une activité liée à la
 //    compétence a été réussie à 80 % ou plus (atelier QCM ou jeu de la série) ;
 //  - un élève avec un seul positionnement n’a pas encore de différentiel de positionnement : seul le
 //    relèvement par les activités peut le faire évoluer.
@@ -128,7 +128,7 @@ function celluleNiveau(n) {
 function celluleEvolution(l, aInit) {
   if (!l.actuel) return el("span", { className: "evo", textContent: "—" });
   if (!l.init) return el("span", { className: "evo", textContent: aInit ? "nouveau" : "—" });
-  if (l.evo > 0) return el("span", { className: "evo", textContent: "↑ progrès" + (l.releve ? " †" : "") });
+  if (l.evo > 0) return el("span", { className: "evo", textContent: "↑ progrès" + (l.releve ? " *" : "") });
   if (l.evo < 0) return el("span", { className: "evo", textContent: "↓ recul" });
   return el("span", { className: "evo", textContent: "= stable" });
 }
@@ -184,21 +184,21 @@ function fiche(eleve) {
     ls.forEach((l) => tb.append(el("tr", {},
       el("td", { textContent: l.label }),
       el("td", {}, celluleNiveau(l.init)),
-      el("td", {}, celluleNiveau(l.actuel), l.releve ? " †" : ""),
+      el("td", {}, celluleNiveau(l.actuel), l.releve ? " *" : ""),
       el("td", {}, celluleEvolution(l, true)),
       el("td", { textContent: texteActivite(l.activite) }))));
   });
   table.append(tb);
   s.append(el("h3", { textContent: "Compétence par compétence" }), table);
   s.append(el("p", { className: "legende", textContent:
-    "● Maîtrisée · ◐ Fragile · ○ Non maîtrisée. † : niveau relevé d’un cran parce qu’une activité liée à la compétence (atelier QCM ou jeu) a été réussie à 80 % ou plus. Les compétences non évaluées au positionnement n’apparaissent pas." }));
+    "● Maîtrisée · ◐ Fragile · ○ Non maîtrisée. * : niveau relevé d’un cran parce qu’une activité liée à la compétence (atelier QCM ou jeu) a été réussie à 80 % ou plus. Les compétences non évaluées au positionnement n’apparaissent pas." }));
 
   // Acquises / à travailler
   const acquises = r.lignes.filter((l) => l.actuel === "vert");
   const aTravailler = r.lignes.filter((l) => l.actuel === "rouge");
   s.append(el("div", { className: "listes" },
     el("div", {}, el("h3", { textContent: "Compétences acquises (" + acquises.length + ")" }),
-      acquises.length ? el("ul", {}, acquises.map((l) => el("li", { textContent: l.label + (l.init !== "vert" ? " — nouvelle" + (l.releve ? " †" : "") : "") }))) : el("p", { textContent: "Aucune pour l’instant." })),
+      acquises.length ? el("ul", {}, acquises.map((l) => el("li", { textContent: l.label + (l.init !== "vert" ? " — nouvelle" + (l.releve ? " *" : "") : "") }))) : el("p", { textContent: "Aucune pour l’instant." })),
     el("div", {}, el("h3", { textContent: "À travailler en priorité (" + aTravailler.length + ")" }),
       aTravailler.length ? el("ul", {}, aTravailler.map((l) => el("li", { textContent: l.label }))) : el("p", { textContent: "Aucune compétence non maîtrisée." }))));
 
