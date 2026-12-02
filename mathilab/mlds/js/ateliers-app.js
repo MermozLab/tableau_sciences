@@ -17,7 +17,7 @@
   const modeEleve = Boolean(accueil);
   if (modeEleve) {
     if (cloud.session() && !cloud.correspond(accueil)) cloud.deconnecter(); // session d'un autre élève : on repart de zéro
-    else if (cloud.session() && !location.hash) { location.replace("parcours.html"); return; }
+    else if (!location.hash) { location.replace("parcours.html"); return; } // direct sur « Mon dossier de positionnement »
     document.body.classList.add("mode-eleve");
   }
 

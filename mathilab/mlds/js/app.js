@@ -86,6 +86,13 @@ function restaurerDepuisCloud(res) {
   return true;
 }
 
+// Élève déjà identifié sur l'accueil de Mermoz Lab (hors pôle) : il arrive directement sur « Mon dossier de
+// positionnement », nom, prénom, classe et date préremplis, et confirme son identité par sa date de naissance.
+function accueilEleve() {
+  if (!cloud || !cloud.disponible() || cloud.modePole()) return null;
+  return cloud.identiteAccueil();
+}
+
 function slug(str) {
   return (str || "")
     .toLowerCase()
@@ -162,7 +169,7 @@ function renderSidebar() {
   const currentIdx = order.indexOf(state.step);
 
   aside.innerHTML = `
-    <p class="brand-sub" style="margin-bottom:10px"><a href="index.html" style="color:inherit">← Retour aux ateliers MLDS</a></p>
+    <p class="brand-sub" style="margin-bottom:10px">${accueilEleve() ? '<a href="../index.html" style="color:inherit">← Retour à MathiLab</a>' : '<a href="index.html" style="color:inherit">← Retour aux ateliers MLDS</a>'}</p>
     <p class="brand">Parcours MLDS</p>
     <p class="brand-sub">Remobilisation &amp; consolidation<br>Algèbre · Nombres · Géométrie · Données · Problèmes · TP cuisine</p>
     <div class="tabbar">
@@ -222,12 +229,24 @@ function escapeHtml(str) {
 function renderIdentite() {
   const section = document.createElement("section");
 
+  const accueil = accueilEleve();
+  const modeEleve = Boolean(accueil);
+  if (modeEleve) {
+    state.eleve.nom = accueil.nom;
+    state.eleve.prenom = accueil.prenom;
+    if (accueil.classe && accueil.classe !== "Autre_classe") state.eleve.classe = accueil.classe;
+    state.eleve.date = new Date().toISOString().slice(0, 10);
+  }
+  const verrou = modeEleve ? " readonly" : "";
+  const classeVerrou = modeEleve && state.eleve.classe ? " readonly" : "";
+
   const dossiers = loadDossiers();
-  const dossierIds = Object.keys(dossiers);
+  const dossierIds = modeEleve ? [] : Object.keys(dossiers);
 
   section.innerHTML = `
-    <h1>Nouveau dossier de positionnement</h1>
-    <p class="intro">Renseigne les informations de l'élève avant de démarrer le positionnement. Le parcours généré couvre l'algèbre, les nombres et calculs, la géométrie, les données, la résolution de problèmes et des TP de recettes sucrées au micro-ondes. Les modules s'appuient sur les fiches d'accompagnement renforcé d'Eduscol (voir les sources).</p>
+    <h1>${modeEleve ? "Mon dossier de positionnement" : "Nouveau dossier de positionnement"}</h1>
+    ${modeEleve ? `<p class="intro">Bonjour ${escapeHtml(state.eleve.prenom)} ! Tes informations sont déjà remplies. Confirme que c'est bien toi avec ta date de naissance : tu arrives ensuite à ton parcours, avec les exercices à faire d'après ton positionnement.</p>` : ""}
+    <p class="intro"${modeEleve ? ' hidden' : ""}>Renseigne les informations de l'élève avant de démarrer le positionnement. Le parcours généré couvre l'algèbre, les nombres et calculs, la géométrie, les données, la résolution de problèmes et des TP de recettes sucrées au micro-ondes. Les modules s'appuient sur les fiches d'accompagnement renforcé d'Eduscol (voir les sources).</p>
     ${
       dossierIds.length
         ? `<div class="field" style="max-width:420px">
@@ -247,17 +266,17 @@ function renderIdentite() {
     <div class="row">
       <div class="field">
         <label for="prenom">Prénom</label>
-        <input id="prenom" type="text" value="${escapeHtml(state.eleve.prenom)}">
+        <input id="prenom" type="text" value="${escapeHtml(state.eleve.prenom)}"${verrou}>
       </div>
       <div class="field">
         <label for="nom">Nom</label>
-        <input id="nom" type="text" value="${escapeHtml(state.eleve.nom)}">
+        <input id="nom" type="text" value="${escapeHtml(state.eleve.nom)}"${verrou}>
       </div>
     </div>
     <div class="row">
       <div class="field">
         <label for="classe">Classe / niveau</label>
-        <input id="classe" type="text" placeholder="ex. 3e, 2de pro…" value="${escapeHtml(state.eleve.classe)}">
+        <input id="classe" type="text" placeholder="ex. 3e, 2de pro…" value="${escapeHtml(state.eleve.classe)}"${classeVerrou}>
       </div>
       <div class="field">
         <label for="referent">Référent MLDS</label>
@@ -265,7 +284,7 @@ function renderIdentite() {
       </div>
       <div class="field">
         <label for="date">Date du positionnement</label>
-        <input id="date" type="date" value="${escapeHtml(state.eleve.date)}">
+        <input id="date" type="date" value="${escapeHtml(state.eleve.date)}"${verrou}>
       </div>
     </div>
     <div class="field option-complementaire">
@@ -278,20 +297,56 @@ function renderIdentite() {
         : cloud && cloud.disponible()
         ? `<div class="row">
       <div class="field">
-        <label for="ddn">Date de naissance (pour retrouver ton dossier en ligne)</label>
-        <input id="ddn" type="date" value="${escapeHtml(state.ddn)}">
+        <label for="ddn">${modeEleve ? "Date de naissance (pour confirmer que c'est bien toi)" : "Date de naissance (pour retrouver ton dossier en ligne)"}</label>
+        <input id="ddn" type="date" value="${escapeHtml(state.ddn)}"${modeEleve ? " required" : ""}>
       </div>
     </div>
-    <p class="cloud-aide">Facultatif. Avec ton prénom, ton nom et ta date de naissance, ton positionnement et tes modules réalisés sont enregistrés en ligne : tu les retrouves sur n'importe quel ordinateur. Ton nom, ton prénom et ta date de naissance ne sont jamais enregistrés en clair (seule ta classe l'est, si tu l'écris), et les notes de suivi restent sur cet ordinateur. Sans date de naissance, le dossier reste uniquement ici.</p>`
+    <p class="cloud-aide">${modeEleve ? "Obligatoire : c'est ce qui permet de retrouver ton dossier et ton parcours. " : "Facultatif. "} Avec ton prénom, ton nom et ta date de naissance, ton positionnement et tes modules réalisés sont enregistrés en ligne : tu les retrouves sur n'importe quel ordinateur. Ton nom, ton prénom et ta date de naissance ne sont jamais enregistrés en clair (seule ta classe l'est, si tu l'écris), et les notes de suivi restent sur cet ordinateur. Sans date de naissance, le dossier reste uniquement ici.</p>`
         : ""
     }
     <p class="cloud-message" id="cloud-message" role="status" aria-live="polite">${escapeHtml(state.cloudMsg)}</p>
     <div class="actions">
-      <button class="primary" id="btn-start">Commencer le positionnement</button>
-      ${cloud && cloud.disponible() ? '<button class="secondary" id="btn-retrouver" type="button">Retrouver mon dossier en ligne</button>' : ""}
+      <button class="primary" id="btn-start">${modeEleve ? "Confirmer et accéder à mon parcours" : "Commencer le positionnement"}</button>
+      ${cloud && cloud.disponible() && !modeEleve ? '<button class="secondary" id="btn-retrouver" type="button">Retrouver mon dossier en ligne</button>' : ""}
     </div>
   `;
   state.cloudMsg = "";
+
+  async function demarrerEleve() {
+    const message = section.querySelector("#cloud-message");
+    const ddnEl = section.querySelector("#ddn");
+    const classe = section.querySelector("#classe").value.trim();
+    state.ddn = ddnEl ? ddnEl.value : "";
+    if (!state.ddn) {
+      message.textContent = "Indique ta date de naissance pour confirmer que c'est bien toi.";
+      if (ddnEl) ddnEl.focus();
+      return;
+    }
+    const btn = section.querySelector("#btn-start");
+    btn.disabled = true;
+    message.textContent = "Vérification…";
+    try {
+      const res = await cloud.ouvrirSession({ nom: accueil.nom, prenom: accueil.prenom, ddn: state.ddn, classe });
+      state.ddn = ""; // la date de naissance ne reste pas en mémoire
+      if (res.nouveau) {
+        message.innerHTML = "";
+        const txt = document.createElement("span");
+        txt.textContent = "Aucun dossier trouvé avec cette date de naissance. Si c'est ta première fois, continue ; sinon, corrige ta date. ";
+        const ok = document.createElement("button");
+        ok.type = "button"; ok.className = "primary"; ok.textContent = "C'est ma première fois";
+        ok.addEventListener("click", () => ouvrirDepuisSession({ nom: accueil.nom, prenom: accueil.prenom, classe }));
+        const corriger = document.createElement("button");
+        corriger.type = "button"; corriger.className = "secondary"; corriger.textContent = "Corriger ma date";
+        corriger.addEventListener("click", () => { message.textContent = ""; if (ddnEl) { ddnEl.value = ""; ddnEl.focus(); } btn.disabled = false; });
+        message.append(txt, ok, " ", corriger);
+        return;
+      }
+      await ouvrirDepuisSession({ nom: accueil.nom, prenom: accueil.prenom, classe });
+    } catch (e) {
+      message.textContent = "Connexion impossible pour le moment (" + (e.message || "erreur") + "). Réessaie dans un instant.";
+      btn.disabled = false;
+    }
+  }
 
   async function demarrer(retrouver) {
     state.eleve.prenom = section.querySelector("#prenom").value.trim();
@@ -365,7 +420,7 @@ function renderIdentite() {
     render();
   }
 
-  section.querySelector("#btn-start").addEventListener("click", () => demarrer(false));
+  section.querySelector("#btn-start").addEventListener("click", () => (modeEleve ? demarrerEleve() : demarrer(false)));
   const btnRetrouver = section.querySelector("#btn-retrouver");
   if (btnRetrouver) btnRetrouver.addEventListener("click", () => demarrer(true));
 
