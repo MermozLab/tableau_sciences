@@ -38,3 +38,8 @@
 .mlds-info summary { cursor: pointer; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mlds-btn { transition: none; } }
 @media print { .mlds-id { display: none; } }
+
+/* Champs préremplis depuis l'accueil de Mermoz Lab (non modifiables) */
+.mlds-champ input[readonly] { background: #eef1f6; border-style: dashed; cursor: not-allowed; }
+/* Élève identifié sur l'accueil : seul le panneau de confirmation est visible (puis il est redirigé vers son parcours) */
+.mode-eleve #vue-liste { display: none; }
