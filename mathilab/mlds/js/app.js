@@ -135,20 +135,16 @@ function render() {
   const main = document.createElement("main");
   main.className = "main";
   if (state.view === "jeux") {
-    const sec = renderJeuxSection(state.jeuOuvert, (id) => {
-      state.jeuOuvert = id;
-      render();
-    });
-    main.appendChild(sec);
-    if (!state.jeuOuvert) ajouterConseils(sec, 2);
+    main.appendChild(
+      renderJeuxSection(state.jeuOuvert, (id) => {
+        state.jeuOuvert = id;
+        render();
+      })
+    );
   } else {
     if (state.step === "identite") main.appendChild(renderIdentite());
     if (state.step === "positionnement") main.appendChild(renderPositionnement());
-    if (state.step === "plan") {
-      const plan = renderPlan();
-      main.appendChild(plan);
-      ajouterConseils(plan, 2);
-    }
+    if (state.step === "plan") main.appendChild(renderPlan());
   }
   app.appendChild(main);
 }
@@ -196,7 +192,7 @@ function renderSidebar() {
     }
     ${
       cloud && cloud.session()
-        ? `<p class="cloud-statut">✓ Historique en ligne actif<br><a href="index.html#historique">Mon historique</a> · <button type="button" class="lien-bouton" id="btn-deconnexion">Changer d'élève</button></p>`
+        ? `<p class="cloud-statut">✓ Historique en ligne actif<br><a href="index.html#historique">Mon bilan de progression</a> · <button type="button" class="lien-bouton" id="btn-deconnexion">Changer d'élève</button></p>`
         : ""
     }
     <p class="cloud-statut"><a href="sources.html">Sources et références</a></p>
@@ -546,15 +542,6 @@ function renderLivret(livret) {
   return details;
 }
 
-/** Élèves du pôle : bloc « Des jeux pour toi » (calculé sur le premier positionnement), inséré après le titre et l'introduction. */
-function ajouterConseils(section, position) {
-  if (!cloud || !cloud.session() || !cloud.session().pole || !window.MLDS_SERIE) return;
-  const bloc = window.MLDS_SERIE.blocConseils((id) => ouvrirJeu(id));
-  if (!bloc) return;
-  const ref = section.children[position] || null;
-  section.insertBefore(bloc, ref);
-}
-
 /** Ouvre un jeu (onglet « Jeux & activités »). Retourne false si le jeu n'existe pas. */
 function ouvrirJeu(id) {
   if (typeof JEUX_RENDERERS === "undefined" || !JEUX_RENDERERS[id]) return false;
@@ -562,8 +549,7 @@ function ouvrirJeu(id) {
   state.jeuOuvert = id;
   if (cloud && cloud.session() && !jeuxTraces.has(id)) {
     jeuxTraces.add(id);
-    const infoJeu = typeof JEUX_LISTE !== "undefined" ? JEUX_LISTE.find((j) => j.id === id) : null;
-    cloud.enregistrer("module", "jeu-" + id, "Jeu ouvert : " + (infoJeu ? infoJeu.titre : id), undefined, undefined, { type: "jeu", competence: infoJeu ? infoJeu.competence : undefined });
+    cloud.enregistrer("module", "jeu-" + id, "Jeu : " + id, undefined, undefined, { type: "jeu" });
   }
   render();
   window.scrollTo(0, 0);
@@ -906,5 +892,39 @@ function jeuDepuisHash() {
   return m ? m[1] : null;
 }
 window.addEventListener("hashchange", () => { const id = jeuDepuisHash(); if (id) ouvrirJeu(id); });
-render();
+
+// Arrivée depuis l'accueil des ateliers : l'élève est déjà identifié (accueil Mermoz Lab) et a confirmé
+// sa date de naissance. On saute l'étape « identité » et on reprend son dossier en ligne.
+function identiteConfirmee() {
+  if (!cloud || cloud.modePole() || !cloud.session()) return null;
+  const id = cloud.identiteAccueil();
+  return id && cloud.correspond(id) ? id : null;
+}
+
+async function ouvrirDepuisSession(id) {
+  state.eleve.nom = id.nom;
+  state.eleve.prenom = id.prenom;
+  if (id.classe && id.classe !== "Autre_classe") state.eleve.classe = id.classe;
+  state.eleve.date = new Date().toISOString().slice(0, 10);
+  // Un seul dossier local par élève : on y retrouve ses notes de suivi.
+  state.dossierId = "eleve-" + slug(id.prenom + "-" + id.nom);
+  const local = loadDossiers()[state.dossierId];
+  if (local) {
+    state.suivi = local.suivi || {};
+    state.reponses = local.reponses || {};
+    state.eleve = Object.assign({ complementaire: false }, local.eleve, { nom: id.nom, prenom: id.prenom });
+  }
+  try {
+    restaurerDepuisCloud(await cloud.recharger());
+    saveDossier();
+  } catch (e) {
+    // Base injoignable : on ne sauvegarde rien pour ne pas écraser le dossier en ligne avec un état vide.
+    state.cloudMsg = "L'historique en ligne ne répond pas : tu reprends avec les données de cet ordinateur.";
+  }
+  state.step = positionnementComplet() ? "plan" : "positionnement";
+  render();
+}
+
+const idConfirmee = identiteConfirmee();
+if (idConfirmee) ouvrirDepuisSession(idConfirmee); else render();
 if (jeuDepuisHash()) ouvrirJeu(jeuDepuisHash());
