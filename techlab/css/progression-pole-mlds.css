@@ -1,0 +1,38 @@
+/* Fiches de progression imprimables — pôle MLDS.
+   Niveaux : symbole + texte (lisible en noir et blanc), jamais la couleur seule. */
+.barre-outils { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.fiches { display: grid; gap: 22px; }
+.eleve { background: #fff; color: #14213d; border: 1px solid #b8c7da; border-radius: 10px; padding: 18px 22px; }
+.eleve-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 3px solid #1b6ca8; padding-bottom: 8px; margin-bottom: 12px; }
+.eleve-tete h2 { margin: 0; font-size: 1.35rem; }
+.eleve-tete p { margin: 2px 0 0; font-size: 0.9rem; color: #3a4a63; }
+.eleve h3 { margin: 16px 0 6px; font-size: 1.02rem; color: #0d4f8a; }
+.synthese { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin: 8px 0 4px; }
+.synthese div { border: 1.5px solid #1b6ca8; border-radius: 8px; padding: 8px 10px; }
+.synthese strong { display: block; font-size: 1.35rem; }
+.synthese span { font-size: 0.82rem; color: #3a4a63; }
+.diff-plus { border-style: solid; background: rgba(27, 108, 168, 0.1); }
+.eleve table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 4px 0 8px; }
+.eleve th, .eleve td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #cfd9e6; vertical-align: top; }
+.eleve thead th { background: #eef3f9; border-bottom: 2px solid #1b6ca8; }
+.eleve tr.domaine td { background: #f4f7fb; font-weight: 700; color: #0d4f8a; }
+.niv { white-space: nowrap; font-weight: 600; }
+.niv-vert::before { content: "● "; } .niv-orange::before { content: "◐ "; } .niv-rouge::before { content: "○ "; } .niv-nd::before { content: "– "; }
+.evo { white-space: nowrap; font-weight: 700; }
+.legende { font-size: 0.78rem; color: #3a4a63; margin: 4px 0 8px; }
+.listes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.listes ul { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; }
+.observations { margin-top: 14px; }
+.observations .ligne { border-bottom: 1px solid #8a99ad; height: 1.7rem; }
+@page { size: A4; margin: 12mm; }
+@media print {
+  body { background: #fff !important; }
+  .no-print, .entete, .barre-outils { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .fiches { display: block; }
+  .eleve { border: none; border-radius: 0; padding: 0; break-after: page; page-break-after: always; }
+  .eleve:last-child { break-after: auto; page-break-after: auto; }
+  body.mode-un .eleve:not(.imprime-seul) { display: none !important; }
+  .eleve table, .synthese div, .listes > div { break-inside: avoid; }
+  .eleve tr { break-inside: avoid; }
+}
