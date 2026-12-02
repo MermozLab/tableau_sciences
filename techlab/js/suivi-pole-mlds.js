@@ -139,6 +139,7 @@ async function charger() {
     return message(zone, "Impossible de charger le suivi : " + error.message);
   }
   const barreOutils = el("p", {},
+    el("a", { className: "btn", href: "progression-pole-mlds.html" }, icone("fa-print"), " Fiches de progression imprimables"), " ",
     el("button", { className: "btn secondaire", type: "button", onclick: charger }, icone("fa-rotate"), " Actualiser"), " ",
     el("button", { className: "btn secondaire", type: "button", onclick: async () => { await sb.auth.signOut(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"));
   if (!data || !data.length) {
