@@ -10,6 +10,17 @@
 
   const data = window.ATELIERS || [];
   const cloud = window.MLDSCloud;
+
+  // Élève déjà identifié sur l'accueil de Mermoz Lab : il confirme avec sa date de naissance,
+  // puis arrive directement sur « Mon parcours individuel » (les listes d'ateliers sont masquées).
+  const accueil = cloud && !cloud.modePole() ? cloud.identiteAccueil() : null;
+  const modeEleve = Boolean(accueil);
+  if (modeEleve) {
+    if (cloud.session() && !cloud.correspond(accueil)) cloud.deconnecter(); // session d'un autre élève : on repart de zéro
+    else if (cloud.session() && !location.hash) { location.replace("parcours.html"); return; }
+    document.body.classList.add("mode-eleve");
+  }
+
   const GROUPES = [
     { id: "cuisine", titre: "Les maths avec des recettes", icone: "fa-utensils", note: "Quatre ateliers autour de vraies recettes au micro-ondes." },
     { id: "fiches", titre: "Des problèmes pour s'entraîner", icone: "fa-puzzle-piece", note: "Inspirés des fiches d'accompagnement renforcé d'Eduscol et des guides sur la résolution de problèmes." }
@@ -47,6 +58,7 @@
   function afficherListe() {
     contenu.innerHTML = "";
     histoContenu.innerHTML = "";
+    if (modeEleve && cloud.session()) { location.href = "parcours.html"; return; }
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     montrer("liste");
   }
@@ -169,7 +181,7 @@
   function dessinerHistorique(res) {
     histoContenu.innerHTML = "";
     const s = cloud && cloud.session();
-    histoContenu.appendChild(el("h2", { class: "titre-section", html: '<i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Mon historique' }));
+    histoContenu.appendChild(el("h2", { class: "titre-section", html: '<i class="fa-solid fa-chart-line" aria-hidden="true"></i> Mon bilan de progression' }));
 
     if (!s) {
       histoContenu.appendChild(el("p", { text: "Retrouve d'abord ton historique avec ton prénom, ton nom et ta date de naissance (en haut de la page d'accueil des ateliers)." }));
@@ -259,9 +271,15 @@
     const m = h.match(/^atelier=([\w-]+)$/);
     const a = m && parId(m[1]);
     if (a) ouvrir(a);
+    else if (modeEleve && cloud.session()) location.replace("parcours.html");
     else montrer("liste");
   }
 
+  if (modeEleve) {
+    ["btn-retour-liste", "btn-retour-liste-histo"].forEach((id) => {
+      document.getElementById(id).innerHTML = '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour à mon parcours';
+    });
+  }
   document.getElementById("btn-retour-liste").addEventListener("click", afficherListe);
   document.getElementById("btn-retour-liste-histo").addEventListener("click", afficherListe);
   window.addEventListener("hashchange", suivreAdresse);
@@ -275,7 +293,17 @@
 
   if (cloud && document.getElementById("panneau-eleve")) {
     cloud.monterPanneau(document.getElementById("panneau-eleve"), {
+      depuisAccueil: modeEleve,
       onConnecte: (res) => {
+        if (modeEleve) {
+          if (!res.nouveau) { location.href = "parcours.html"; return; }
+          // Aucun dossier avant : soit c'est le premier passage, soit la date est fausse. L'élève choisit.
+          const etat = document.querySelector("#panneau-eleve .mlds-etat");
+          if (etat) etat.textContent = "Premier passage : ton dossier vient d'être créé. Si tu as déjà travaillé ici, clique sur « Changer d'élève » et vérifie ta date de naissance.";
+          const actions = document.querySelector("#panneau-eleve .mlds-actions");
+          if (actions) actions.insertBefore(el("a", { class: "mlds-btn mlds-btn-principal", href: "parcours.html", html: '<i class="fa-solid fa-route" aria-hidden="true"></i> Ouvrir mon parcours' }), actions.firstChild);
+          return;
+        }
         const nb = (res.historique || []).length;
         const message = res.pole
           ? (res.nouveau ? "Dossier du pôle ouvert : ta progression est enregistrée." : "Dossier retrouvé : " + nb + " activité" + (nb > 1 ? "s" : "") + " dans ton historique.")
