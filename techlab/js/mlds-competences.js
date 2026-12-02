@@ -244,5 +244,10 @@ export const JEUX_COMP = {
   "jeu-s-thales-2": "geo_thales",
   "jeu-s-trigonometrie": "cmp_trigonometrie",
   "jeu-s-arithmetique": "cmp_arithmetique",
+  "jeu-s-proportionnalite-2": "alg_proportionnalite",
+  "jeu-s-recette-2": "tp_proportionnalite_recette",
+  "jeu-s-frequences-2": "don_frequences",
+  "jeu-s-indicateurs-2": "don_indicateurs",
+  "jeu-s-vocabulaire-2": "geo_vocabulaire",
   "jeu-s-homothetie": "cmp_homothetie"
 };
