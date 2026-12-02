@@ -838,6 +838,156 @@
     return it;
   };
 
+
+  // --- Cinquième vague : écriture scientifique (2), périmètres/aires (2), parcours complémentaire --------
+  /** Écriture scientifique (2) : reconnaître, comparer, multiplier, ordres de grandeur. */
+  GEN.scientifique2 = () => {
+    const it = [];
+    const mant = () => { let M; do { M = rnd(11, 99); } while (M % 10 === 0); return M; };
+    let M = mant(), e = pick([3, 4, 5, 6]);
+    const m = fmt(M / 10);
+    it.push(qcm("Laquelle de ces écritures est une écriture scientifique ?", `${m} × 10${sup(e)}`, [`${M} × 10${sup(e - 1)}`, `${fmt(M / 100)} × 10${sup(e + 1)}`, `${M * 10} × 10${sup(e - 2)}`],
+      `Une écriture scientifique a un seul chiffre non nul avant la virgule : ${m} × 10${sup(e)}.`, "Il faut un nombre compris entre 1 et 10 (10 exclu) devant la puissance de 10."));
+    const a1 = rnd(1, 9), b1 = rnd(1, 9), p1 = rnd(2, 3), p2 = p1 + rnd(2, 4);
+    it.push(qcm(`Quel nombre est le plus petit : ${a1} × 10${sup(-p1)} ou ${b1} × 10${sup(-p2)} ?`, `${b1} × 10${sup(-p2)}`, [`${a1} × 10${sup(-p1)}`, "Ils sont égaux"],
+      `Avec un exposant négatif, plus l’exposant est « négatif », plus le nombre est petit : ${-p2} < ${-p1}.`, "Compare d’abord les exposants. 10⁻⁵ est beaucoup plus petit que 10⁻²."));
+    const [x, y] = pick([[2, 3], [2, 4], [3, 3], [1, 5], [2, 2], [3, 2]]), pe = rnd(2, 5), qe = rnd(-3, 4);
+    it.push(num(`Calcule (${x} × 10${sup(pe)}) × (${y} × 10${sup(qe)}) et écris le résultat sous la forme ${x * y} × 10^n. Que vaut n ?`, pe + qe, { meta: { p: pe, q: qe }, indice: "On multiplie les nombres ensemble, et on ajoute les exposants : 10ᵃ × 10ᵇ = 10ᵃ⁺ᵇ.", expl: `${x} × ${y} = ${x * y} et ${pe} + (${qe}) = ${pe + qe}.` }));
+    M = mant(); e = pick([3, 4, 5, 6, 7]);
+    it.push(num(`En écriture scientifique, ${decimal(M, e - 1)} s’écrit ${fmt(M / 10)} × 10^n. Que vaut n ?`, e, { meta: { dec: decimal(M, e - 1), n: e }, indice: "Compte de combien de rangs il faut décaler la virgule pour obtenir un seul chiffre avant la virgule.", expl: `On décale la virgule de ${e} rangs : ${fmt(M / 10)} × 10${sup(e)}.` }));
+    const [A, pw] = pick([[227, 6], [384, 3], [150, 6], [778, 5]]);
+    it.push(num(`La distance d’une planète au Soleil est de ${A} × 10${sup(pw)} km. En écriture scientifique, cette distance s’écrit ${fmt(A / 100)} × 10^n. Que vaut n ?`, pw + 2, { meta: { A, pw }, indice: `${A} = ${fmt(A / 100)} × 100 = ${fmt(A / 100)} × 10².`, expl: `${A} × 10${sup(pw)} = ${fmt(A / 100)} × 10² × 10${sup(pw)} = ${fmt(A / 100)} × 10${sup(pw + 2)}.` }));
+    const v = pick([30, 50, 70, 90]);
+    it.push(num(`La distance de freinage sur route sèche est d = k × v², avec k = 4,8 × 10⁻³ (v en km/h, d en m). Quelle est la distance de freinage à ${v} km/h, arrondie au dixième ?`, Math.round(0.0048 * v * v * 10) / 10, { unite: "m", tol: 0.05, meta: { v }, indice: "4,8 × 10⁻³ = 0,0048. Calcule d’abord v², puis multiplie.", expl: `${v}² = ${v * v} et ${v * v} × 0,0048 ≈ ${fmt(Math.round(0.0048 * v * v * 10) / 10)} m.` }));
+    return it;
+  };
+
+  /** Périmètres et aires (2) : unités, carrelage, peinture, trapèze, figures composées. */
+  GEN.perimetreAire2 = () => {
+    const it = [];
+    it.push(qcm("Quelle unité utilise-t-on pour mesurer une aire ?", "le m²", ["le m", "le m³", "le L"], "Une aire mesure une surface : on utilise des unités de longueur au carré (m², cm²).", "Une surface se compte en carrés."));
+    if (Math.random() < 0.5) { const k = pick([2, 3, 0.5, 1.5]); it.push(num(`Convertis ${fmt(k)} m² en cm².`, k * 10000, { unite: "cm²", indice: "1 m² = 100 cm × 100 cm = 10 000 cm².", expl: `${fmt(k)} × 10 000 = ${fmt(k * 10000)} cm².` })); }
+    else { const v = pick([5000, 25000, 12000]); it.push(num(`Convertis ${fmt(v)} cm² en m².`, v / 10000, { unite: "m²", indice: "1 m² = 10 000 cm².", expl: `${fmt(v)} ÷ 10 000 = ${fmt(v / 10000)} m².` })); }
+    const [L, l] = pick([[3, 2.7], [2.4, 3], [1.8, 2.7], [3.6, 2.7]]);
+    it.push(num(`Une pièce rectangulaire mesure ${fmt(L)} m sur ${fmt(l)} m. On la carrèle avec des carreaux de 30 cm sur 30 cm. Combien de carreaux faut-il (sans perte) ?`, Math.round(L * l / 0.09), { indice: "Aire d’un carreau : 0,3 m × 0,3 m = 0,09 m². Divise l’aire de la pièce par celle d’un carreau.", expl: `Pièce : ${fmt(L)} × ${fmt(l)} = ${fmt(Math.round(L * l * 100) / 100)} m². ${fmt(Math.round(L * l * 100) / 100)} ÷ 0,09 = ${Math.round(L * l / 0.09)} carreaux.` }));
+    const [w, h] = pick([[4, 2.5], [5, 2], [3, 2.5], [6, 2.5]]), r = pick([5, 8, 10]);
+    it.push(num(`Un mur de ${fmt(w)} m sur ${fmt(h)} m doit être peint. Un litre de peinture couvre ${r} m². Combien de litres faut-il ?`, arrondi(w * h / r, 2), { unite: "L", indice: "Calcule l’aire du mur, puis divise par la surface couverte par un litre.", expl: `${fmt(w)} × ${fmt(h)} = ${fmt(w * h)} m², et ${fmt(w * h)} ÷ ${r} = ${fmt(w * h / r)} L.` }));
+    if (Math.random() < 0.5) { const b = rnd(5, 12), hh = rnd(3, 8); it.push(num(`Un parallélogramme a une base de ${b} cm et une hauteur de ${hh} cm. Quelle est son aire ?`, b * hh, { unite: "cm²", indice: "Aire du parallélogramme : base × hauteur (la hauteur est perpendiculaire à la base).", expl: `${b} × ${hh} = ${b * hh} cm².` })); }
+    else { let B = rnd(8, 14), b = rnd(3, 7), hh = rnd(3, 8); if (((B + b) * hh) % 2) hh++; it.push(num(`Un trapèze a pour grande base ${B} cm, petite base ${b} cm et hauteur ${hh} cm. Quelle est son aire ?`, (B + b) * hh / 2, { unite: "cm²", indice: "Aire du trapèze : (grande base + petite base) × hauteur ÷ 2.", expl: `(${B} + ${b}) × ${hh} ÷ 2 = ${(B + b) * hh / 2} cm².` })); }
+    const A = rnd(20, 40), B2 = rnd(10, 20), sd = rnd(2, 5);
+    it.push(num(`Un panneau rectangulaire de ${A} cm sur ${B2} cm est percé d’un trou carré de ${sd} cm de côté. Quelle est l’aire de la partie pleine ?`, A * B2 - sd * sd, { unite: "cm²", indice: "Aire du rectangle moins aire du trou.", expl: `${A} × ${B2} − ${sd} × ${sd} = ${A * B2} − ${sd * sd} = ${A * B2 - sd * sd} cm².` }));
+    return it;
+  };
+
+  /** Équations avancées (parcours complémentaire) : x des deux côtés, solutions négatives ou décimales, équations produits. */
+  GEN.equationsAv = () => {
+    const it = [];
+    const deuxCotes = (neg) => {
+      for (;;) {
+        const a = rnd(2, 9), c = rnd(1, 8), X = neg ? -rnd(1, 6) : rnd(1, 8), b = rnd(-9, 9);
+        if (a === c) continue;
+        const d = (a - c) * X + b;
+        return num(`Résous : ${lin(a, b)} = ${lin(c, d)}`, X, { meta: { a, b, c, d, X }, indice: `Regroupe les x du même côté : retire ${c}x des deux côtés.`, expl: `${a}x − ${c}x = ${fmt(d)} − (${fmt(b)}), donc ${a - c}x = ${fmt(d - b)}, et x = ${fmt(X)}.` });
+      }
+    };
+    it.push(deuxCotes(false), deuxCotes(true));
+    const a = pick([2, 4, 6, 8]), X = pick([0.5, 1.5, 2.5]), b = rnd(1, 9);
+    it.push(num(`Résous : ${a}x + ${b} = ${fmt(a * X + b)}`, X, { meta: { a, b, c: 0, d: arrondi(a * X + b, 2), X, dec: true }, indice: "La solution est un nombre décimal : garde la virgule.", expl: `${a}x = ${fmt(a * X + b)} − ${b} = ${fmt(a * X)}, donc x = ${fmt(X)}.` }));
+    if (Math.random() < 0.5) {
+      const p = rnd(1, 9), q = rnd(1, 9);
+      it.push(qcm(`Quelles sont les solutions de (x + ${p})(x − ${q}) = 0 ?`, `−${p} et ${q}`, [`${p} et −${q}`, `−${p} et −${q}`, `${p} et ${q}`], `Un produit est nul si l’un des facteurs est nul : x + ${p} = 0 donne x = −${p}, et x − ${q} = 0 donne x = ${q}.`, "Un produit de facteurs est nul quand l’un des facteurs est nul."));
+    } else {
+      const k = rnd(2, 4), sv = rnd(1, 4), n = rnd(1, 6);
+      it.push(qcm(`Quelles sont les solutions de (${k}x − ${k * sv})(x + ${n}) = 0 ?`, `${sv} et −${n}`, [`−${sv} et ${n}`, `${k * sv} et −${n}`, `${sv} et ${n}`], `${k}x − ${k * sv} = 0 donne x = ${sv}, et x + ${n} = 0 donne x = −${n}.`, "Mets chaque facteur égal à 0 et résous les deux équations."));
+    }
+    const Xn = -rnd(1, 5), a2 = rnd(2, 6), b2 = rnd(1, 9), faux = Xn + pick([-1, 1, 2]), ok = Math.random() < 0.5, essai = ok ? Xn : faux;
+    it.push(qcm(`${fmt(essai)} est-il solution de l’équation ${a2}x + ${b2} = ${fmt(a2 * Xn + b2)} ?`,
+      ok ? `Oui : ${a2} × (${fmt(essai)}) + ${b2} = ${fmt(a2 * essai + b2)}` : `Non : ${a2} × (${fmt(essai)}) + ${b2} = ${fmt(a2 * essai + b2)}, pas ${fmt(a2 * Xn + b2)}`,
+      [ok ? `Non : ${a2} × (${fmt(essai)}) + ${b2} ≠ ${fmt(a2 * Xn + b2)}` : `Oui : ${a2} × (${fmt(essai)}) + ${b2} = ${fmt(a2 * Xn + b2)}`],
+      `On remplace x par ${fmt(essai)} : ${a2} × (${fmt(essai)}) + ${b2} = ${fmt(a2 * essai + b2)}.`, "Remplace x par la valeur proposée en gardant les parenthèses autour du nombre négatif."));
+    const a3 = rnd(2, 5), X3 = -rnd(1, 6), b3 = rnd(3, 12);
+    it.push(num(`Un nombre multiplié par ${a3}, puis augmenté de ${b3}, donne ${fmt(a3 * X3 + b3)}. Quel est ce nombre ?`, X3, { indice: "Écris l’équation : " + a3 + "x + " + b3 + " = " + fmt(a3 * X3 + b3) + ".", expl: `${a3}x = ${fmt(a3 * X3 + b3)} − ${b3} = ${fmt(a3 * X3)}, donc x = ${fmt(X3)}.` }));
+    return it;
+  };
+
+  /** Automatismes (parcours complémentaire) : carrés, racines, priorités, relatifs, cible. */
+  GEN.automatismes = () => {
+    const it = [];
+    let n = rnd(11, 15);
+    it.push(num(`Calcule : ${n}²`, n * n, { indice: `${n}² = ${n} × ${n}.`, expl: `${n} × ${n} = ${n * n}.` }));
+    n = rnd(6, 15);
+    it.push(num(`Que vaut √${n * n} ?`, n, { indice: "Quel nombre multiplié par lui-même donne " + n * n + " ?", expl: `${n} × ${n} = ${n * n}, donc √${n * n} = ${n}.` }));
+    const a = rnd(2, 9), b = rnd(2, 5), c = rnd(2, 4);
+    it.push(num(`Calcule : ${a} + ${b}² × ${c}`, a + b * b * c, { indice: "D’abord la puissance, puis la multiplication, puis l’addition.", expl: `${b}² = ${b * b}, ${b * b} × ${c} = ${b * b * c}, puis + ${a}.` }));
+    const r1 = rnd(3, 9), r2 = rnd(3, 9);
+    it.push(num(`Calcule : (−${r1}) × ${r2}`, -r1 * r2, { indice: "Négatif × positif = négatif.", expl: `${r1} × ${r2} = ${r1 * r2}, avec le signe moins : −${r1 * r2}.` }));
+    const q = rnd(2, 9), d2 = rnd(2, 6);
+    it.push(Math.random() < 0.5
+      ? num(`Calcule : (−${q * d2}) ÷ (−${d2})`, q, { indice: "Négatif ÷ négatif = positif.", expl: `${q * d2} ÷ ${d2} = ${q}, et deux signes moins donnent un signe plus.` })
+      : num(`Calcule : −${q} − (−${d2})`, d2 - q, { indice: "Soustraire un nombre négatif revient à ajouter son opposé.", expl: `−${q} + ${d2} = ${d2 - q}.` }));
+    let u, v;
+    do { u = rnd(3, 9); v = rnd(3, 9); } while (u === v);
+    it.push(qcm(`Quel calcul donne ${u * v} avec les nombres ${u} et ${v} ?`, `${u} × ${v}`, [`${u} + ${v}`, `${u} × ${v} + ${v}`, `${u} × ${v} − ${u}`], `${u} × ${v} = ${u * v}.`, "Essaie chaque calcul proposé."));
+    return it;
+  };
+
+  /** Raisonnement (parcours complémentaire) : déduire, tester, justifier. */
+  GEN.raisonnement = () => {
+    const it = [];
+    const bb = rnd(3, 9), aa = bb + rnd(4, 15);
+    it.push(num(`Deux nombres ont pour somme ${aa + bb} et pour différence ${aa - bb}. Quel est le plus grand des deux ?`, aa, { meta: { aa, bb }, indice: `Si on retire la différence à la somme, on obtient deux fois le plus petit : ${aa + bb} − ${aa - bb}.`, expl: `Le plus petit vaut (${aa + bb} − ${aa - bb}) ÷ 2 = ${bb}, donc le plus grand vaut ${aa}.` }));
+    const u0 = rnd(2, 9);
+    if (Math.random() < 0.5) { const r = rnd(2, 6), L = [u0, u0 + r, u0 + 2 * r, u0 + 3 * r]; it.push(num(`Continue la suite : ${L.join(" ; ")} ; ?`, u0 + 4 * r, { indice: "Cherche ce qu’on ajoute à chaque fois.", expl: `On ajoute ${r} à chaque terme : ${u0 + 3 * r} + ${r} = ${u0 + 4 * r}.` })); }
+    else { const k = pick([2, 3]), L = [u0, u0 * k, u0 * k * k, u0 * k * k * k]; it.push(num(`Continue la suite : ${L.join(" ; ")} ; ?`, u0 * k * k * k * k, { indice: "Cherche par quoi on multiplie à chaque fois.", expl: `On multiplie par ${k} à chaque terme : ${L[3]} × ${k} = ${L[3] * k}.` })); }
+    let d1, d2; do { d1 = rnd(1, 9); d2 = rnd(1, 9); } while (d1 === d2);
+    it.push(qcm(`Un code à 3 chiffres : « ${d1} est dans le code mais mal placé » et « ${d2} n’est pas dans le code ». Que peut-on dire du chiffre ${d2} ?`, "On peut l’éliminer partout", [`Il est au début du code`, `Il est au milieu du code`, "On ne peut rien dire"], `Si ${d2} n’est pas dans le code, il ne peut être à aucune place.`, "Que veut dire « n’est pas dans le code » ?"));
+    const S = pick([15, 18, 21]), x = rnd(3, S / 2 - 1), y = rnd(3, S / 2 - 1);
+    it.push(num(`Dans un carré magique, chaque ligne a pour somme ${S}. Une ligne contient ${x}, ${y} et un nombre inconnu. Quel est ce nombre ?`, S - x - y, { indice: "Les trois nombres de la ligne doivent faire " + S + ".", expl: `${S} − ${x} − ${y} = ${S - x - y}.` }));
+    const IMPL = [
+      ["divisible par 10", "divisible par 5", [40, 70, 120], [15, 35, 25]],
+      ["multiple de 4", "pair", [12, 20, 36], [6, 10, 18]],
+      ["divisible par 9", "divisible par 3", [18, 27, 45], [6, 12, 15]]
+    ];
+    const [A, B, oui, non] = pick(IMPL);
+    if (Math.random() < 0.5) { const n = pick(oui); it.push(qcm(`Si un nombre est ${A}, alors il est ${B}. Le nombre ${n} est ${A}. Peut-on affirmer qu’il est ${B} ?`, "Oui, c’est certain", ["Non, on ne peut pas l’affirmer", "Oui, mais seulement parfois"], `La règle s’applique : ${n} est ${A}, donc il est ${B}.`, "Applique la règle « si… alors… » dans le bon sens.")); }
+    else { const n = pick(non); it.push(qcm(`Si un nombre est ${A}, alors il est ${B}. Le nombre ${n} est ${B}. Peut-on affirmer qu’il est ${A} ?`, "Non, on ne peut pas l’affirmer", ["Oui, c’est certain", "Oui, car la règle marche dans les deux sens"], `${n} est ${B}, mais il n’est pas ${A} : la règle ne marche pas dans l’autre sens.`, "Cherche un nombre qui est " + B + " sans être " + A + ".")); }
+    const X = rnd(2, 12), a = rnd(2, 9);
+    it.push(num(`Je pense à un nombre. Je le double, j’ajoute ${a}, et je trouve ${2 * X + a}. Quel est ce nombre ?`, X, { indice: "Fais le chemin inverse : retire " + a + ", puis divise par 2.", expl: `${2 * X + a} − ${a} = ${2 * X}, puis ${2 * X} ÷ 2 = ${X}.` }));
+    return it;
+  };
+
+  /** Vocabulaire mathématique (parcours complémentaire) : le mot juste. */
+  GEN.vocabMath = () => {
+    const it = [];
+    const a = rnd(2, 6), b = rnd(1, 9), c = rnd(10, 30);
+    it.push(Math.random() < 0.5
+      ? qcm(`${lin(a, b)} est…`, "une expression", ["une équation", "une solution", "un résultat"], "Il n’y a pas de signe « = » : c’est une expression.", "Y a-t-il un signe « = » ?")
+      : qcm(`${lin(a, b)} = ${c} est…`, "une équation", ["une expression", "une solution", "une fraction"], "Il y a une égalité avec une inconnue : c’est une équation.", "Y a-t-il un signe « = » et une inconnue ?"));
+    const d = rnd(3, 7), k = rnd(3, 9);
+    it.push(Math.random() < 0.5
+      ? qcm(`${d * k} est un … de ${d}.`, "multiple", ["diviseur", "quotient", "reste"], `${d * k} = ${d} × ${k} : c’est un multiple de ${d}.`, "On trouve un multiple en multipliant.")
+      : qcm(`${d} est un … de ${d * k}.`, "diviseur", ["multiple", "produit", "reste"], `${d * k} = ${d} × ${k} : ${d} divise ${d * k}, c’est un diviseur.`, "Un diviseur divise sans reste."));
+    const DEF = [
+      ["Le côté le plus long d’un triangle rectangle", "l’hypoténuse"], ["La valeur qui partage une série en deux groupes de même effectif", "la médiane"],
+      ["Un nombre qui divise un autre nombre sans reste", "un diviseur"], ["La valeur de x qui rend une égalité vraie", "une solution"],
+      ["Le résultat d’une multiplication", "un produit"], ["La valeur qui apparaît le plus souvent dans une série", "le mode"]
+    ];
+    const [dd, mot] = pick(DEF);
+    it.push(qcm(`Quel mot correspond à : « ${dd} » ?`, mot, melange(DEF.filter((x) => x[1] !== mot).map((x) => x[1])).slice(0, 3), `C’est ${mot}.`, "Relis la définition en cherchant le mot qui lui correspond."));
+    const ops = melange([
+      () => { const x = rnd(12, 30), y = rnd(3, 11); return num(`Calcule la différence de ${x} et ${y}.`, x - y, { indice: "La différence est le résultat d’une soustraction.", expl: `${x} − ${y} = ${x - y}.` }); },
+      () => { const x = rnd(3, 9), y = rnd(3, 9); return num(`Calcule le produit de ${x} et ${y}.`, x * y, { indice: "Le produit est le résultat d’une multiplication.", expl: `${x} × ${y} = ${x * y}.` }); },
+      () => { const x = rnd(3, 9), y = rnd(2, 9); return num(`Calcule le quotient de ${x * y} par ${y}.`, x, { indice: "Le quotient est le résultat d’une division.", expl: `${x * y} ÷ ${y} = ${x}.` }); },
+      () => { const x = rnd(12, 30), y = rnd(3, 11); return num(`Calcule la somme de ${x} et ${y}.`, x + y, { indice: "La somme est le résultat d’une addition.", expl: `${x} + ${y} = ${x + y}.` }); }
+    ]);
+    it.push(ops[0](), ops[1]());
+    const aa = rnd(2, 5), bb = rnd(1, 6), xx = rnd(2, 8);
+    it.push(Math.random() < 0.5
+      ? qcm(`Pour la fonction f(x) = ${lin(aa, bb)}, le nombre ${aa * xx + bb} est… de ${xx}.`, "l’image", ["l’antécédent", "la solution", "le coefficient"], `f(${xx}) = ${aa * xx + bb} : ${aa * xx + bb} est l’image de ${xx}.`, "L’image est le résultat obtenu en appliquant la fonction.")
+      : qcm(`Pour la fonction f(x) = ${lin(aa, bb)}, le nombre ${xx} est… de ${aa * xx + bb}.`, "un antécédent", ["l’image", "un coefficient", "un produit"], `f(${xx}) = ${aa * xx + bb} : ${xx} est un antécédent de ${aa * xx + bb}.`, "L’antécédent est le nombre de départ."));
+    return it;
+  };
+
   // ==========================================================================
   // CATALOGUE : un jeu par compétence
   // ==========================================================================
@@ -875,6 +1025,12 @@
     { id: "s-frequences-2", competence: "don_frequences", titre: "Lire un tableau d’effectifs", sousTitre: "Effectif total, fréquences, pourcentages", gen: GEN.frequences2, consigne: "Lis bien le tableau avant de répondre." },
     { id: "s-indicateurs-2", competence: "don_indicateurs", titre: "Quel indicateur choisir ?", sousTitre: "Médiane, moyenne avec effectifs, valeur manquante", gen: GEN.indicateurs2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
     { id: "s-vocabulaire-2", competence: "geo_vocabulaire", titre: "La figure mystère", sousTitre: "Figures, notations et types d’angles", gen: GEN.vocabulaire2, consigne: "Choisis la bonne proposition." },
+    { id: "s-scientifique-2", competence: "num_scientifique", titre: "Calculer avec les puissances de 10", sousTitre: "Reconnaître, comparer, multiplier, ordres de grandeur", gen: GEN.scientifique2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
+    { id: "s-perimetre-aire-2", competence: "geo_perimetre_aire", titre: "Carreaux, peinture et figures composées", sousTitre: "Unités d’aire, carrelage, peinture, trapèze, figures composées", gen: GEN.perimetreAire2, consigne: "Réponds par un nombre (la virgule est acceptée)." },
+    { id: "s-equations-av", competence: "cmp_equations", titre: "Équations costaudes", sousTitre: "x des deux côtés, solutions négatives ou décimales, équations produits", gen: GEN.equationsAv, consigne: "Réponds par un nombre ou choisis la bonne proposition." },
+    { id: "s-automatismes", competence: "cmp_automatismes", titre: "Automatismes en rafale", sousTitre: "Carrés, racines, priorités, relatifs", gen: GEN.automatismes, consigne: "Calcule de tête si tu peux, sinon pose le calcul." },
+    { id: "s-raisonnement", competence: "cmp_raisonnement", titre: "Cerveau en éveil", sousTitre: "Suites, déductions, carré magique, nombre mystère", gen: GEN.raisonnement, consigne: "Réfléchis avant de répondre : le calcul n’est pas toujours le plus long." },
+    { id: "s-vocabulaire-math", competence: "cmp_vocabulaire", titre: "Les mots des maths", sousTitre: "Expression ou équation, multiple ou diviseur, somme, produit, image", gen: GEN.vocabMath, consigne: "Choisis le mot juste ou réponds par un nombre." },
     { id: "s-homothetie", competence: "cmp_homothetie", titre: "Photocopieuse magique", sousTitre: "Homothétie, agrandissement et réduction", gen: GEN.homothetie, consigne: "Réponds par un nombre ou choisis la bonne proposition." }
   ];
 
