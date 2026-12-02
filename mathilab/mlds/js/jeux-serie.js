@@ -539,6 +539,81 @@
     return it;
   };
 
+
+  // --- Seconds jeux : compétences les plus fragiles du pôle -----------------------------------
+  /** Équations (2) : « Chasse à l’erreur » + x des deux côtés + vérification par substitution. */
+  GEN.equations2 = () => {
+    const it = [];
+    // Trouve l'erreur dans une résolution de ax + b = c
+    const erreur = (kind) => {
+      const a = rnd(2, 6), x = rnd(2, 9), b = rnd(2, 9), c = a * x + b;
+      const L1 = `${a}x + ${b} = ${c}`;
+      let L2 = `${a}x = ${c} − ${b}`, L3 = `${a}x = ${c - b}`, L4 = `x = ${c - b} ÷ ${a} = ${x}`, bonne = "Il n’y a pas d’erreur", expl = "Chaque ligne est correcte.";
+      if (kind === 2) { L2 = `${a}x = ${c} + ${b}`; L3 = `${a}x = ${c + b}`; L4 = `x = ${c + b} ÷ ${a}`; bonne = "Ligne 2"; expl = `Pour supprimer + ${b}, on le retire des deux côtés : ${c} − ${b}, pas ${c} + ${b}.`; }
+      if (kind === 3) { const faux = c - b + (rnd(0, 1) ? 1 : -1) * rnd(1, 3); L3 = `${a}x = ${faux}`; L4 = `x = ${faux} ÷ ${a}`; bonne = "Ligne 3"; expl = `${c} − ${b} = ${c - b}, pas ${faux}.`; }
+      if (kind === 4) { L4 = `x = ${c - b} × ${a}`; bonne = "Ligne 4"; expl = `Pour passer de ${a}x à x, on divise par ${a} : ${c - b} ÷ ${a} = ${x}.`; }
+      return qcm(`Voici une résolution : ${L1} ; ${L2} ; ${L3} ; ${L4}. Où est l’erreur ?`, bonne, ["Ligne 2", "Ligne 3", "Ligne 4", "Il n’y a pas d’erreur"], expl, "Vérifie chaque ligne l’une après l’autre, en refaisant le calcul.");
+    };
+    it.push(erreur(2), erreur(pick([3, 4])));
+    // Solution ou pas ?
+    const a = rnd(2, 6), x = rnd(2, 9), b = rnd(1, 9), ok = Math.random() < 0.5, essai = ok ? x : x + pick([-1, 1, 2]);
+    it.push(qcm(`${essai} est-il solution de l’équation ${a}x + ${b} = ${a * x + b} ?`,
+      ok ? `Oui : ${a} × ${essai} + ${b} = ${a * essai + b}` : `Non : ${a} × ${essai} + ${b} = ${a * essai + b}, pas ${a * x + b}`,
+      [ok ? `Non : ${a} × ${essai} + ${b} ≠ ${a * x + b}` : `Oui : ${a} × ${essai} + ${b} = ${a * x + b}`],
+      `On remplace x par ${essai} : ${a * essai + b}. ${ok ? "C’est bien " + (a * x + b) : "Ce n’est pas " + (a * x + b)}.`, "Remplace x par la valeur proposée et calcule le membre de gauche."));
+    // x des deux côtés
+    for (let i = 0; i < 3; i++) {
+      const A = rnd(4, 9), C = rnd(1, A - 2), X = rnd(1, 10), B = rnd(1, 8), D = (A - C) * X + B;
+      it.push(num(`Résous : ${A}x + ${B} = ${C}x + ${D}`, X, { meta: { A, B, C, D }, indice: `Regroupe les x du même côté : retire ${C}x des deux côtés.`, expl: `${A}x − ${C}x = ${D} − ${B}, donc ${A - C}x = ${D - B}, et x = ${X}.` }));
+    }
+    return it;
+  };
+
+  /** Pythagore (2) : à la calculatrice, résultats arrondis au dixième, choix de la bonne relation. */
+  GEN.pythagore2 = () => {
+    const it = [];
+    const nonEntier = () => { for (;;) { const a = rnd(3, 12), b = rnd(3, 12); if (!Number.isInteger(Math.sqrt(a * a + b * b)) && a !== b) return [a, b]; } };
+    const arr = (v) => Math.round(v * 10) / 10;
+    let [a, b] = nonEntier();
+    it.push(num(`Un triangle rectangle a deux côtés de l’angle droit de ${a} cm et ${b} cm. Quelle est la longueur de l’hypoténuse, arrondie au dixième ?`, arr(Math.sqrt(a * a + b * b)), { unite: "cm", tol: 0.05, meta: { a, b, h: true }, indice: "Hypoténuse² = a² + b², puis touche √ de la calculatrice.", expl: `${a}² + ${b}² = ${a * a + b * b}, et √${a * a + b * b} ≈ ${fmt(arr(Math.sqrt(a * a + b * b)))} cm.` }));
+    [a, b] = nonEntier();
+    it.push(num(`Une rampe forme un triangle rectangle avec un sol de ${a} m et une hauteur de ${b} m. Quelle est la longueur de la rampe, arrondie au dixième ?`, arr(Math.sqrt(a * a + b * b)), { unite: "m", tol: 0.05, meta: { a, b, h: true }, indice: "La rampe est l’hypoténuse.", expl: `√(${a}² + ${b}²) = √${a * a + b * b} ≈ ${fmt(arr(Math.sqrt(a * a + b * b)))} m.` }));
+    let c, cote;
+    for (;;) { c = rnd(8, 15); cote = rnd(3, c - 2); if (!Number.isInteger(Math.sqrt(c * c - cote * cote))) break; }
+    it.push(num(`Dans un triangle rectangle, l’hypoténuse mesure ${c} cm et un côté de l’angle droit ${cote} cm. Quelle est la longueur de l’autre côté, arrondie au dixième ?`, arr(Math.sqrt(c * c - cote * cote)), { unite: "cm", tol: 0.05, meta: { a: cote, c, h: false }, indice: "Côté² = hypoténuse² − autre côté².", expl: `${c}² − ${cote}² = ${c * c - cote * cote}, et la racine carrée vaut environ ${fmt(arr(Math.sqrt(c * c - cote * cote)))} cm.` }));
+    const w = pick([40, 50, 60, 70]), h = pick([24, 28, 32, 36]);
+    it.push(num(`Un écran rectangulaire mesure ${w} cm de large et ${h} cm de haut. Quelle est la longueur de sa diagonale, arrondie au dixième ?`, arr(Math.sqrt(w * w + h * h)), { unite: "cm", tol: 0.05, meta: { a: w, b: h, h: true }, indice: "La diagonale est l’hypoténuse d’un triangle rectangle.", expl: `√(${w}² + ${h}²) = √${w * w + h * h} ≈ ${fmt(arr(Math.sqrt(w * w + h * h)))} cm.` }));
+    const L = pick([["E", "F", "G"], ["M", "N", "P"], ["R", "S", "T"], ["A", "B", "C"]]);
+    const [P, Q, R] = L;
+    it.push(qcm(`Le triangle ${P}${Q}${R} est rectangle en ${Q}. Quelle égalité de Pythagore est correcte ?`, `${P}${R}² = ${P}${Q}² + ${Q}${R}²`,
+      [`${P}${Q}² = ${P}${R}² + ${Q}${R}²`, `${Q}${R}² = ${P}${Q}² + ${P}${R}²`, `${P}${R} = ${P}${Q} + ${Q}${R}`], `L’hypoténuse est le côté opposé à l’angle droit : [${P}${R}]. Elle est seule d’un côté de l’égalité.`, "Repère d’abord l’hypoténuse : le côté en face de l’angle droit."));
+    const L2 = pick([["K", "L", "M"], ["U", "V", "W"], ["D", "E", "F"]]);
+    it.push(qcm(`Le triangle ${L2.join("")} est rectangle en ${L2[2]}. Quel côté est l’hypoténuse ?`, `[${L2[0]}${L2[1]}]`, [`[${L2[1]}${L2[2]}]`, `[${L2[0]}${L2[2]}]`], `L’angle droit est en ${L2[2]} ; l’hypoténuse est le côté qui lui fait face : [${L2[0]}${L2[1]}].`, "Le côté en face de l’angle droit ne touche pas son sommet."));
+    return it;
+  };
+
+  /** Fractions (2) : comparer, convertir en décimal et en pourcentage, fraction d’une quantité. */
+  GEN.fractions2 = () => {
+    const it = [];
+    for (let i = 0; i < 2; i++) {
+      let n1, d1, n2, d2;
+      do { d1 = rnd(2, 9); n1 = rnd(1, d1 - 1); d2 = rnd(2, 9); n2 = rnd(1, d2 - 1); } while (n1 * d2 === n2 * d1);
+      const g1 = n1 * d2 > n2 * d1;
+      it.push(qcm(`Quelle fraction est la plus grande : ${n1}/${d1} ou ${n2}/${d2} ?`, g1 ? `${n1}/${d1}` : `${n2}/${d2}`, [g1 ? `${n2}/${d2}` : `${n1}/${d1}`, "Elles sont égales"],
+        `${n1}/${d1} ≈ ${fmt(Math.round(n1 / d1 * 100) / 100)} et ${n2}/${d2} ≈ ${fmt(Math.round(n2 / d2 * 100) / 100)}.`, "Mets-les au même dénominateur, ou calcule chaque fraction en nombre décimal."));
+    }
+    const dec = pick([[1, 2], [3, 4], [1, 4], [3, 5], [7, 10], [9, 20], [1, 5], [2, 5]]);
+    it.push(num(`Écris ${dec[0]}/${dec[1]} en écriture décimale.`, arrondi(dec[0] / dec[1], 4), { indice: "Une fraction est une division : numérateur ÷ dénominateur.", expl: `${dec[0]} ÷ ${dec[1]} = ${fmt(dec[0] / dec[1])}.` }));
+    const pc = pick([[1, 4], [2, 5], [3, 20], [7, 10], [3, 4], [4, 5]]);
+    it.push(num(`Quel pourcentage représente la fraction ${pc[0]}/${pc[1]} ?`, arrondi(pc[0] * 100 / pc[1], 2), { unite: "%", indice: "Calcule la division puis multiplie par 100.", expl: `${pc[0]} ÷ ${pc[1]} = ${fmt(pc[0] / pc[1])}, soit ${fmt(pc[0] * 100 / pc[1])} %.` }));
+    const q = pick([[3, 5, 25], [2, 3, 30], [3, 4, 20], [2, 5, 35], [5, 6, 24]]);
+    it.push(num(`Dans une classe de ${q[2]} élèves, ${q[0]}/${q[1]} sont demi-pensionnaires. Combien d’élèves cela représente-t-il ?`, q[2] / q[1] * q[0], { indice: `Divise ${q[2]} par ${q[1]} puis multiplie par ${q[0]}.`, expl: `${q[2]} ÷ ${q[1]} = ${q[2] / q[1]}, puis × ${q[0]} = ${q[2] / q[1] * q[0]}.` }));
+    let tot, part2;
+    do { tot = pick([40, 60, 80, 100]); const [pn, pd] = pick([[1, 4], [3, 4], [1, 5], [2, 5], [1, 2], [3, 5], [1, 10]]); part2 = tot * pn / pd; } while (!Number.isInteger(part2));
+    it.push(frac(`${part2} élèves sur ${tot} font du sport. Quelle fraction de la classe cela représente-t-il ? (irréductible)`, part2, tot, `${part2}/${tot}, simplifiée.`, "Écris la fraction partie/tout puis simplifie."));
+    return it;
+  };
+
   // ==========================================================================
   // CATALOGUE : un jeu par compétence
   // ==========================================================================
@@ -564,6 +639,9 @@
     { id: "s-comprendre", competence: "res_comprendre", titre: "Le détective des énoncés", sousTitre: "Comprendre un énoncé : question et information inutile", gen: GEN.comprendre, consigne: "Lis l’énoncé en entier avant de répondre." },
     { id: "s-modeliser", competence: "res_modeliser", titre: "Du schéma à l’équation", sousTitre: "Choisir l’inconnue et poser l’équation", gen: GEN.modeliser, consigne: "Choisis la bonne proposition." },
     { id: "s-repondre", competence: "res_calculer_repondre", titre: "La phrase réponse", sousTitre: "Calculer, vérifier et répondre", gen: GEN.repondre, consigne: "Choisis la réponse complète et vraisemblable." },
+    { id: "s-equations-2", competence: "alg_equations", titre: "Chasse à l’erreur", sousTitre: "Équations : trouver l’erreur, vérifier, x des deux côtés", gen: GEN.equations2, consigne: "Choisis la bonne proposition ou réponds par un nombre." },
+    { id: "s-pythagore-2", competence: "geo_pythagore", titre: "Pythagore à la calculatrice", sousTitre: "Résultats arrondis au dixième, choix de la bonne relation", gen: GEN.pythagore2, consigne: "Utilise la touche √ de ta calculatrice. Arrondis au dixième (virgule acceptée)." },
+    { id: "s-fractions-2", competence: "num_fractions", titre: "Fractions : comparer et convertir", sousTitre: "Comparer, écrire en décimal et en pourcentage, fraction d’une quantité", gen: GEN.fractions2, consigne: "Réponds par un nombre, une fraction irréductible (3/4) ou choisis la bonne proposition." },
     { id: "s-homothetie", competence: "cmp_homothetie", titre: "Photocopieuse magique", sousTitre: "Homothétie, agrandissement et réduction", gen: GEN.homothetie, consigne: "Réponds par un nombre ou choisis la bonne proposition." }
   ];
 
