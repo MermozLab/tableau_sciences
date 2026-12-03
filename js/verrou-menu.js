@@ -1,0 +1,163 @@
+/* =====================================================================
+   verrou-menu.js — accueil Mermoz Lab (index.html)
+   ---------------------------------------------------------------------
+   Verrouille les icônes du menu latéral tant que l'élève n'a pas saisi
+   son nom et son prénom (identification : js/identification-eleve.js,
+   mémorisée dans localStorage « mermoz_eleve »).
+
+   - Seule l'icône « Écran » (roue crantée) reste en accès libre.
+   - Enseignant : déverrouillé si at_prof=1 (?prof=1, voir anti-triche.js),
+     si window.__enseignantMermoz existe ou après l'événement
+     « antitriche:enseignant ».
+   - « Changer d'élève » reverrouille le menu et ramène à l'accueil.
+   - Les panneaux Son / Timer du mode fractionné (data-src) ne se
+     chargent qu'une fois l'accès déverrouillé.
+
+   API : MermozVerrou.estDeverrouille()
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  const CLE_ELEVE = "mermoz_eleve";
+  const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
+
+  let enseignant = false;
+  let etatPrecedent = null;
+
+  function lire(cle) {
+    try { return localStorage.getItem(cle); } catch (e) { return null; }
+  }
+
+  function eleveIdentifie() {
+    try {
+      const e = JSON.parse(lire(CLE_ELEVE) || "null");
+      return !!(e && String(e.nom || "").trim() && String(e.prenom || "").trim());
+    } catch (e) { return false; }
+  }
+
+  function estEnseignant() {
+    return enseignant || lire("at_prof") === "1" || !!window.__enseignantMermoz;
+  }
+
+  function estDeverrouille() {
+    return estEnseignant() || eleveIdentifie();
+  }
+
+  function items() {
+    return Array.prototype.slice.call(document.querySelectorAll(".menu .menu-item"));
+  }
+
+  function estLibre(item) {
+    return item.getAttribute("data-tooltip-origine") === LIBRE ||
+           item.getAttribute("data-tooltip") === LIBRE;
+  }
+
+  // ---------------------------------------------------------------
+  // Application de l'état (verrouillé / déverrouillé)
+  // ---------------------------------------------------------------
+  function appliquer() {
+    const ouvert = estDeverrouille();
+
+    items().forEach(function (item) {
+      if (!item.hasAttribute("data-tooltip-origine")) {
+        item.setAttribute("data-tooltip-origine", item.getAttribute("data-tooltip") || "");
+      }
+      const origine = item.getAttribute("data-tooltip-origine");
+      const bloquer = !ouvert && origine !== LIBRE;
+
+      item.classList.toggle("menu-item--verrouille", bloquer);
+
+      if (bloquer) {
+        item.setAttribute("aria-disabled", "true");
+        item.setAttribute("data-tooltip", "🔒 Saisis ton nom et ton prénom (" + origine + ")");
+        if (!item.querySelector(".menu-verrou")) {
+          const l = document.createElement("i");
+          l.className = "fas fa-lock menu-verrou";
+          l.setAttribute("aria-hidden", "true");
+          item.appendChild(l);
+        }
+      } else {
+        item.removeAttribute("aria-disabled");
+        item.setAttribute("data-tooltip", origine);
+        const l = item.querySelector(".menu-verrou");
+        if (l) l.remove();
+      }
+    });
+
+    // Panneaux Son / Timer du mode fractionné : chargés seulement une fois déverrouillé
+    ["noise-frame", "timer-frame"].forEach(function (id) {
+      const f = document.getElementById(id);
+      if (!f) return;
+      const src = f.getAttribute("data-src");
+      if (ouvert && src && !f.getAttribute("src")) f.setAttribute("src", src);
+      if (!ouvert && f.getAttribute("src")) f.removeAttribute("src");
+    });
+
+    // Reverrouillage (« Changer d'élève ») : retour à l'accueil, sous-menus fermés
+    if (etatPrecedent === true && !ouvert) {
+      document.querySelectorAll(".submenu").forEach(function (m) { m.classList.remove("show"); });
+      if (typeof window.modeFull === "function") window.modeFull();
+    }
+    etatPrecedent = ouvert;
+  }
+
+  // ---------------------------------------------------------------
+  // Clic sur une icône verrouillée : on bloque et on guide vers la saisie
+  // (phase de capture : le onclick de l'icône n'est jamais exécuté)
+  // ---------------------------------------------------------------
+  function inviter() {
+    const home = document.getElementById("home-message");
+    if (home && home.style.display === "none" && typeof window.modeFull === "function") {
+      window.modeFull();   // quitte le mode fractionné pour afficher le formulaire
+    }
+    const form = document.getElementById("identite-eleve");
+    const nom = document.getElementById("ie-nom");
+    const etat = document.getElementById("ie-etat");
+
+    if (etat && !etat.textContent.trim()) {
+      etat.textContent = "Saisis ton nom et ton prénom pour accéder aux outils.";
+      etat.className = "ie-etat info";
+    }
+    if (form) {
+      form.classList.remove("identite-eleve--rappel");
+      void form.offsetWidth;   // relance l'animation
+      form.classList.add("identite-eleve--rappel");
+    }
+    if (nom && !nom.readOnly) nom.focus();
+  }
+
+  const menu = document.querySelector(".menu");
+  if (menu) {
+    menu.addEventListener("click", function (e) {
+      const item = e.target.closest(".menu-item");
+      if (!item || !item.classList.contains("menu-item--verrouille")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      inviter();
+    }, true);
+  }
+
+  // ---------------------------------------------------------------
+  // Garde-fou : les fonctions de chargement refusent aussi tout appel direct
+  // ---------------------------------------------------------------
+  ["loadInFrame", "loadGeoGebraClassic", "loadGeoGebra3D"].forEach(function (nom) {
+    const originale = window[nom];
+    if (typeof originale !== "function") return;
+    window[nom] = function () {
+      if (!estDeverrouille()) { inviter(); return undefined; }
+      return originale.apply(this, arguments);
+    };
+  });
+
+  // ---------------------------------------------------------------
+  // Réactions aux changements d'identité
+  // ---------------------------------------------------------------
+  window.addEventListener("mermoz:identite", appliquer);
+  window.addEventListener("antitriche:enseignant", function () { enseignant = true; appliquer(); });
+  window.addEventListener("storage", function (e) {
+    if (e.key === CLE_ELEVE || e.key === "at_prof") appliquer();
+  });
+
+  window.MermozVerrou = { estDeverrouille: estDeverrouille };
+  appliquer();
+})();
