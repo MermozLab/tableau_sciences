@@ -139,7 +139,15 @@
     form.insertAdjacentElement("afterend", p);
   }
 
+  // Déconnexion de TechLab : le formulaire élève réapparaît
+  function finEnseignant() {
+    const p = document.getElementById("ie-enseignant");
+    if (p) p.remove();
+    form.hidden = false;
+  }
+
   window.addEventListener("antitriche:enseignant", function (e) { modeEnseignant(e.detail || {}); });
+  window.addEventListener("mermoz:enseignant-fin", finEnseignant);
   if (window.__enseignantMermoz) modeEnseignant(window.__enseignantMermoz);
 
   const deja = lire();
