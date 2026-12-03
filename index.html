@@ -406,7 +406,7 @@
 
                 <iframe
                     id="noise-frame"
-                    src="./noise/index.html"
+                    data-src="./noise/index.html"
                     allow="microphone *; camera *"
                     permissionspolicy="
                         microphone=*,
@@ -421,7 +421,7 @@
 
                 <iframe
                     id="timer-frame"
-                    src="./timer/index.html"
+                    data-src="./timer/index.html"
                     allow="microphone *; camera *"
                     permissionspolicy="
                         microphone=*,
@@ -518,6 +518,9 @@
     surveillerAutres('loadInFrame');
 
 </script>
+
+<!-- Verrouillage du menu latéral tant que nom et prénom ne sont pas saisis (sauf « Écran ») -->
+<script src="js/verrou-menu.js" defer></script>
 
 <script>window.ANTI_TRICHE_CONFIG={balise:true};</script>
 <script src="js/anti-triche.js" defer></script>
