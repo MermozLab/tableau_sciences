@@ -14,7 +14,8 @@
 
    Réglages : window.ANTI_TRICHE_CONFIG = { ... } avant le chargement.
    API      : AntiTriche.pause(ms) · AntiTriche.reprendre() · AntiTriche.etat()
-   Mode enseignant : ajouter ?prof=1 à l'adresse (mémorisé), ?prof=0 pour retirer.
+   Mode enseignant : ajouter ?prof=1 à l'adresse (mémorisé), ?prof=0 pour retirer ;
+   ou connexion à TechLab dans l'onglet (désactivé à la déconnexion).
    ===================================================================== */
 (function () {
   "use strict";
@@ -70,6 +71,8 @@
     if (p === "1") localStorage.setItem("at_prof", "1");
     if (p === "0") localStorage.removeItem("at_prof");
     if (localStorage.getItem("at_prof") === "1") return;
+    // Enseignant connecté à TechLab dans cet onglet (voir techlab/js/acces.js)
+    if (sessionStorage.getItem("mermoz_enseignant") && localStorage.getItem("techlab-auth")) return;
   } catch (e) { /* stockage indisponible : on continue */ }
 
   // ---------------------------------------------------------------
