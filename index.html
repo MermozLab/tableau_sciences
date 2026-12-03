@@ -207,6 +207,19 @@
             <button
                 onclick="
                     event.stopPropagation();
+                    setActiveButton(this);
+                    loadInFrame('./techlab/index.html')
+                "
+            >
+                TechLab
+            </button>
+
+            <!-- Visible seulement en écran fractionné (js/verrou-menu.js) : seul moyen d'en sortir -->
+            <button
+                id="btn-ecran-plein"
+                hidden
+                onclick="
+                    event.stopPropagation();
                     modeFull()
                 "
             >
