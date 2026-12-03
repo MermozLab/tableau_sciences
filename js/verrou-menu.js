@@ -5,7 +5,8 @@
    son nom et son prénom (identification : js/identification-eleve.js,
    mémorisée dans localStorage « mermoz_eleve »).
 
-   - Seule l'icône « Écran » (roue crantée) reste en accès libre.
+   - Seule l'icône « Écran » (roue crantée) reste en accès libre ; son
+     bouton « TechLab » est exempté du verrou (connexion enseignant propre).
    - Enseignant : déverrouillé si at_prof=1 (?prof=1, voir anti-triche.js),
      si window.__enseignantMermoz existe ou après l'événement
      « antitriche:enseignant ».
@@ -143,9 +144,28 @@
   ["loadInFrame", "loadGeoGebraClassic", "loadGeoGebra3D"].forEach(function (nom) {
     const originale = window[nom];
     if (typeof originale !== "function") return;
-    window[nom] = function () {
-      if (!estDeverrouille()) { inviter(); return undefined; }
+    window[nom] = function (url) {
+      // TechLab (roue crantée) a sa propre connexion enseignant : pas de verrou élève
+      const techlab = nom === "loadInFrame" && /(^|\/)techlab\//.test(String(url || ""));
+      if (!estDeverrouille() && !techlab) { inviter(); return undefined; }
       return originale.apply(this, arguments);
+    };
+  });
+
+  // ---------------------------------------------------------------
+  // Roue crantée : « Écran plein » n'est proposé qu'en écran fractionné
+  // ---------------------------------------------------------------
+  function majBoutonEcranPlein(fractionne) {
+    const b = document.getElementById("btn-ecran-plein");
+    if (b) b.hidden = !fractionne;
+  }
+  ["modeFull", "modeSplit"].forEach(function (nom) {
+    const originale = window[nom];
+    if (typeof originale !== "function") return;
+    window[nom] = function () {
+      const r = originale.apply(this, arguments);
+      majBoutonEcranPlein(nom === "modeSplit");
+      return r;
     };
   });
 
