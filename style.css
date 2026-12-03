@@ -56,23 +56,6 @@ html, body {
     font-size: 22px;
 }
 
-/* Menu verrouillé tant que l'élève n'est pas identifié */
-.menu.menu--verrouille {
-    filter: grayscale(1);
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-#home-message .ie-verrou {
-    margin: 0 0 8px;
-    font-weight: 700;
-    color: #9b1c1c;
-}
-
-#home-message .ie-verrou[hidden] {
-    display: none;
-}
-
 /* =============================== */
 /* SOUS-MENU */
 /* =============================== */
@@ -578,9 +561,63 @@ html, body {
     background: #eaf3fb;
 }
 
-.identite-eleve[hidden],
-.identite-eleve__champs[hidden] { display: none; }
-
 @media print {
     .identite-eleve { display: none; }
+}
+
+
+/* ===== Menu latéral verrouillé tant que l'élève n'est pas identifié (js/verrou-menu.js) ===== */
+.menu-item--verrouille {
+    background: #8a94a8;
+    cursor: not-allowed;
+}
+
+.menu-item--verrouille:hover {
+    background: #8a94a8;
+    transform: none;
+}
+
+.menu-item--verrouille > i:not(.menu-verrou) {
+    opacity: 0.55;
+}
+
+.menu-verrou {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #b42318;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px !important;
+    box-shadow: 0 0 0 2px #fff;
+    pointer-events: none;
+}
+
+/* Rappel visuel du formulaire quand on clique sur une icône verrouillée */
+.identite-eleve--rappel {
+    animation: ie-rappel 0.6s ease;
+    border-color: #b42318;
+}
+
+@keyframes ie-rappel {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .identite-eleve--rappel { animation: none; }
+}
+
+@media (max-width: 768px) {
+    .menu-verrou {
+        width: 18px;
+        height: 18px;
+        font-size: 9px !important;
+    }
 }
