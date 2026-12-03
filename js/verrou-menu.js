@@ -7,9 +7,11 @@
 
    - Seule l'icône « Écran » (roue crantée) reste en accès libre ; son
      bouton « TechLab » est exempté du verrou (connexion enseignant propre).
-   - Enseignant : déverrouillé si at_prof=1 (?prof=1, voir anti-triche.js),
-     si window.__enseignantMermoz existe ou après l'événement
-     « antitriche:enseignant ».
+   - Enseignant : déverrouillé tant que la connexion à TechLab est active
+     (techlab/js/acces.js pose sessionStorage « mermoz_enseignant », propre à
+     l'onglet, et la session Supabase « techlab-auth » doit exister). La
+     déconnexion de TechLab (ou la fermeture de l'onglet) reverrouille le menu.
+     ?prof=1 (at_prof, voir anti-triche.js) déverrouille aussi.
    - « Changer d'élève » reverrouille le menu et ramène à l'accueil.
    - Les panneaux Son / Timer du mode fractionné (data-src) ne se
      chargent qu'une fois l'accès déverrouillé.
@@ -22,7 +24,9 @@
   const CLE_ELEVE = "mermoz_eleve";
   const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
 
-  let enseignant = false;
+  const CLE_PROF = "mermoz_enseignant";   // sessionStorage, posée par techlab/js/acces.js
+  const CLE_SESSION = "techlab-auth";     // session Supabase (localStorage)
+
   let etatPrecedent = null;
 
   function lire(cle) {
@@ -36,8 +40,17 @@
     } catch (e) { return false; }
   }
 
+  // Enseignant connecté à TechLab : drapeau de l'onglet + session Supabase encore présente
+  function enseignantTechLab() {
+    try {
+      if (!lire(CLE_SESSION)) return null;
+      const brut = sessionStorage.getItem(CLE_PROF);
+      return brut ? (JSON.parse(brut) || {}) : null;
+    } catch (e) { return null; }
+  }
+
   function estEnseignant() {
-    return enseignant || lire("at_prof") === "1" || !!window.__enseignantMermoz;
+    return !!enseignantTechLab() || lire("at_prof") === "1";
   }
 
   function estDeverrouille() {
@@ -57,6 +70,16 @@
   // Application de l'état (verrouillé / déverrouillé)
   // ---------------------------------------------------------------
   function appliquer() {
+    // Informe l'accueil (identification-eleve.js) des entrées / sorties du mode enseignant
+    const prof = enseignantTechLab();
+    if (prof && !window.__enseignantMermoz) {
+      window.__enseignantMermoz = { nom: prof.email || "" };
+      window.dispatchEvent(new CustomEvent("antitriche:enseignant", { detail: window.__enseignantMermoz }));
+    } else if (!prof && window.__enseignantMermoz) {
+      delete window.__enseignantMermoz;
+      window.dispatchEvent(new Event("mermoz:enseignant-fin"));
+    }
+
     const ouvert = estDeverrouille();
 
     items().forEach(function (item) {
@@ -173,9 +196,10 @@
   // Réactions aux changements d'identité
   // ---------------------------------------------------------------
   window.addEventListener("mermoz:identite", appliquer);
-  window.addEventListener("antitriche:enseignant", function () { enseignant = true; appliquer(); });
+  window.addEventListener("mermoz:enseignant", appliquer);   // émis par techlab/js/acces.js
   window.addEventListener("storage", function (e) {
-    if (e.key === CLE_ELEVE || e.key === "at_prof") appliquer();
+    // e.key nul : stockage vidé ; « techlab-auth » retiré = déconnexion de TechLab
+    if (!e.key || e.key === CLE_ELEVE || e.key === "at_prof" || e.key === CLE_SESSION || e.key === CLE_PROF) appliquer();
   });
 
   window.MermozVerrou = { estDeverrouille: estDeverrouille };
