@@ -113,12 +113,21 @@ th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
 .tp-card i{font-size:3rem}
 .tp-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,.25);color:#fff}
 .tp-card:focus-visible{outline:3px solid #1f2937;outline-offset:4px}
-.tp-card.chimie{background:linear-gradient(135deg,var(--domaine-chimie-1),var(--domaine-chimie-2))}
-.tp-card.physique{background:linear-gradient(135deg,var(--domaine-physique-1),var(--domaine-physique-2))}
-.tp-card.suivi{background:linear-gradient(135deg,var(--domaine-suivi-1),var(--domaine-suivi-2))}
-.tp-card.notices{background:linear-gradient(135deg,var(--domaine-notices-1),var(--domaine-notices-2))}
-.tp-card.images{background:linear-gradient(135deg,var(--domaine-images-1),var(--domaine-images-2))}
-.tp-card.alertes{background:linear-gradient(135deg,var(--domaine-alertes-1),var(--domaine-alertes-2))}
+/* Spectre visible du violet au rouge : la couleur suit la POSITION de la carte (1re = violet … dernière = rouge).
+   Ajouter/retirer une carte ne casse rien : au-delà de 11 cartes, les suivantes restent rouges. */
+.tp-grid .tp-card{--c1:#DC2626;--c2:#7F1D1D;--txt:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--txt)}
+.tp-grid .tp-card:nth-child(1){--c1:#8B5CF6;--c2:#6D28D9}   /* violet */
+.tp-grid .tp-card:nth-child(2){--c1:#6366F1;--c2:#4338CA}   /* indigo */
+.tp-grid .tp-card:nth-child(3){--c1:#2563EB;--c2:#1E40AF}   /* bleu */
+.tp-grid .tp-card:nth-child(4){--c1:#0284C7;--c2:#075985}   /* bleu ciel */
+.tp-grid .tp-card:nth-child(5){--c1:#0891B2;--c2:#155E75}   /* cyan */
+.tp-grid .tp-card:nth-child(6){--c1:#0D9488;--c2:#115E59}   /* turquoise */
+.tp-grid .tp-card:nth-child(7){--c1:#16A34A;--c2:#166534}   /* vert */
+.tp-grid .tp-card:nth-child(8){--c1:#FACC15;--c2:#EAB308;--txt:#1F2937}  /* jaune (texte sombre pour le contraste) */
+.tp-grid .tp-card:nth-child(9){--c1:#F97316;--c2:#C2410C}   /* orange */
+.tp-grid .tp-card:nth-child(10){--c1:#EF4444;--c2:#B91C1C}  /* rouge clair */
+.tp-grid .tp-card:nth-child(11){--c1:#DC2626;--c2:#7F1D1D}  /* rouge */
+.tp-grid .tp-card:hover,.tp-grid .tp-card:focus-visible{color:var(--txt)}
 .tp-grid-outils{grid-template-columns:none;display:flex;flex-wrap:wrap;justify-content:center;gap:25px}
 .tp-card-outil{width:180px;height:180px;border-radius:50%;flex:none}
 .tp-card-outil i{font-size:2.4rem}
