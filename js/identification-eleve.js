@@ -5,7 +5,8 @@
    la liste des élèves de Supabase (fonction eleve_identifier) ; un élève
    absent de la liste est rattaché à la classe « Autre_classe ».
    L'identité validée est mémorisée (localStorage « mermoz_eleve ») et
-   reprise par js/anti-triche.js pour le suivi des alertes.
+   reprise par js/anti-triche.js pour le suivi des alertes et par
+   js/verrou-menu.js (déverrouillage du menu latéral).
    ===================================================================== */
 (function () {
   "use strict";
@@ -24,9 +25,6 @@
   const etat = document.getElementById("ie-etat");
   const changer = document.getElementById("ie-changer");
 
-  // Même règle que côté serveur : lettres, espaces, tirets, apostrophes ; 2 à 40 caractères
-  const FORMAT = /^\p{L}[\p{L} '’-]{1,39}$/u;
-
   let enCours = false;
 
   function lire() {
@@ -34,6 +32,8 @@
   }
   function ecrire(o) {
     try { o ? localStorage.setItem(CLE, JSON.stringify(o)) : localStorage.removeItem(CLE); } catch (e) { /* ignore */ }
+    // Informe js/verrou-menu.js (déverrouillage / reverrouillage du menu latéral)
+    window.dispatchEvent(new CustomEvent("mermoz:identite", { detail: o }));
   }
 
   function message(texte, type) {
@@ -70,9 +70,6 @@
     const nom = champNom.value.replace(/\s+/g, " ").trim();
     const prenom = champPrenom.value.replace(/\s+/g, " ").trim();
     if (!nom || !prenom) return message("Saisis ton nom et ton prénom.", "erreur");
-    if (!FORMAT.test(nom) || !FORMAT.test(prenom)) {
-      return message("Utilise seulement des lettres, espaces, tirets ou apostrophes (2 à 40 caractères).", "erreur");
-    }
 
     enCours = true;
     bouton.disabled = true;
@@ -84,16 +81,8 @@
         headers: { "Content-Type": "application/json", apikey: SUPABASE_CLE, Authorization: "Bearer " + SUPABASE_CLE },
         body: JSON.stringify({ p_nom: nom, p_prenom: prenom })
       });
-      if (!rep.ok) {
-        const detail = await rep.text().catch(() => "");
-        console.error("[identification-eleve] eleve_identifier HTTP " + rep.status, detail);
-        throw new Error("HTTP " + rep.status);
-      }
-      let r = await rep.json();
-      // Selon la définition SQL, PostgREST peut renvoyer un tableau ou un objet imbriqué
-      if (Array.isArray(r)) r = r[0];
-      if (r && r.eleve_identifier) r = r.eleve_identifier;
-      if (!r || typeof r !== "object") throw new Error("Réponse inattendue");
+      if (!rep.ok) throw new Error("HTTP " + rep.status);
+      const r = await rep.json();
       if (!r.ok) {
         message("Utilise seulement des lettres, espaces, tirets ou apostrophes (2 à 40 caractères).", "erreur");
         return;
@@ -110,12 +99,11 @@
       }
     } catch (e) {
       // Hors ligne ou base injoignable : identité enregistrée telle quelle, non vérifiée
-      console.error("[identification-eleve] vérification impossible :", e);
       const f = mettreEnForme(nom, prenom);
       const eleve = { nom: f.nom, prenom: f.prenom, classe: CLASSE_DEFAUT, verifie: false };
       ecrire(eleve);
       afficherIdentite(eleve);
-      message("Bonjour " + eleve.prenom + " ! (identité non vérifiée : " + (e && e.message ? e.message : "connexion à la base impossible") + ")", "info");
+      message("Bonjour " + eleve.prenom + " ! (identité non vérifiée : connexion à la base impossible)", "info");
     } finally {
       enCours = false;
       bouton.disabled = false;
@@ -127,10 +115,6 @@
   // Validation automatique quand les deux champs sont remplis et que l'élève quitte le champ prénom
   champPrenom.addEventListener("change", function () {
     if (!champPrenom.readOnly && champNom.value.trim() && champPrenom.value.trim()) valider();
-  });
-
-  [champNom, champPrenom].forEach(function (c) {
-    c.addEventListener("input", function () { if (etat.classList.contains("erreur")) message("", ""); });
   });
 
   changer.addEventListener("click", function () {
