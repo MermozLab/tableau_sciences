@@ -1,18 +1,37 @@
-/* Tableur Mermoz Lab – 100 % statique, aucun service externe.
- * Moteur : Jspreadsheet CE (MIT) · Import/export : SheetJS (Apache-2.0)
+/* Tableur Mermoz Lab – noyau : classeur multi-feuilles, formules, styles, sauvegarde.
+ * Moteur : Jspreadsheet CE (MIT). Les modules xlsx-io.js, graphiques.js et collab.js
+ * s'appuient sur l'objet global window.Tableur défini ici.
  */
 (function () {
   'use strict';
 
-  var CLE = 'mermozlab-tableur-v1';
+  var CLE = 'mermozlab-tableur-v2';
   var LIGNES = 100, COLONNES = 26, LARGEUR_COL = 110;
-  var MAX_LIGNES_IMPORT = 5000, MAX_COLS_IMPORT = 200;
+  var MAX_LIGNES = 2000, MAX_COLS = 100;
+  var REGEX_EVT = /^on(afterchanges|insertrow|deleterow|insertcolumn|deletecolumn|moverow|movecolumn|resizecolumn|resizerow|changestyle|changeheader|undo|redo|paste|merge)$/;
 
-  var feuille = null;                       // instance Jspreadsheet
-  var conteneur = document.getElementById('feuille');
-  var zoneMain = document.querySelector('main');
-  var statut = document.getElementById('statut');
-  var timerSauvegarde = null;
+  var T = {
+    feuilles: [],          // { id, nom, el, inst, sel }
+    actif: 0,
+    graphiques: [],        // { id, feuille, type, plage, titre, entetes, etiquettes }
+    config: window.TABLEUR_CONFIG || {},
+    MAX_LIGNES: MAX_LIGNES, MAX_COLS: MAX_COLS, LARGEUR_COL: LARGEUR_COL
+  };
+  window.Tableur = T;
+
+  var zoneFeuilles, statut, onglets;
+  var timerSauvegarde = null, derniereSauvegarde = null, silencieux = 0;
+
+  /* ------------------------------------------------------------------
+   * Petit bus d'évènements
+   * ---------------------------------------------------------------- */
+  var ecouteurs = {};
+  T.on = function (nom, fn) { (ecouteurs[nom] = ecouteurs[nom] || []).push(fn); };
+  T.emit = function (nom, a, b) {
+    (ecouteurs[nom] || []).slice().forEach(function (fn) {
+      try { fn(a, b); } catch (e) { if (window.console) { console.error(e); } }
+    });
+  };
 
   /* ------------------------------------------------------------------
    * Formules : noms français → moteur anglais
@@ -22,13 +41,11 @@
     ET: 'AND', OU: 'OR', NON: 'NOT', RACINE: 'SQRT', PUISSANCE: 'POWER',
     ARRONDI: 'ROUND', ENT: 'INT', MEDIANE: 'MEDIAN', ECARTYPE: 'STDEV',
     PRODUIT: 'PRODUCT', SIERREUR: 'IFERROR', ALEA: 'RAND', AUJOURDHUI: 'TODAY',
-    MAINTENANT: 'NOW', SIGNE: 'SIGN', EXP: 'EXP', LN: 'LN'
+    MAINTENANT: 'NOW', SIGNE: 'SIGN'
   };
-
-  // Le moteur évalue les formules dans la portée globale : on y ajoute les alias.
   Object.keys(FR_EN).forEach(function (fr) {
     var en = FR_EN[fr];
-    if (fr !== en && typeof window[en] === 'function') { window[fr] = window[en]; }
+    if (typeof window[en] === 'function') { window[fr] = window[en]; }
   });
 
   function versMoteur(saisie) {
@@ -55,7 +72,6 @@
   }
 
   function versExcel(formule) {
-    // formule sans le « = » ; remplace les noms français par les noms anglais
     Object.keys(FR_EN).forEach(function (fr) {
       if (fr !== FR_EN[fr]) {
         formule = formule.replace(new RegExp('\\b' + fr + '(?=\\s*\\()', 'g'), FR_EN[fr]);
@@ -67,22 +83,6 @@
   /* ------------------------------------------------------------------
    * Utilitaires
    * ---------------------------------------------------------------- */
-  function dire(message, dureeMs) {
-    statut.textContent = message;
-    if (dureeMs) {
-      clearTimeout(dire.t);
-      dire.t = setTimeout(function () { statut.textContent = etatSauvegarde(); }, dureeMs);
-    }
-  }
-
-  var derniereSauvegarde = null;
-  function etatSauvegarde() {
-    if (!derniereSauvegarde) { return 'Enregistrement automatique dans ce navigateur'; }
-    var h = derniereSauvegarde;
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    return 'Enregistré automatiquement à ' + pad(h.getHours()) + ':' + pad(h.getMinutes());
-  }
-
   function estFormule(v) { return typeof v === 'string' && v.charAt(0) === '='; }
 
   function enNombre(v) {
@@ -90,44 +90,126 @@
     if (typeof v !== 'string') { return null; }
     var s = v.trim();
     if (!/^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/.test(s)) { return null; }
-    if (/^-?0\d/.test(s)) { return null; }            // 007, 06 12 34… restent du texte
+    if (/^-?0\d/.test(s)) { return null; }
     var n = parseFloat(s.replace(',', '.'));
     return isFinite(n) ? n : null;
   }
 
+  function nouvelId() {
+    var a = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return 's' + Array.prototype.map.call(a, function (b) { return (b % 36).toString(36); }).join('');
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  var messageTemporaire = false;
+  function dire(message, dureeMs) {
+    if (!statut) { return; }
+    statut.textContent = message;
+    clearTimeout(dire.t);
+    messageTemporaire = !!dureeMs;
+    if (dureeMs) {
+      dire.t = setTimeout(function () { messageTemporaire = false; statut.textContent = etatSauvegarde(); }, dureeMs);
+    }
+  }
+  T.dire = dire;
+
+  function etatSauvegarde() {
+    if (T.etatCollab) { var e = T.etatCollab(); if (e) { return e; } }
+    if (!derniereSauvegarde) { return 'Enregistrement automatique dans ce navigateur'; }
+    var h = derniereSauvegarde, p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'Enregistré automatiquement à ' + p(h.getHours()) + ':' + p(h.getMinutes());
+  }
+  T.rafraichirStatut = function () { if (statut && !messageTemporaire) { statut.textContent = etatSauvegarde(); } };
+
+  /* ------------------------------------------------------------------
+   * Styles de cellule (forme canonique : "font-weight:bold;color:#aabbcc;…")
+   * ---------------------------------------------------------------- */
+  function hex(c) {
+    if (!c) { return ''; }
+    var m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(c);
+    if (m) {
+      if (m[4] !== undefined && parseFloat(m[4]) === 0) { return ''; }
+      return '#' + [m[1], m[2], m[3]].map(function (n) {
+        var h = parseInt(n, 10).toString(16); return h.length < 2 ? '0' + h : h;
+      }).join('');
+    }
+    if (/^#[0-9a-f]{6}$/i.test(c)) { return c.toLowerCase(); }
+    if (/^#[0-9a-f]{3}$/i.test(c)) { return ('#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toLowerCase(); }
+    return '';
+  }
+
+  function lireStyle(td) {
+    var s = td.style, p = [];
+    if (s.fontWeight === 'bold' || parseInt(s.fontWeight, 10) >= 600) { p.push('font-weight:bold'); }
+    if (s.fontStyle === 'italic') { p.push('font-style:italic'); }
+    var c = hex(s.color); if (c) { p.push('color:' + c); }
+    var b = hex(s.backgroundColor); if (b) { p.push('background-color:' + b); }
+    if (s.textAlign && s.textAlign !== 'left') { p.push('text-align:' + s.textAlign); }
+    return p.join(';');
+  }
+
+  function ecrireStyle(td, canon) {
+    var s = td.style;
+    s.fontWeight = ''; s.fontStyle = ''; s.color = ''; s.backgroundColor = ''; s.textAlign = 'left';
+    if (!canon) { return; }
+    canon.split(';').forEach(function (paire) {
+      var i = paire.indexOf(':'); if (i < 0) { return; }
+      var k = paire.slice(0, i).trim(), v = paire.slice(i + 1).trim();
+      if (k === 'font-weight' && v === 'bold') { s.fontWeight = 'bold'; }
+      else if (k === 'font-style' && v === 'italic') { s.fontStyle = 'italic'; }
+      else if (k === 'color' && /^#[0-9a-f]{6}$/i.test(v)) { s.color = v; }
+      else if (k === 'background-color' && /^#[0-9a-f]{6}$/i.test(v)) { s.backgroundColor = v; }
+      else if (k === 'text-align' && /^(left|center|right)$/.test(v)) { s.textAlign = v; }
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * Instances Jspreadsheet (une par feuille)
+   * ---------------------------------------------------------------- */
   function colonnes(n) {
     var cols = [];
     for (var i = 0; i < n; i++) { cols.push({ type: 'text', decimal: ',', width: LARGEUR_COL, align: 'left' }); }
     return cols;
   }
 
-  function donneesVides(data) {
-    return !data || data.every(function (l) { return l.every(function (c) { return c === '' || c == null; }); });
+  function dimensionsZone() {
+    return { w: Math.max(200, zoneFeuilles.clientWidth), h: Math.max(120, zoneFeuilles.clientHeight - 2) };
   }
 
-  /* ------------------------------------------------------------------
-   * Création / restauration de la feuille
-   * ---------------------------------------------------------------- */
-  function dimensionsConteneur() {
-    return { w: Math.max(200, zoneMain.clientWidth), h: Math.max(120, zoneMain.clientHeight - 2) };
+  function recalculer(f) {
+    var inst = f.inst, data = inst.options.data, y, x;
+    var ie = inst.ignoreEvents, ih = inst.ignoreHistory;
+    inst.ignoreEvents = true; inst.ignoreHistory = true;
+    try {
+      for (y = 0; y < data.length; y++) {
+        for (x = 0; x < data[y].length; x++) {
+          if (estFormule(data[y][x])) { inst.updateCell(x, y, data[y][x], true); }
+        }
+      }
+    } finally { inst.ignoreEvents = ie; inst.ignoreHistory = ih; }
   }
+  T.recalculer = recalculer;
 
-  function creer(data, style, largeurs) {
-    data = data && data.length ? data : [];
-    var nbCols = COLONNES, i;
+  function creerInstance(f, data, styles, largeurs) {
+    data = data || []; styles = styles || {};
+    var nbCols = COLONNES, nbLignes = Math.max(LIGNES, data.length + 20), i;
     for (i = 0; i < data.length; i++) { if (data[i].length + 2 > nbCols) { nbCols = data[i].length + 2; } }
-    var nbLignes = Math.max(LIGNES, data.length + 20);
+    Object.keys(styles).forEach(function (k) {
+      var p = k.split(',');
+      nbLignes = Math.max(nbLignes, parseInt(p[0], 10) + 1);
+      nbCols = Math.max(nbCols, parseInt(p[1], 10) + 1);
+    });
+    nbLignes = Math.min(nbLignes, MAX_LIGNES + 20); nbCols = Math.min(nbCols, MAX_COLS + 2);
 
-    if (feuille) { jspreadsheet.destroy(conteneur); feuille = null; }
-    conteneur.innerHTML = '';
-
+    f.el.innerHTML = '';
     var cols = colonnes(nbCols);
-    if (largeurs) { largeurs.forEach(function (w, k) { if (cols[k] && w) { cols[k].width = w; } }); }
+    (largeurs || []).forEach(function (w, k) { if (cols[k] && w) { cols[k].width = w; } });
+    var dim = dimensionsZone();
 
-    var dim = dimensionsConteneur();
-    feuille = jspreadsheet(conteneur, {
+    f.inst = jspreadsheet(f.el, {
       data: data,
-      style: style || null,
       columns: cols,
       minDimensions: [nbCols, nbLignes],
       defaultColWidth: LARGEUR_COL,
@@ -135,15 +217,9 @@
       tableOverflow: true,
       tableWidth: dim.w + 'px',
       tableHeight: dim.h + 'px',
-      columnSorting: false,
-      columnDrag: false,
-      rowDrag: false,
-      columnResize: true,
-      rowResize: true,
-      allowExport: false,
-      about: false,
-      allowComments: false,
-      selectionCopy: true,
+      columnSorting: false, columnDrag: false, rowDrag: false,
+      columnResize: true, rowResize: true,
+      allowExport: false, about: false, allowComments: false, selectionCopy: true,
       text: {
         insertANewColumnBefore: 'Insérer une colonne avant',
         insertANewColumnAfter: 'Insérer une colonne après',
@@ -152,374 +228,423 @@
         insertANewRowBefore: 'Insérer une ligne avant',
         insertANewRowAfter: 'Insérer une ligne après',
         deleteSelectedRows: 'Supprimer les lignes sélectionnées',
-        copy: 'Copier…',
-        paste: 'Coller…',
-        columnName: 'Nom de la colonne',
+        copy: 'Copier…', paste: 'Coller…', columnName: 'Nom de la colonne',
         areYouSureToDeleteTheSelectedRows: 'Supprimer les lignes sélectionnées ?',
         areYouSureToDeleteTheSelectedColumns: 'Supprimer les colonnes sélectionnées ?'
       },
       onbeforechange: function (el, cellule, x, y, valeur) { return versMoteur(valeur); },
-      onevent: function (nom) {
-        if (/^on(afterchanges|insertrow|deleterow|insertcolumn|deletecolumn|moverow|movecolumn|resizecolumn|resizerow|changestyle|changeheader|undo|redo|paste|merge)$/.test(nom)) {
-          planifierSauvegarde();
+      onevent: function (nom, el, a, b, c, d) {
+        if (nom === 'onselection') { f.sel = [a, b, c, d]; T.emit('selection', f); return; }
+        if (!silencieux && /^on(insertrow|deleterow|insertcolumn|deletecolumn)$/.test(nom) && T.ajusterGraphiques) {
+          T.ajusterGraphiques(f, nom, a, b, c, d);
         }
+        if (REGEX_EVT.test(nom) && !silencieux) { T.emit('modif', f); }
       }
     });
-    // La bibliothèque lit mal « 1,5 » dans la colonne A (le séparateur décimal y est ignoré) :
-    // on remplace sa conversion texte → nombre par la nôtre (virgule ou point, toutes colonnes).
-    feuille.parseNumber = function (valeur) { return enNombre(valeur); };
-    recalculer();
-    ajusterTaille();
-  }
 
-  // Les formules sont évaluées pendant la création, avant notre correctif : on les recalcule.
-  function recalculer() {
-    var data = feuille.options.data;
-    feuille.ignoreEvents = true;
-    feuille.ignoreHistory = true;
-    try {
-      for (var y = 0; y < data.length; y++) {
-        for (var x = 0; x < data[y].length; x++) {
-          if (estFormule(data[y][x])) { feuille.updateCell(x, y, data[y][x], true); }
-        }
-      }
-    } finally {
-      feuille.ignoreEvents = false;
-      feuille.ignoreHistory = false;
-    }
+    // La bibliothèque lit mal « 1,5 » en colonne A : conversion texte → nombre remplacée.
+    f.inst.parseNumber = function (valeur) { return enNombre(valeur); };
+
+    Object.keys(styles).forEach(function (k) {
+      var p = k.split(','), ligne = f.inst.records[p[0]], td = ligne && ligne[p[1]];
+      if (td) { ecrireStyle(td, styles[k]); }
+    });
+    recalculer(f);
   }
 
   function ajusterTaille() {
-    if (!feuille || !feuille.content) { return; }
-    var dim = dimensionsConteneur();
-    feuille.content.style.maxHeight = dim.h + 'px';
-    feuille.content.style.width = dim.w + 'px';
-    if (feuille.updateCornerPosition) { feuille.updateCornerPosition(); }
+    var dim = dimensionsZone();
+    T.feuilles.forEach(function (f) {
+      if (!f.inst || !f.inst.content) { return; }
+      f.inst.content.style.maxHeight = dim.h + 'px';
+      f.inst.content.style.width = dim.w + 'px';
+      if (f.inst.updateCornerPosition) { f.inst.updateCornerPosition(); }
+    });
   }
+  T.ajusterTaille = ajusterTaille;
 
   /* ------------------------------------------------------------------
-   * Sauvegarde locale (localStorage) – protégée : peut être indisponible
+   * Classeur : lecture / construction
+   * ---------------------------------------------------------------- */
+  function lireFeuille(f) {
+    var inst = f.inst, data = inst.options.data, styles = {}, y, x, maxL = -1, maxC = -1;
+    for (y = 0; y < data.length; y++) {
+      for (x = 0; x < data[y].length; x++) {
+        var v = data[y][x], td = inst.records[y] && inst.records[y][x], s = td ? lireStyle(td) : '';
+        if (s) { styles[y + ',' + x] = s; }
+        if ((v !== '' && v != null && v !== false) || s) {
+          if (y > maxL) { maxL = y; }
+          if (x > maxC) { maxC = x; }
+        }
+      }
+    }
+    var rognees = [];
+    for (y = 0; y <= maxL; y++) {
+      var ligne = [];
+      for (x = 0; x <= maxC; x++) {
+        var val = data[y][x];
+        ligne.push(val == null || val === false ? '' : (typeof val === 'number' ? val : String(val)));
+      }
+      rognees.push(ligne);
+    }
+    var largeurs = inst.getWidth().map(function (w) { return parseInt(w, 10) || LARGEUR_COL; });
+    return { id: f.id, nom: f.nom, data: rognees, styles: styles, largeurs: largeurs };
+  }
+  T.lireFeuille = lireFeuille;
+
+  T.instantane = function () {
+    return {
+      v: 2,
+      actif: T.feuilles[T.actif] ? T.feuilles[T.actif].id : null,
+      feuilles: T.feuilles.map(lireFeuille),
+      graphiques: JSON.parse(JSON.stringify(T.graphiques))
+    };
+  };
+
+  function creerFeuille(snap) {
+    var f = { id: snap.id || nouvelId(), nom: snap.nom || 'Feuille', sel: null };
+    f.el = document.createElement('div');
+    f.el.className = 'feuille';
+    f.el.style.display = 'none';
+    zoneFeuilles.appendChild(f.el);
+    T.feuilles.push(f);
+    creerInstance(f, snap.data, snap.styles, snap.largeurs);
+    return f;
+  }
+
+  function detruireFeuille(f) {
+    try { jspreadsheet.destroy(f.el); } catch (e) { /* déjà détruite */ }
+    if (f.el.parentNode) { f.el.parentNode.removeChild(f.el); }
+  }
+
+  T.chargerClasseur = function (snap, options) {
+    options = options || {};
+    silencieux++;
+    try {
+      T.feuilles.slice().forEach(detruireFeuille);
+      T.feuilles = [];
+      var liste = snap && snap.feuilles && snap.feuilles.length ? snap.feuilles : [{ nom: 'Feuille1' }];
+      liste.forEach(creerFeuille);
+      T.graphiques = (snap && snap.graphiques ? snap.graphiques : []).filter(function (g) {
+        return T.feuilleParId(g.feuille);
+      });
+      var idx = 0;
+      if (snap && snap.actif) {
+        T.feuilles.forEach(function (f, i) { if (f.id === snap.actif) { idx = i; } });
+      }
+      T.actif = idx;
+    } finally { silencieux--; }
+    activer(T.actif, true);
+    T.emit('graphiques');
+    if (!options.silencieux) { T.emit('modif'); }
+  };
+
+  T.feuilleParId = function (id) {
+    for (var i = 0; i < T.feuilles.length; i++) { if (T.feuilles[i].id === id) { return T.feuilles[i]; } }
+    return null;
+  };
+  T.feuilleActive = function () { return T.feuilles[T.actif]; };
+
+  /* ------------------------------------------------------------------
+   * Modifications « silencieuses » (appliquées par la collaboration)
+   * ---------------------------------------------------------------- */
+  function assurerTaille(f, nbLignes, nbCols) {
+    var inst = f.inst, ie = inst.ignoreEvents, ih = inst.ignoreHistory, r;
+    inst.ignoreEvents = true; inst.ignoreHistory = true;
+    silencieux++;
+    try {
+      r = nbLignes - inst.options.data.length;
+      if (r > 0) { inst.insertRow(r); }
+      r = nbCols - inst.options.data[0].length;
+      if (r > 0) { inst.insertColumn(r); }
+    } finally { inst.ignoreEvents = ie; inst.ignoreHistory = ih; silencieux--; }
+  }
+
+  T.definirCellule = function (f, y, x, brut) {
+    if (isNaN(y) || isNaN(x) || y < 0 || x < 0 || y >= MAX_LIGNES + 20 || x >= MAX_COLS + 2) { return; }
+    assurerTaille(f, y + 1, x + 1);
+    var inst = f.inst, ie = inst.ignoreEvents, ih = inst.ignoreHistory;
+    inst.ignoreEvents = true; inst.ignoreHistory = true;
+    try { inst.updateCell(x, y, brut == null ? '' : brut, true); }
+    finally { inst.ignoreEvents = ie; inst.ignoreHistory = ih; }
+  };
+
+  T.definirStyle = function (f, y, x, canon) {
+    if (isNaN(y) || isNaN(x) || y < 0 || x < 0 || y >= MAX_LIGNES + 20 || x >= MAX_COLS + 2) { return; }
+    assurerTaille(f, y + 1, x + 1);
+    var td = f.inst.records[y] && f.inst.records[y][x];
+    if (td) { ecrireStyle(td, canon || ''); }
+  };
+
+  T.definirLargeur = function (f, x, w) {
+    var inst = f.inst;
+    if (!inst.colgroup[x]) { return; }
+    inst.colgroup[x].setAttribute('width', w);
+    inst.options.columns[x].width = w;
+    if (inst.updateCornerPosition) { inst.updateCornerPosition(); }
+  };
+
+  /* ------------------------------------------------------------------
+   * Feuilles : onglets
+   * ---------------------------------------------------------------- */
+  function nomValide(nom, exceptId) {
+    nom = String(nom || '').replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31);
+    if (!nom) { nom = 'Feuille'; }
+    var base = nom, n = 2;
+    while (T.feuilles.some(function (f) { return f.id !== exceptId && f.nom.toLowerCase() === nom.toLowerCase(); })) {
+      var suffixe = ' (' + n++ + ')';
+      nom = base.slice(0, 31 - suffixe.length) + suffixe;
+    }
+    return nom;
+  }
+  T.nomValide = nomValide;
+
+  function activer(i, forcer) {
+    if (i < 0 || i >= T.feuilles.length) { return; }
+    T.actif = i;
+    T.feuilles.forEach(function (f, k) { f.el.style.display = k === i ? '' : 'none'; });
+    var f = T.feuilles[i];
+    ajusterTaille();
+    jspreadsheet.current = f.inst;
+    if (!f.inst.selectedCell) { f.inst.updateSelectionFromCoords(0, 0, 0, 0); }
+    rendreOnglets();
+    if (!forcer) { planifierSauvegarde(); }
+    T.emit('actif', f);
+  }
+  T.activer = activer;
+
+  function rendreOnglets() {
+    onglets.innerHTML = '';
+    T.feuilles.forEach(function (f, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'onglet' + (i === T.actif ? ' actif' : '');
+      b.textContent = f.nom;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', i === T.actif ? 'true' : 'false');
+      b.title = 'Double-clic pour renommer';
+      b.addEventListener('click', function () { activer(i); });
+      b.addEventListener('dblclick', function () { renommerInteractif(f); });
+      onglets.appendChild(b);
+    });
+    var plus = document.createElement('button');
+    plus.type = 'button'; plus.className = 'onglet-action'; plus.textContent = '+';
+    plus.title = 'Ajouter une feuille'; plus.setAttribute('aria-label', 'Ajouter une feuille');
+    plus.addEventListener('click', function () { T.ajouterFeuille(); });
+    onglets.appendChild(plus);
+
+    var moins = document.createElement('button');
+    moins.type = 'button'; moins.className = 'onglet-action'; moins.textContent = '×';
+    moins.title = 'Supprimer la feuille active'; moins.setAttribute('aria-label', 'Supprimer la feuille active');
+    moins.addEventListener('click', function () { T.supprimerFeuille(T.feuilleActive().id, true); });
+    onglets.appendChild(moins);
+  }
+  T.rendreOnglets = rendreOnglets;
+
+  function renommerInteractif(f) {
+    var n = window.prompt('Nom de la feuille :', f.nom);
+    if (n === null) { return; }
+    T.renommerFeuille(f.id, n);
+  }
+
+  T.MAX_FEUILLES = 50;
+  T.ajouterFeuille = function (nom, id, opts) {
+    if (T.feuilles.length >= T.MAX_FEUILLES) { dire('Nombre maximal de feuilles atteint (' + T.MAX_FEUILLES + ')', 4000); return null; }
+    var f = creerFeuille({ id: id, nom: nomValide(nom || 'Feuille' + (T.feuilles.length + 1)), data: [] });
+    if (opts && opts.sansActiver) { rendreOnglets(); return f; }
+    activer(T.feuilles.length - 1, true);
+    T.emit('modif');
+    planifierSauvegarde();
+    return f;
+  };
+
+  T.reordonner = function (ids) {
+    var courante = T.feuilleActive(), nouvelle = [];
+    ids.forEach(function (id) { var f = T.feuilleParId(id); if (f) { nouvelle.push(f); } });
+    T.feuilles.forEach(function (f) { if (nouvelle.indexOf(f) < 0) { nouvelle.push(f); } });
+    T.feuilles = nouvelle;
+    T.actif = Math.max(0, T.feuilles.indexOf(courante));
+    rendreOnglets();
+  };
+
+  T.supprimerFeuille = function (id, confirmer) {
+    if (T.feuilles.length <= 1) { dire('Un classeur doit garder au moins une feuille', 4000); return; }
+    var f = T.feuilleParId(id); if (!f) { return; }
+    if (confirmer && !window.confirm('Supprimer la feuille « ' + f.nom + ' » et ses graphiques ?')) { return; }
+    var idx = T.feuilles.indexOf(f);
+    detruireFeuille(f);
+    T.feuilles.splice(idx, 1);
+    T.graphiques = T.graphiques.filter(function (g) { return g.feuille !== id; });
+    activer(Math.min(T.actif >= idx && T.actif > 0 ? T.actif - 1 : T.actif, T.feuilles.length - 1), true);
+    T.emit('graphiques');
+    T.emit('modif');
+    planifierSauvegarde();
+  };
+
+  T.renommerFeuille = function (id, nom, silence) {
+    var f = T.feuilleParId(id); if (!f) { return; }
+    f.nom = nomValide(nom, id);
+    rendreOnglets();
+    if (!silence) { T.emit('modif'); planifierSauvegarde(); }
+  };
+
+  /* ------------------------------------------------------------------
+   * Sauvegarde locale
    * ---------------------------------------------------------------- */
   function planifierSauvegarde() {
     clearTimeout(timerSauvegarde);
     timerSauvegarde = setTimeout(sauvegarder, 400);
   }
 
-  function styleUtile() {
-    var tous = feuille.getStyle() || {}, utile = {};
-    Object.keys(tous).forEach(function (cle) {
-      var s = String(tous[cle] || '').replace(/\s+/g, '');
-      if (s && s !== 'text-align:left;' && s !== 'text-align:left') { utile[cle] = tous[cle]; }
-    });
-    return utile;
-  }
-
   function sauvegarder() {
-    if (!feuille) { return; }
+    if (!T.feuilles.length) { return; }
     try {
-      var largeurs = feuille.getWidth().map(function (w) { return parseInt(w, 10) || LARGEUR_COL; });
-      localStorage.setItem(CLE, JSON.stringify({
-        v: 1, data: feuille.options.data, style: styleUtile(), largeurs: largeurs
-      }));
+      localStorage.setItem(CLE, JSON.stringify(T.instantane()));
       derniereSauvegarde = new Date();
-      statut.textContent = etatSauvegarde();
+      T.rafraichirStatut();
     } catch (e) {
-      statut.textContent = 'Enregistrement automatique indisponible (pensez à télécharger votre tableau)';
+      statut.textContent = 'Enregistrement automatique indisponible (pensez à télécharger votre classeur)';
     }
   }
+  T.sauvegarder = sauvegarder;
 
   function restaurer() {
     try {
       var brut = localStorage.getItem(CLE);
       if (!brut) { return false; }
       var o = JSON.parse(brut);
-      if (!o || !Array.isArray(o.data)) { return false; }
-      creer(o.data, o.style, o.largeurs);
+      if (!o || o.v !== 2 || !Array.isArray(o.feuilles) || !o.feuilles.length) { return false; }
+      T.chargerClasseur(o, { silencieux: true });
       return true;
     } catch (e) { return false; }
   }
 
-  /* ------------------------------------------------------------------
-   * Export
-   * ---------------------------------------------------------------- */
-  function construireClasseur(valeursSeulement) {
-    var data = feuille.options.data, maxL = -1, maxC = -1, ws = {}, y, x;
-
-    for (y = 0; y < data.length; y++) {
-      for (x = 0; x < data[y].length; x++) {
-        var brut = data[y][x];
-        if (brut === '' || brut == null || brut === false) { continue; }
-        var affiche = feuille.records[y] && feuille.records[y][x] ? feuille.records[y][x].textContent : String(brut);
-        var cell, nombre;
-        if (estFormule(brut)) {
-          nombre = enNombre(affiche);
-          cell = nombre !== null ? { t: 'n', v: nombre } : { t: 's', v: affiche };
-          if (!valeursSeulement) { cell.f = versExcel(brut.slice(1)); }
-        } else {
-          nombre = enNombre(brut);
-          cell = nombre !== null ? { t: 'n', v: nombre } : { t: 's', v: String(brut) };
-        }
-        if (valeursSeulement && cell.t === 'n') {       // CSV « à la française » : décimale = virgule
-          cell = { t: 's', v: String(parseFloat(cell.v.toPrecision(12))).replace('.', ',') };
-        }
-        ws[XLSX.utils.encode_cell({ r: y, c: x })] = cell;
-        if (y > maxL) { maxL = y; }
-        if (x > maxC) { maxC = x; }
-      }
-    }
-    ws['!ref'] = maxL < 0 ? 'A1' : XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxL, c: maxC } });
-    ws['!cols'] = feuille.getWidth().map(function (w) {
-      return { wpx: parseInt(w, 10) || LARGEUR_COL };
-    });
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Feuille1');
-    return { wb: wb, ws: ws };
-  }
-
-  function nomFichier(ext) {
-    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return 'tableur-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.' + ext;
-  }
-
-  function exporterXlsx() {
-    try {
-      XLSX.writeFile(construireClasseur(false).wb, nomFichier('xlsx'));
-      dire('Fichier .xlsx téléchargé', 3000);
-    } catch (e) { dire('Échec du téléchargement : ' + e.message, 5000); }
-  }
-
-  function exporterCsv() {
-    try {
-      var csv = XLSX.utils.sheet_to_csv(construireClasseur(true).ws, { FS: ';' });
-      var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = nomFichier('csv');
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-      dire('Fichier .csv téléchargé', 3000);
-    } catch (e) { dire('Échec du téléchargement : ' + e.message, 5000); }
-  }
+  T.classeurVide = function () {
+    return !T.feuilles.length || (T.feuilles.length === 1 && !T.graphiques.length &&
+      T.feuilles[0].inst.options.data.every(function (l) { return l.every(function (c) { return c === '' || c == null; }); }) &&
+      Object.keys(lireFeuille(T.feuilles[0]).styles).length === 0);
+  };
 
   /* ------------------------------------------------------------------
-   * Import
-   * ---------------------------------------------------------------- */
-  function analyserCsv(texte) {
-    texte = texte.replace(/^\ufeff/, '');
-    var premiere = texte.split(/\r?\n/)[0] || '';
-    var comptes = { ';': 0, ',': 0, '\t': 0 };
-    var dansTexte = false;
-    for (var k = 0; k < premiere.length; k++) {
-      var ch = premiere.charAt(k);
-      if (ch === '"') { dansTexte = !dansTexte; }
-      else if (!dansTexte && comptes.hasOwnProperty(ch)) { comptes[ch]++; }
-    }
-    var sep = ';';
-    if (comptes[','] > comptes[sep]) { sep = ','; }
-    if (comptes['\t'] > comptes[sep]) { sep = '\t'; }
-
-    var lignes = [], ligne = [], champ = '', guillemets = false, i, c;
-    for (i = 0; i < texte.length; i++) {
-      c = texte.charAt(i);
-      if (guillemets) {
-        if (c === '"') {
-          if (texte.charAt(i + 1) === '"') { champ += '"'; i++; } else { guillemets = false; }
-        } else { champ += c; }
-      } else if (c === '"') { guillemets = true; }
-      else if (c === sep) { ligne.push(champ); champ = ''; }
-      else if (c === '\n' || c === '\r') {
-        if (c === '\r' && texte.charAt(i + 1) === '\n') { i++; }
-        ligne.push(champ); lignes.push(ligne); ligne = []; champ = '';
-      } else { champ += c; }
-    }
-    if (champ !== '' || ligne.length) { ligne.push(champ); lignes.push(ligne); }
-    return lignes;
-  }
-
-  function lireClasseur(tampon) {
-    var wb = XLSX.read(tampon, { type: 'array', cellFormula: true, cellDates: false });
-    var nom = wb.SheetNames[0], ws = wb.Sheets[nom];
-    if (!ws || !ws['!ref']) { return { data: [], nom: nom, nbFeuilles: wb.SheetNames.length }; }
-    var plage = XLSX.utils.decode_range(ws['!ref']);
-    var fin = { r: Math.min(plage.e.r, MAX_LIGNES_IMPORT - 1), c: Math.min(plage.e.c, MAX_COLS_IMPORT - 1) };
-    var data = [], r, c, l;
-    for (r = 0; r <= fin.r; r++) {
-      l = [];
-      for (c = 0; c <= fin.c; c++) {
-        var cell = ws[XLSX.utils.encode_cell({ r: r, c: c })], v = '';
-        if (cell) {
-          if (cell.f) { v = '=' + cell.f; }
-          else if (cell.t === 'n' && cell.z && XLSX.SSF.is_date(cell.z)) { v = cell.w; }
-          else if (cell.v !== undefined && cell.v !== null) { v = cell.v; }
-        }
-        l.push(v);
-      }
-      data.push(l);
-    }
-    return { data: data, nom: nom, nbFeuilles: wb.SheetNames.length,
-             tronque: plage.e.r >= MAX_LIGNES_IMPORT || plage.e.c >= MAX_COLS_IMPORT };
-  }
-
-  function decoderTexte(tampon) {
-    try { return new TextDecoder('utf-8', { fatal: true }).decode(tampon); }
-    catch (e) { return new TextDecoder('windows-1252').decode(tampon); }
-  }
-
-  function importer(fichier) {
-    if (!donneesVides(feuille.options.data) &&
-        !confirm('Ouvrir « ' + fichier.name + ' » remplacera le tableau actuel. Continuer ?')) { return; }
-
-    var lecteur = new FileReader();
-    lecteur.onerror = function () { dire('Lecture du fichier impossible', 5000); };
-    lecteur.onload = function () {
-      try {
-        var info, data;
-        if (/\.(csv|txt)$/i.test(fichier.name)) {
-          data = analyserCsv(decoderTexte(lecteur.result));
-          info = { data: data, nbFeuilles: 1 };
-        } else {
-          info = lireClasseur(lecteur.result);
-        }
-        creer(info.data, null, null);
-        sauvegarder();
-        var msg = '« ' + fichier.name + ' » ouvert';
-        if (info.nbFeuilles > 1) { msg += ' (première feuille uniquement)'; }
-        if (info.tronque) { msg += ' – tronqué à ' + MAX_LIGNES_IMPORT + ' lignes / ' + MAX_COLS_IMPORT + ' colonnes'; }
-        dire(msg, 6000);
-      } catch (e) {
-        dire('Fichier illisible : ' + e.message, 6000);
-      }
-    };
-    lecteur.readAsArrayBuffer(fichier);
-  }
-
-  /* ------------------------------------------------------------------
-   * Mise en forme et structure
+   * Mise en forme et structure (feuille active)
    * ---------------------------------------------------------------- */
   function selection() {
-    var s = feuille && feuille.selectedCell;
+    var f = T.feuilleActive(), s = f && f.inst.selectedCell;
     if (!s) { return null; }
     return { x1: Math.min(s[0], s[2]), y1: Math.min(s[1], s[3]), x2: Math.max(s[0], s[2]), y2: Math.max(s[1], s[3]) };
   }
+  T.selection = selection;
 
   function style(propriete, valeur, forcer) {
-    if (!feuille || !feuille.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
-    feuille.setStyle(feuille.highlighted, propriete, valeur, forcer ? 1 : 0);
+    var inst = T.feuilleActive().inst;
+    if (!inst.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
+    inst.setStyle(inst.highlighted, propriete, valeur, forcer ? 1 : 0);
   }
 
   function effacerStyle() {
-    if (!feuille || !feuille.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
-    var cartes = {};
-    feuille.highlighted.forEach(function (td) {
-      var nom = jspreadsheet.getColumnNameFromId([td.getAttribute('data-x'), td.getAttribute('data-y')]);
-      cartes[nom] = 'text-align:left';
-    });
-    feuille.resetStyle(cartes);
-    planifierSauvegarde();
+    var inst = T.feuilleActive().inst;
+    if (!inst.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
+    inst.highlighted.forEach(function (td) { ecrireStyle(td, ''); });
+    T.emit('modif', T.feuilleActive());
   }
 
   function insererLigne() {
-    var s = selection();
-    feuille.insertRow(1, s ? s.y2 : feuille.rows.length - 1, false);
+    var inst = T.feuilleActive().inst, s = selection();
+    inst.insertRow(1, s ? s.y2 : inst.rows.length - 1, false);
   }
-
   function insererColonne() {
-    var s = selection();
-    feuille.insertColumn(1, s ? s.x2 : feuille.headers.length - 1, false,
+    var inst = T.feuilleActive().inst, s = selection();
+    inst.insertColumn(1, s ? s.x2 : inst.headers.length - 1, false,
       [{ type: 'text', decimal: ',', width: LARGEUR_COL, align: 'left', source: [], options: [] }]);
   }
-
   function supprimerLignes() {
     var s = selection();
     if (!s) { dire('Sélectionnez d\'abord une cellule de la ligne à supprimer', 3000); return; }
-    feuille.deleteRow(s.y1, s.y2 - s.y1 + 1);
+    T.feuilleActive().inst.deleteRow(s.y1, s.y2 - s.y1 + 1);
   }
-
   function supprimerColonnes() {
     var s = selection();
     if (!s) { dire('Sélectionnez d\'abord une cellule de la colonne à supprimer', 3000); return; }
-    feuille.deleteColumn(s.x1, s.x2 - s.x1 + 1);
+    T.feuilleActive().inst.deleteColumn(s.x1, s.x2 - s.x1 + 1);
   }
 
   /* ------------------------------------------------------------------
-   * Branchement de l'interface
+   * Interface
    * ---------------------------------------------------------------- */
-  function $(id) { return document.getElementById(id); }
+  function brancherInterface() {
+    $('btnNouveau').addEventListener('click', function () {
+      if (T.classeurVide() || confirm('Créer un nouveau classeur ? Le contenu actuel sera effacé (pensez à le télécharger).')) {
+        T.chargerClasseur(null);
+        sauvegarder();
+      }
+    });
+    $('btnOuvrir').addEventListener('click', function () { $('fichier').click(); });
+    $('fichier').addEventListener('change', function (e) {
+      var fichier = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (fichier) { T.importer(fichier); }
+    });
+    $('btnXlsx').addEventListener('click', function () { T.exporterXlsx(); });
+    $('btnCsv').addEventListener('click', function () { T.exporterCsv(); });
 
-  $('btnNouveau').addEventListener('click', function () {
-    if (donneesVides(feuille.options.data) || confirm('Créer un nouveau tableau ? Le contenu actuel sera effacé (pensez à le télécharger).')) {
-      creer(null, null, null);
-      sauvegarder();
-    }
-  });
-  $('btnOuvrir').addEventListener('click', function () { $('fichier').click(); });
-  $('fichier').addEventListener('change', function (e) {
-    var f = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (f) { importer(f); }
-  });
-  $('btnXlsx').addEventListener('click', exporterXlsx);
-  $('btnCsv').addEventListener('click', exporterCsv);
+    $('btnAnnuler').addEventListener('click', function () { T.feuilleActive().inst.undo(); });
+    $('btnRetablir').addEventListener('click', function () { T.feuilleActive().inst.redo(); });
 
-  $('btnAnnuler').addEventListener('click', function () { feuille.undo(); });
-  $('btnRetablir').addEventListener('click', function () { feuille.redo(); });
+    $('btnGras').addEventListener('click', function () { style('font-weight', 'bold'); });
+    $('btnItalique').addEventListener('click', function () { style('font-style', 'italic'); });
+    $('btnGauche').addEventListener('click', function () { style('text-align', 'left', true); });
+    $('btnCentre').addEventListener('click', function () { style('text-align', 'center', true); });
+    $('btnDroite').addEventListener('click', function () { style('text-align', 'right', true); });
+    $('btnEffacerStyle').addEventListener('click', effacerStyle);
 
-  $('btnGras').addEventListener('click', function () { style('font-weight', 'bold'); });
-  $('btnItalique').addEventListener('click', function () { style('font-style', 'italic'); });
-  $('btnGauche').addEventListener('click', function () { style('text-align', 'left', true); });
-  $('btnCentre').addEventListener('click', function () { style('text-align', 'center', true); });
-  $('btnDroite').addEventListener('click', function () { style('text-align', 'right', true); });
-  $('btnEffacerStyle').addEventListener('click', effacerStyle);
+    $('couleurTexte').addEventListener('input', function (e) { $('echTexte').style.setProperty('--c', e.target.value); });
+    $('couleurTexte').addEventListener('change', function (e) { style('color', e.target.value, true); });
+    $('couleurFond').addEventListener('input', function (e) { $('echFond').style.setProperty('--c', e.target.value); });
+    $('couleurFond').addEventListener('change', function (e) { style('background-color', e.target.value, true); });
 
-  $('couleurTexte').addEventListener('input', function (e) {
-    $('echTexte').style.setProperty('--c', e.target.value);
-  });
-  $('couleurTexte').addEventListener('change', function (e) { style('color', e.target.value, true); });
-  $('couleurFond').addEventListener('input', function (e) {
-    $('echFond').style.setProperty('--c', e.target.value);
-  });
-  $('couleurFond').addEventListener('change', function (e) { style('background-color', e.target.value, true); });
+    $('btnAjLigne').addEventListener('click', insererLigne);
+    $('btnAjColonne').addEventListener('click', insererColonne);
+    $('btnSupLigne').addEventListener('click', supprimerLignes);
+    $('btnSupColonne').addEventListener('click', supprimerColonnes);
 
-  $('btnAjLigne').addEventListener('click', insererLigne);
-  $('btnAjColonne').addEventListener('click', insererColonne);
-  $('btnSupLigne').addEventListener('click', supprimerLignes);
-  $('btnSupColonne').addEventListener('click', supprimerColonnes);
+    $('btnAide').addEventListener('click', function () { ouvrirDialogue($('aide')); });
 
-  $('btnAide').addEventListener('click', function () {
-    var d = $('aide');
-    if (typeof d.showModal === 'function') { d.showModal(); } else { d.setAttribute('open', ''); }
-  });
+    // Cliquer dans la barre d'outils ne doit pas désélectionner les cellules
+    ['mousedown', 'touchstart'].forEach(function (evt) {
+      document.querySelector('.barre').addEventListener(evt, function (e) { e.stopPropagation(); });
+      onglets.addEventListener(evt, function (e) { e.stopPropagation(); });
+    });
 
-  // Ctrl+S : télécharger au lieu d'ouvrir la boîte « Enregistrer sous » du navigateur
-  document.addEventListener('keydown', function (e) {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      e.stopPropagation();
-      exporterXlsx();
-    }
-  }, true);
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key && e.key.toLowerCase() === 's') {
+        e.preventDefault(); e.stopPropagation(); T.exporterXlsx();
+      }
+    }, true);
 
-  // Cliquer dans la barre d'outils ne doit pas désélectionner les cellules de la feuille
-  ['mousedown', 'touchstart'].forEach(function (evt) {
-    document.querySelector('.barre').addEventListener(evt, function (e) { e.stopPropagation(); });
-  });
+    window.addEventListener('resize', ajusterTaille);
+    window.addEventListener('beforeunload', sauvegarder);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { sauvegarder(); } });
 
-  window.addEventListener('resize', ajusterTaille);
-  window.addEventListener('beforeunload', sauvegarder);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { sauvegarder(); } });
+    T.on('modif', planifierSauvegarde);
+    T.on('graphiques', planifierSauvegarde);
+  }
+
+  function ouvrirDialogue(d) {
+    if (typeof d.showModal === 'function') { if (!d.open) { d.showModal(); } } else { d.setAttribute('open', ''); }
+  }
+  T.ouvrirDialogue = ouvrirDialogue;
 
   /* ------------------------------------------------------------------
-   * Démarrage
+   * Démarrage (appelé en fin de page, après chargement de tous les modules)
    * ---------------------------------------------------------------- */
-  if (!restaurer()) { creer(null, null, null); }
-  statut.textContent = etatSauvegarde();
+  T.util = { estFormule: estFormule, enNombre: enNombre, versExcel: versExcel, versMoteur: versMoteur,
+             lireStyle: lireStyle, ecrireStyle: ecrireStyle, nouvelId: nouvelId, hex: hex };
 
-  // Utile pour les tests / le débogage depuis la console
-  window.tableurMermoz = {
-    get feuille() { return feuille; },
-    exporterXlsx: exporterXlsx,
-    exporterCsv: exporterCsv,
-    construireClasseur: construireClasseur
+  T.demarrer = function () {
+    zoneFeuilles = $('feuilles'); statut = $('statut'); onglets = $('onglets');
+    brancherInterface();
+    if (!restaurer()) { T.chargerClasseur(null, { silencieux: true }); }
+    T.rafraichirStatut();
+    T.emit('pret');
   };
 })();
