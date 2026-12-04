@@ -1,0 +1,13 @@
+{
+  "name": "mermozlab-tableur-relais",
+  "version": "1.0.0",
+  "description": "Serveur de relais WebSocket (Yjs) pour le travail collaboratif du tableur Mermoz Lab. Ne stocke rien.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "dependencies": {
+    "y-websocket": "2.1.0",
+    "ws": "^8.18.0"
+  }
+}
