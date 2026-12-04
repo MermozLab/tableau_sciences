@@ -1,0 +1,189 @@
+:root {
+    --bleu: #3b4fd8;
+    --bleu-fonce: #2a3aa8;
+    --orange: #ffa400;
+    --fond-barre: #eaf3fd;
+    --bord: #b9c9e4;
+    --texte: #1b2540;
+    --blanc: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --fond-barre: #1c2540;
+        --bord: #3b4a78;
+        --texte: #e8edfa;
+        --blanc: #26325a;
+    }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--texte);
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+}
+
+/* ---------- Barre d'outils ---------- */
+
+.barre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 6px 10px;
+    background: var(--fond-barre);
+    border-bottom: 1px solid var(--bord);
+    font-size: 13px;
+}
+
+.groupe {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 14px;
+    border-right: 1px solid var(--bord);
+}
+
+.groupe:last-of-type { border-right: 0; }
+
+.barre button {
+    font: inherit;
+    min-height: 30px;
+    padding: 3px 10px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--blanc);
+    color: var(--texte);
+    cursor: pointer;
+}
+
+.barre button.icone { min-width: 32px; padding: 3px 6px; }
+
+.barre button:hover { border-color: var(--bleu); }
+.barre button:active { background: var(--orange); border-color: var(--orange); color: #1b2540; }
+
+.barre button.principal,
+dialog button.principal {
+    background: var(--bleu);
+    border-color: var(--bleu);
+    color: #fff;
+}
+
+.barre button.principal:hover,
+dialog button.principal:hover { background: var(--bleu-fonce); border-color: var(--bleu-fonce); }
+
+.barre button:focus-visible,
+.couleur:focus-within,
+dialog button:focus-visible {
+    outline: 3px solid var(--orange);
+    outline-offset: 1px;
+}
+
+.couleur {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 30px;
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+    background: var(--blanc);
+    cursor: pointer;
+}
+
+.couleur input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.echantillon {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--c);
+    border-bottom: 4px solid var(--c);
+    padding: 0 2px;
+}
+
+.echantillon.fond {
+    color: var(--c);
+    border-bottom: 0;
+    font-size: 18px;
+}
+
+.statut {
+    margin-left: auto;
+    font-size: 12px;
+    opacity: .75;
+    white-space: nowrap;
+}
+
+/* ---------- Feuille ---------- */
+
+main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#feuille { height: 100%; }
+
+/* Cache le lien promotionnel de la bibliothèque (la licence reste dans lib/) */
+.jexcel_about { display: none !important; }
+
+.jexcel_content { border: 0; box-shadow: none !important; }
+
+.jexcel > tbody > tr > td { font-size: 13px; }
+
+/* ---------- Boîte d'aide ---------- */
+
+dialog {
+    max-width: min(560px, 92vw);
+    border: 1px solid var(--bord);
+    border-radius: 10px;
+    padding: 18px 22px;
+    background: var(--blanc);
+    color: var(--texte);
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+dialog::backdrop { background: rgba(20, 28, 60, .45); }
+dialog h2 { margin: 0 0 8px; font-size: 18px; }
+dialog ul { padding-left: 20px; margin: 6px 0; }
+dialog code {
+    background: rgba(59, 79, 216, .12);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+}
+dialog button {
+    font: inherit;
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--bord);
+    cursor: pointer;
+}
+
+@media (max-width: 700px) {
+    .groupe { border-right: 0; padding-right: 0; }
+    .statut { margin-left: 0; width: 100%; }
+}
+
+@media print {
+    .barre { display: none; }
+}
