@@ -14,10 +14,10 @@
 <header class="barre" role="toolbar" aria-label="Outils du tableur">
 
     <div class="groupe" role="group" aria-label="Fichier">
-        <button type="button" id="btnNouveau"  title="Nouveau tableau vide">Nouveau</button>
-        <button type="button" id="btnOuvrir"   title="Ouvrir un fichier .xlsx, .ods ou .csv">Ouvrir</button>
+        <button type="button" id="btnNouveau"  title="Nouveau classeur vide">Nouveau</button>
+        <button type="button" id="btnOuvrir"   title="Ouvrir un fichier .xlsx, .xls, .ods ou .csv">Ouvrir</button>
         <button type="button" id="btnXlsx" class="principal" title="Télécharger au format Excel (Ctrl+S)">Télécharger (.xlsx)</button>
-        <button type="button" id="btnCsv"      title="Télécharger au format CSV (séparateur « ; »)">.csv</button>
+        <button type="button" id="btnCsv"      title="Télécharger la feuille active au format CSV (séparateur « ; »)">.csv</button>
         <input type="file" id="fichier" accept=".xlsx,.xls,.ods,.csv,.txt" hidden>
     </div>
 
@@ -34,11 +34,11 @@
         <button type="button" id="btnDroite"  class="icone" title="Aligner à droite">⟹</button>
         <label class="couleur" title="Couleur du texte">
             <span class="echantillon" id="echTexte" style="--c:#c92a2a">A</span>
-            <input type="color" id="couleurTexte" value="#c92a2a">
+            <input type="color" id="couleurTexte" value="#c92a2a" aria-label="Couleur du texte">
         </label>
         <label class="couleur" title="Couleur de fond">
             <span class="echantillon fond" id="echFond" style="--c:#ffe066">▉</span>
-            <input type="color" id="couleurFond" value="#ffe066">
+            <input type="color" id="couleurFond" value="#ffe066" aria-label="Couleur de fond">
         </label>
         <button type="button" id="btnEffacerStyle" title="Retirer la mise en forme de la sélection">Effacer le style</button>
     </div>
@@ -50,6 +50,15 @@
         <button type="button" id="btnSupColonne" title="Supprimer les colonnes sélectionnées">− Colonne</button>
     </div>
 
+    <div class="groupe" role="group" aria-label="Insertion">
+        <button type="button" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées">Graphique</button>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Collaboration">
+        <button type="button" id="btnCollab" title="Travailler à plusieurs en temps réel">Collaborer</button>
+        <span id="presence" class="presence" aria-live="polite"></span>
+    </div>
+
     <div class="groupe" role="group" aria-label="Aide">
         <button type="button" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
     </div>
@@ -58,9 +67,86 @@
 </header>
 
 <main>
-    <div id="feuille"></div>
+    <section class="zone">
+        <div id="feuilles"></div>
+        <nav id="onglets" class="onglets" aria-label="Feuilles du classeur"></nav>
+    </section>
+    <aside id="panneauGraphiques" class="panneau" hidden aria-label="Graphiques de la feuille">
+        <div id="listeGraphiques"></div>
+    </aside>
 </main>
 
+<!-- ============ Graphique ============ -->
+<dialog id="dlgGraph">
+    <form method="dialog" id="formGraph">
+        <h2 id="titreDlgGraph">Nouveau graphique</h2>
+        <label>Type
+            <select id="grType">
+                <option value="barres">Barres verticales</option>
+                <option value="barresH">Barres horizontales</option>
+                <option value="lignes">Courbes</option>
+                <option value="nuage">Nuage de points</option>
+                <option value="secteurs">Secteurs (camembert)</option>
+            </select>
+        </label>
+        <label>Plage de cellules
+            <input id="grPlage" type="text" placeholder="A1:C6" autocomplete="off" required>
+        </label>
+        <label>Titre
+            <input id="grTitre" type="text" placeholder="(facultatif)" autocomplete="off">
+        </label>
+        <label class="case"><input id="grEntetes" type="checkbox" checked> La première ligne contient les noms des séries</label>
+        <label class="case"><input id="grEtiquettes" type="checkbox" checked> La première colonne contient les étiquettes (ou les x du nuage de points)</label>
+        <p id="grErreur" class="erreur" role="alert" hidden></p>
+        <div class="boutons">
+            <button type="button" id="grAnnuler">Annuler</button>
+            <button type="submit" class="principal" id="grValider">Créer</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- ============ Collaboration ============ -->
+<dialog id="dlgCollab">
+    <form method="dialog" id="formCollab">
+        <h2>Travail collaboratif</h2>
+
+        <div id="collabAvant">
+            <p class="aide">Plusieurs personnes modifient le même classeur en direct. Il faut un petit serveur de relais (voir <code>serveur/README.md</code>) ; les données restent dans les navigateurs et ne sont pas conservées sur le serveur.</p>
+            <label>Adresse du serveur
+                <input id="cbServeur" type="text" placeholder="wss://tableur.mon-ecole.fr" autocomplete="off" spellcheck="false">
+            </label>
+            <label>Votre prénom
+                <input id="cbNom" type="text" maxlength="24" placeholder="Prénom" autocomplete="off">
+            </label>
+            <label>Code de la salle
+                <input id="cbCode" type="text" maxlength="40" placeholder="ex. k3x9f2ab" autocomplete="off" spellcheck="false">
+            </label>
+            <p id="cbErreur" class="erreur" role="alert" hidden></p>
+            <div class="boutons">
+                <button type="button" id="cbCreer">Créer une salle</button>
+                <button type="button" id="cbRejoindre" class="principal">Rejoindre</button>
+                <button type="button" id="cbFermer1">Fermer</button>
+            </div>
+            <p class="aide">« Créer » ouvre une salle avec votre tableau actuel. « Rejoindre » <b>remplace</b> votre tableau par celui de la salle (téléchargez-le avant si besoin).</p>
+        </div>
+
+        <div id="collabApres" hidden>
+            <p>Connecté à la salle <b id="cbCodeActif"></b> <span id="cbEtat" class="etat"></span></p>
+            <p class="aide">Partagez ce code (ou ce lien) : toute personne qui le possède peut modifier le classeur.</p>
+            <div class="ligne">
+                <input id="cbLien" type="text" readonly aria-label="Lien d'invitation">
+                <button type="button" id="cbCopier">Copier le lien</button>
+            </div>
+            <ul id="cbPersonnes" class="personnes"></ul>
+            <div class="boutons">
+                <button type="button" id="cbQuitter">Quitter la salle</button>
+                <button type="button" id="cbFermer2" class="principal">Fermer</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<!-- ============ Aide ============ -->
 <dialog id="aide">
     <h2>Aide rapide</h2>
     <p><b>Formules</b> : commencez par <code>=</code>. Les noms français et anglais fonctionnent.</p>
@@ -70,15 +156,26 @@
         <li><code>=SI(A1&gt;10;"oui";"non")</code> &nbsp; <code>=ARRONDI(A1;2)</code> &nbsp; <code>=RACINE(A1)</code> &nbsp; <code>=PUISSANCE(A1;2)</code></li>
         <li><code>=A1*B1</code>, <code>=(A1+B1)/2</code>, <code>=A1^2</code></li>
     </ul>
-    <p>Séparez les arguments par <code>;</code> et écrivez les décimaux avec une virgule : <code>=ARRONDI(A1*1,5;2)</code>.</p>
-    <p><b>Raccourcis</b> : Ctrl+C / Ctrl+V copier-coller, Ctrl+Z / Ctrl+Y annuler-rétablir, Ctrl+S télécharger .xlsx, F2 modifier la cellule, glisser le petit carré en bas à droite d'une cellule pour recopier.</p>
-    <p>Le tableau est <b>enregistré automatiquement dans ce navigateur</b> ; pour le conserver ailleurs, téléchargez-le.</p>
+    <p>Séparez les arguments par <code>;</code> et écrivez les décimaux avec une virgule : <code>=ARRONDI(A1*1,5;2)</code>. Les formules ne se réfèrent qu'aux cellules de leur propre feuille.</p>
+    <p><b>Feuilles</b> : onglets en bas ; <b>+</b> pour en ajouter, double-clic pour renommer, <b>×</b> pour supprimer la feuille active.</p>
+    <p><b>Graphiques</b> : sélectionnez des cellules puis « Graphique ». Ils se mettent à jour avec les données et sont ajoutés comme images au fichier .xlsx.</p>
+    <p><b>Raccourcis</b> : Ctrl+C / Ctrl+V, Ctrl+Z / Ctrl+Y, Ctrl+S télécharger .xlsx, F2 modifier la cellule, glisser le petit carré en bas à droite d'une cellule pour recopier.</p>
+    <p>Le classeur est <b>enregistré automatiquement dans ce navigateur</b> ; pour le conserver ailleurs, téléchargez-le.</p>
     <form method="dialog"><button class="principal">Fermer</button></form>
 </dialog>
 
+<script src="config.js"></script>
 <script src="lib/jsuites.js"></script>
 <script src="lib/jspreadsheet.js"></script>
 <script src="lib/xlsx.full.min.js"></script>
+<script src="lib/exceljs.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/chart.umd.js"></script>
+<script src="lib/collab.bundle.js"></script>
 <script src="js/tableur.js"></script>
+<script src="js/xlsx-io.js"></script>
+<script src="js/graphiques.js"></script>
+<script src="js/collab.js"></script>
+<script>window.Tableur.demarrer();</script>
 </body>
 </html>
