@@ -611,7 +611,7 @@
 
     // Cliquer dans la barre d'outils ne doit pas désélectionner les cellules
     ['mousedown', 'touchstart'].forEach(function (evt) {
-      document.querySelector('.barre').addEventListener(evt, function (e) { e.stopPropagation(); });
+      document.querySelector('.rb-haut').addEventListener(evt, function (e) { e.stopPropagation(); });
       onglets.addEventListener(evt, function (e) { e.stopPropagation(); });
     });
 
