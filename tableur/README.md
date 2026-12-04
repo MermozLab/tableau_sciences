@@ -2,8 +2,8 @@
 
 Tableur qui fonctionne entièrement dans le navigateur (aucun compte, aucune donnée envoyée
 à un service tiers). Remplace l'ancien tableur CryptPad dont le lien n'existait plus.
-Seul le travail à plusieurs en direct demande un petit serveur de relais (voir `serveur/`) ;
-sans lui, tout le reste fonctionne.
+Seul le travail à plusieurs en direct demande un relais : soit le petit serveur Node de `serveur/`,
+soit Supabase Realtime (rien à héberger, voir `SUPABASE.md`) ; sans relais, tout le reste fonctionne.
 
 ## Fonctions
 - **Feuilles multiples** : onglets en bas (ajouter, renommer par double-clic, supprimer).
@@ -22,8 +22,9 @@ sans lui, tout le reste fonctionne.
 ## Mise en place
 1. Copier le dossier `tableur/` à la racine du dépôt.
 2. Ajouter au menu une entrée qui charge `./tableur/index.html` dans l'iframe (comme `./noise/index.html`).
-3. *(Facultatif)* collaboration : installer le relais (`serveur/README.md`), puis renseigner son adresse
-   dans `config.js` (`collabUrl: 'wss://…'`). Le dossier `serveur/` n'a pas besoin d'être publié sur le site
+3. *(Facultatif)* collaboration, au choix dans `config.js` (`collabProvider`) :
+   - `'supabase'` : créer un projet Supabase dédié et renseigner `supabaseUrl` / `supabaseKey` (voir `SUPABASE.md`) ;
+   - `'websocket'` : installer le relais Node (`serveur/README.md`) puis renseigner `collabUrl: 'wss://…'`. Le dossier `serveur/` n'a pas besoin d'être publié sur le site
    statique : il peut rester dans le dépôt ou être retiré.
 
 ## Limites connues
@@ -44,13 +45,15 @@ sans lui, tout le reste fonctionne.
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `css/tableur.css` | page et styles |
-| `config.js` | adresse du relais de collaboration |
+| `config.js` | choix et réglages du relais de collaboration |
 | `js/tableur.js` | noyau : feuilles, formules, styles, sauvegarde |
 | `js/xlsx-io.js` | import / export `.xlsx`, `.xls`, `.ods`, `.csv` |
 | `js/graphiques.js` | graphiques |
-| `js/collab.js` | collaboration en temps réel |
+| `js/collab.js` | collaboration en temps réel (Yjs) |
+| `js/collab-supabase.js` | relais Supabase Realtime (alternative au relais Node) |
+| `SUPABASE.md` | mise en place de la collaboration via Supabase |
 | `lib/` | bibliothèques embarquées (aucun CDN, aucune requête externe) |
-| `serveur/` | relais Node pour la collaboration (à héberger à part) |
+| `serveur/` | relais Node pour la collaboration (à héberger à part ; inutile avec Supabase) |
 
 ## Bibliothèques embarquées (`lib/`)
 | Bibliothèque | Version | Licence |
@@ -61,5 +64,6 @@ sans lui, tout le reste fonctionne.
 | JSZip | 3.10.1 | MIT (double licence MIT / GPLv3) |
 | Chart.js | 4.6.2 | MIT |
 | Yjs + y-websocket (bundle `collab.bundle.js`) | 13.6.33 + 2.1.0 | MIT |
+| supabase-js (`supabase.js`, build UMD) | 2.119.2 | MIT |
 
 Les textes de licence sont dans `lib/LICENSE-*.txt`. Le code de `css/`, `js/` et `serveur/` est propre à MermozLab.

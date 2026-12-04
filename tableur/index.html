@@ -111,8 +111,8 @@
         <h2>Travail collaboratif</h2>
 
         <div id="collabAvant">
-            <p class="aide">Plusieurs personnes modifient le même classeur en direct. Il faut un petit serveur de relais (voir <code>serveur/README.md</code>) ; les données restent dans les navigateurs et ne sont pas conservées sur le serveur.</p>
-            <label>Adresse du serveur
+            <p class="aide" id="cbAideRelais">Plusieurs personnes modifient le même classeur en direct. Il faut un petit serveur de relais (voir <code>serveur/README.md</code>) ; les données restent dans les navigateurs et ne sont pas conservées sur le serveur.</p>
+            <label id="cbServeurLabel">Adresse du serveur
                 <input id="cbServeur" type="text" placeholder="wss://tableur.mon-ecole.fr" autocomplete="off" spellcheck="false">
             </label>
             <label>Votre prénom
@@ -172,9 +172,11 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/chart.umd.js"></script>
 <script src="lib/collab.bundle.js"></script>
+<script src="lib/supabase.js"></script>
 <script src="js/tableur.js"></script>
 <script src="js/xlsx-io.js"></script>
 <script src="js/graphiques.js"></script>
+<script src="js/collab-supabase.js"></script>
 <script src="js/collab.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
