@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tableur – Mermoz Lab</title>
+
+    <link rel="stylesheet" href="lib/jsuites.css">
+    <link rel="stylesheet" href="lib/jspreadsheet.css">
+    <link rel="stylesheet" href="css/tableur.css">
+</head>
+<body>
+
+<header class="barre" role="toolbar" aria-label="Outils du tableur">
+
+    <div class="groupe" role="group" aria-label="Fichier">
+        <button type="button" id="btnNouveau"  title="Nouveau tableau vide">Nouveau</button>
+        <button type="button" id="btnOuvrir"   title="Ouvrir un fichier .xlsx, .ods ou .csv">Ouvrir</button>
+        <button type="button" id="btnXlsx" class="principal" title="Télécharger au format Excel (Ctrl+S)">Télécharger (.xlsx)</button>
+        <button type="button" id="btnCsv"      title="Télécharger au format CSV (séparateur « ; »)">.csv</button>
+        <input type="file" id="fichier" accept=".xlsx,.xls,.ods,.csv,.txt" hidden>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Édition">
+        <button type="button" id="btnAnnuler"  title="Annuler (Ctrl+Z)">Annuler</button>
+        <button type="button" id="btnRetablir" title="Rétablir (Ctrl+Y)">Rétablir</button>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Mise en forme">
+        <button type="button" id="btnGras"    class="icone" title="Gras"><b>G</b></button>
+        <button type="button" id="btnItalique" class="icone" title="Italique"><i>I</i></button>
+        <button type="button" id="btnGauche"  class="icone" title="Aligner à gauche">⟸</button>
+        <button type="button" id="btnCentre"  class="icone" title="Centrer">⟺</button>
+        <button type="button" id="btnDroite"  class="icone" title="Aligner à droite">⟹</button>
+        <label class="couleur" title="Couleur du texte">
+            <span class="echantillon" id="echTexte" style="--c:#c92a2a">A</span>
+            <input type="color" id="couleurTexte" value="#c92a2a">
+        </label>
+        <label class="couleur" title="Couleur de fond">
+            <span class="echantillon fond" id="echFond" style="--c:#ffe066">▉</span>
+            <input type="color" id="couleurFond" value="#ffe066">
+        </label>
+        <button type="button" id="btnEffacerStyle" title="Retirer la mise en forme de la sélection">Effacer le style</button>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Lignes et colonnes">
+        <button type="button" id="btnAjLigne"  title="Insérer une ligne sous la sélection">+ Ligne</button>
+        <button type="button" id="btnAjColonne" title="Insérer une colonne à droite de la sélection">+ Colonne</button>
+        <button type="button" id="btnSupLigne"  title="Supprimer les lignes sélectionnées">− Ligne</button>
+        <button type="button" id="btnSupColonne" title="Supprimer les colonnes sélectionnées">− Colonne</button>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Aide">
+        <button type="button" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
+    </div>
+
+    <span id="statut" class="statut" role="status" aria-live="polite">Chargement du tableur…</span>
+</header>
+
+<main>
+    <div id="feuille"></div>
+</main>
+
+<dialog id="aide">
+    <h2>Aide rapide</h2>
+    <p><b>Formules</b> : commencez par <code>=</code>. Les noms français et anglais fonctionnent.</p>
+    <ul>
+        <li><code>=SOMME(A1:A10)</code> ou <code>=SUM(A1:A10)</code></li>
+        <li><code>=MOYENNE(B2:B20)</code> &nbsp; <code>=MIN(…)</code> &nbsp; <code>=MAX(…)</code> &nbsp; <code>=MEDIANE(…)</code> &nbsp; <code>=ECARTYPE(…)</code></li>
+        <li><code>=SI(A1&gt;10;"oui";"non")</code> &nbsp; <code>=ARRONDI(A1;2)</code> &nbsp; <code>=RACINE(A1)</code> &nbsp; <code>=PUISSANCE(A1;2)</code></li>
+        <li><code>=A1*B1</code>, <code>=(A1+B1)/2</code>, <code>=A1^2</code></li>
+    </ul>
+    <p>Séparez les arguments par <code>;</code> et écrivez les décimaux avec une virgule : <code>=ARRONDI(A1*1,5;2)</code>.</p>
+    <p><b>Raccourcis</b> : Ctrl+C / Ctrl+V copier-coller, Ctrl+Z / Ctrl+Y annuler-rétablir, Ctrl+S télécharger .xlsx, F2 modifier la cellule, glisser le petit carré en bas à droite d'une cellule pour recopier.</p>
+    <p>Le tableau est <b>enregistré automatiquement dans ce navigateur</b> ; pour le conserver ailleurs, téléchargez-le.</p>
+    <form method="dialog"><button class="principal">Fermer</button></form>
+</dialog>
+
+<script src="lib/jsuites.js"></script>
+<script src="lib/jspreadsheet.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="js/tableur.js"></script>
+</body>
+</html>
