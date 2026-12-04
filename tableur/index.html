@@ -8,62 +8,123 @@
     <link rel="stylesheet" href="lib/jsuites.css">
     <link rel="stylesheet" href="lib/jspreadsheet.css">
     <link rel="stylesheet" href="css/tableur.css">
+    <link rel="stylesheet" href="css/ruban.css">
 </head>
 <body>
 
-<header class="barre" role="toolbar" aria-label="Outils du tableur">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="14" width="8" height="6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 8 4 13l5 5"/><path d="M4 13h9a4.5 4.5 0 0 1 0 9"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 8l5 5-5 5"/><path d="M20 13h-9a4.5 4.5 0 0 0 0 9"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></symbol>
+    <symbol id="i-xlsx" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-csv" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14"/><path d="M4 10h16M4 15h16M10 5v14"/></symbol>
+    <symbol id="i-bold" viewBox="0 0 24 24"><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/></symbol>
+    <symbol id="i-italic" viewBox="0 0 24 24"><path d="M10 5h8M6 19h8M14 5l-4 14"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></symbol>
+    <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><path d="M6 12 12 5l6 6-6 6z"/><path d="M18 14c1.2 1.8 1.8 2.8 1.8 3.6a1.8 1.8 0 0 1-3.6 0c0-.8.6-1.8 1.8-3.6z"/></symbol>
+    <symbol id="i-clear" viewBox="0 0 24 24"><path d="M4 15 12 6l7 7-5 6H9z"/><path d="M13 19h7"/></symbol>
+    <symbol id="i-row-add" viewBox="0 0 24 24"><path d="M3 6h12M3 11h12M3 16h8"/><path d="M18 13v6M15 16h6"/></symbol>
+    <symbol id="i-row-del" viewBox="0 0 24 24"><path d="M3 6h12M3 11h12M3 16h8"/><path d="M15 16h6"/></symbol>
+    <symbol id="i-col-add" viewBox="0 0 24 24"><path d="M6 3v12M11 3v12M16 3v7"/><path d="M18 14v6M15 17h6"/></symbol>
+    <symbol id="i-col-del" viewBox="0 0 24 24"><path d="M6 3v12M11 3v12M16 3v7"/><path d="M15 17h6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><rect x="8" y="12" width="3" height="6"/><rect x="13" y="8" width="3" height="10"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="8" r="2.5"/><path d="M17 13.5c2.5 0 4.5 2 4.5 5"/></symbol>
+  </defs>
+</svg>
 
-    <div class="groupe" role="group" aria-label="Fichier">
-        <button type="button" id="btnNouveau"  title="Nouveau classeur vide">Nouveau</button>
-        <button type="button" id="btnOuvrir"   title="Ouvrir un fichier .xlsx, .xls, .ods ou .csv">Ouvrir</button>
-        <button type="button" id="btnXlsx" class="principal" title="Télécharger au format Excel (Ctrl+S)">Télécharger (.xlsx)</button>
-        <button type="button" id="btnCsv"      title="Télécharger la feuille active au format CSV (séparateur « ; »)">.csv</button>
-        <input type="file" id="fichier" accept=".xlsx,.xls,.ods,.csv,.txt" hidden>
+<header class="rb-haut" id="rbHaut">
+
+    <div class="rb-titre">
+        <div class="rb-acces" role="group" aria-label="Accès rapide">
+            <button type="button" class="rb-ico" id="rbEnregistrer" title="Télécharger au format Excel (Ctrl+S)" aria-label="Télécharger au format Excel"><svg class="rb-i" aria-hidden="true"><use href="#i-save"/></svg></button>
+            <button type="button" class="rb-ico" id="btnAnnuler" title="Annuler (Ctrl+Z)" aria-label="Annuler"><svg class="rb-i" aria-hidden="true"><use href="#i-undo"/></svg></button>
+            <button type="button" class="rb-ico" id="btnRetablir" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"><svg class="rb-i" aria-hidden="true"><use href="#i-redo"/></svg></button>
+        </div>
+        <div class="rb-nomfichier">Tableur – Mermoz Lab</div>
+        <div class="rb-droite">
+            <span id="statut" class="statut" role="status" aria-live="polite">Chargement du tableur…</span>
+            <span id="presence" class="presence" aria-live="polite"></span>
+        </div>
     </div>
 
-    <div class="groupe" role="group" aria-label="Édition">
-        <button type="button" id="btnAnnuler"  title="Annuler (Ctrl+Z)">Annuler</button>
-        <button type="button" id="btnRetablir" title="Rétablir (Ctrl+Y)">Rétablir</button>
+    <div class="rb-onglets" role="tablist" aria-label="Rubans du tableur">
+        <button type="button" role="tab" class="rb-onglet" id="rbT-fichier" aria-controls="rbP-fichier" aria-selected="false" tabindex="-1">Fichier</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-accueil" aria-controls="rbP-accueil" aria-selected="true">Accueil</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-insertion" aria-controls="rbP-insertion" aria-selected="false" tabindex="-1">Insertion</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-collab" aria-controls="rbP-collab" aria-selected="false" tabindex="-1">Collaboration</button>
+        <span class="rb-espace"></span>
+        <button type="button" class="rb-onglet rb-aide" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
     </div>
 
-    <div class="groupe" role="group" aria-label="Mise en forme">
-        <button type="button" id="btnGras"    class="icone" title="Gras"><b>G</b></button>
-        <button type="button" id="btnItalique" class="icone" title="Italique"><i>I</i></button>
-        <button type="button" id="btnGauche"  class="icone" title="Aligner à gauche">⟸</button>
-        <button type="button" id="btnCentre"  class="icone" title="Centrer">⟺</button>
-        <button type="button" id="btnDroite"  class="icone" title="Aligner à droite">⟹</button>
-        <label class="couleur" title="Couleur du texte">
-            <span class="echantillon" id="echTexte" style="--c:#c92a2a">A</span>
-            <input type="color" id="couleurTexte" value="#c92a2a" aria-label="Couleur du texte">
-        </label>
-        <label class="couleur" title="Couleur de fond">
-            <span class="echantillon fond" id="echFond" style="--c:#ffe066">▉</span>
-            <input type="color" id="couleurFond" value="#ffe066" aria-label="Couleur de fond">
-        </label>
-        <button type="button" id="btnEffacerStyle" title="Retirer la mise en forme de la sélection">Effacer le style</button>
+    <div class="rb-rubans">
+
+        <section class="rb-panneau" id="rbP-fichier" role="tabpanel" aria-labelledby="rbT-fichier" hidden>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnNouveau" title="Nouveau classeur vide"><svg class="rb-i" aria-hidden="true"><use href="#i-new"/></svg><span>Nouveau</span></button>
+                <button type="button" class="rb-grand" id="btnOuvrir" title="Ouvrir un fichier .xlsx, .xls, .ods ou .csv"><svg class="rb-i" aria-hidden="true"><use href="#i-open"/></svg><span>Ouvrir</span></button>
+                <input type="file" id="fichier" accept=".xlsx,.xls,.ods,.csv,.txt" hidden>
+            </div><div class="rb-legende">Classeur</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand rb-principal" id="btnXlsx" title="Télécharger au format Excel (Ctrl+S)"><svg class="rb-i" aria-hidden="true"><use href="#i-xlsx"/></svg><span>Excel (.xlsx)</span></button>
+                <button type="button" class="rb-grand" id="btnCsv" title="Télécharger la feuille active au format CSV (séparateur « ; »)"><svg class="rb-i" aria-hidden="true"><use href="#i-csv"/></svg><span>CSV (.csv)</span></button>
+            </div><div class="rb-legende">Télécharger</div></div>
+        </section>
+
+        <section class="rb-panneau" id="rbP-accueil" role="tabpanel" aria-labelledby="rbT-accueil">
+            <div class="rb-groupe"><div class="rb-corps rb-grille2">
+                <button type="button" class="rb-ico" id="btnGras" title="Gras" aria-label="Gras"><svg class="rb-i" aria-hidden="true"><use href="#i-bold"/></svg></button>
+                <button type="button" class="rb-ico" id="btnItalique" title="Italique" aria-label="Italique"><svg class="rb-i" aria-hidden="true"><use href="#i-italic"/></svg></button>
+                <label class="rb-couleur" title="Couleur du texte">
+                    <span class="echantillon rb-texte" id="echTexte" style="--c:#c92a2a">A</span>
+                    <input type="color" id="couleurTexte" value="#c92a2a" aria-label="Couleur du texte">
+                </label>
+                <label class="rb-couleur" title="Couleur de fond">
+                    <span class="echantillon rb-fond" id="echFond" style="--c:#ffe066"><svg class="rb-i" aria-hidden="true"><use href="#i-fill"/></svg></span>
+                    <input type="color" id="couleurFond" value="#ffe066" aria-label="Couleur de fond">
+                </label>
+            </div><div class="rb-legende">Police</div></div>
+
+            <div class="rb-groupe"><div class="rb-corps rb-grille3">
+                <button type="button" class="rb-ico" id="btnGauche" title="Aligner à gauche" aria-label="Aligner à gauche"><svg class="rb-i" aria-hidden="true"><use href="#i-left"/></svg></button>
+                <button type="button" class="rb-ico" id="btnCentre" title="Centrer" aria-label="Centrer"><svg class="rb-i" aria-hidden="true"><use href="#i-center"/></svg></button>
+                <button type="button" class="rb-ico" id="btnDroite" title="Aligner à droite" aria-label="Aligner à droite"><svg class="rb-i" aria-hidden="true"><use href="#i-right"/></svg></button>
+            </div><div class="rb-legende">Alignement</div></div>
+
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnEffacerStyle" title="Retirer la mise en forme de la sélection"><svg class="rb-i" aria-hidden="true"><use href="#i-clear"/></svg><span>Effacer le style</span></button>
+            </div><div class="rb-legende">Style</div></div>
+
+            <div class="rb-groupe"><div class="rb-corps rb-grille2l">
+                <button type="button" class="rb-moyen" id="btnAjLigne" title="Insérer une ligne sous la sélection"><svg class="rb-i" aria-hidden="true"><use href="#i-row-add"/></svg><span>Ligne</span></button>
+                <button type="button" class="rb-moyen" id="btnAjColonne" title="Insérer une colonne à droite de la sélection"><svg class="rb-i" aria-hidden="true"><use href="#i-col-add"/></svg><span>Colonne</span></button>
+                <button type="button" class="rb-moyen" id="btnSupLigne" title="Supprimer les lignes sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-row-del"/></svg><span>Ligne</span></button>
+                <button type="button" class="rb-moyen" id="btnSupColonne" title="Supprimer les colonnes sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-col-del"/></svg><span>Colonne</span></button>
+            </div><div class="rb-legende">Insérer / supprimer</div></div>
+        </section>
+
+        <section class="rb-panneau" id="rbP-insertion" role="tabpanel" aria-labelledby="rbT-insertion" hidden>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-chart"/></svg><span>Graphique</span></button>
+            </div><div class="rb-legende">Graphiques</div></div>
+        </section>
+
+        <section class="rb-panneau" id="rbP-collab" role="tabpanel" aria-labelledby="rbT-collab" hidden>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnCollab" title="Travailler à plusieurs en temps réel"><svg class="rb-i" aria-hidden="true"><use href="#i-users"/></svg><span>Collaborer</span></button>
+            </div><div class="rb-legende">Temps réel</div></div>
+        </section>
     </div>
 
-    <div class="groupe" role="group" aria-label="Lignes et colonnes">
-        <button type="button" id="btnAjLigne"  title="Insérer une ligne sous la sélection">+ Ligne</button>
-        <button type="button" id="btnAjColonne" title="Insérer une colonne à droite de la sélection">+ Colonne</button>
-        <button type="button" id="btnSupLigne"  title="Supprimer les lignes sélectionnées">− Ligne</button>
-        <button type="button" id="btnSupColonne" title="Supprimer les colonnes sélectionnées">− Colonne</button>
+    <div class="rb-formule">
+        <input type="text" id="rbNom" class="rb-nom" value="" aria-label="Zone de nom (référence de la cellule)" title="Zone de nom : tapez une référence (B3 ou A1:C5) puis Entrée" autocomplete="off" spellcheck="false">
+        <span class="rb-fx" aria-hidden="true">fx</span>
+        <input type="text" id="rbFormule" class="rb-saisie" value="" aria-label="Barre de formule" title="Contenu de la cellule ; Entrée pour valider, Échap pour annuler" autocomplete="off" spellcheck="false">
     </div>
-
-    <div class="groupe" role="group" aria-label="Insertion">
-        <button type="button" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées">Graphique</button>
-    </div>
-
-    <div class="groupe" role="group" aria-label="Collaboration">
-        <button type="button" id="btnCollab" title="Travailler à plusieurs en temps réel">Collaborer</button>
-        <span id="presence" class="presence" aria-live="polite"></span>
-    </div>
-
-    <div class="groupe" role="group" aria-label="Aide">
-        <button type="button" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
-    </div>
-
-    <span id="statut" class="statut" role="status" aria-live="polite">Chargement du tableur…</span>
 </header>
 
 <main>
@@ -178,6 +239,7 @@
 <script src="js/graphiques.js"></script>
 <script src="js/collab-supabase.js"></script>
 <script src="js/collab.js"></script>
+<script src="js/ruban.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
 </html>
