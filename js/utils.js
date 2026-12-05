@@ -1520,77 +1520,99 @@ if (typeof document !== 'undefined' && /\/mathilab\//.test(location.pathname)) {
 /* ============================================================
    TABLEAUX DE SAISIE — SUPPRESSION D'UNE LIGNE (erreur de saisie)
    ------------------------------------------------------------
-   Usage dans un contrôleur (3 lignes) :
-     1. dans la fonction qui (re)dessine le tableau, ajouter en fin
-        de chaque <tr> :  ${celluleSuppression(i)}
-     2. au démarrage du TD :
-        brancherSuppressionLignes('mon-tbody', mesDonnees, actualiser);
-     3. rien d'autre : la colonne d'en-tête est ajoutée automatiquement.
-   `donnees` est le tableau JS qui sert à dessiner le tableau
-   (modifié en place, donc pas de copie) ; `actualiser` est la fonction
-   qui redessine tableau, graphique et résultats.
+   Le bouton « ✕ » est posé dans la DERNIÈRE cellule de chaque ligne
+   de données : aucune colonne ni texte en plus, donc le compte rendu
+   PDF (qui relit les cellules du tableau) n'est pas modifié. Le « ✕ »
+   est dessiné en CSS (.btn-suppr-ligne::before), le bouton est vide.
+
+   Usage dans un contrôleur (une seule ligne, après la déclaration du
+   tableau JS qui sert à dessiner le tableau) :
+     brancherSuppressionLignes('id-du-tbody', mesDonnees, actualiser);
+   - mesDonnees : le tableau JS, modifié en place (splice) ;
+   - actualiser : fonction qui redessine tableau, graphique, résultats.
+   Les lignes sont repérées automatiquement après chaque redessin.
    ============================================================ */
 
-export function celluleSuppression(index) {
-  return `<td class="col-suppr"><button type="button" class="btn-suppr-ligne" `
-    + `data-suppr="${index}" title="Supprimer cette ligne" `
-    + `aria-label="Supprimer la ligne ${index + 1}">✕</button></td>`;
-}
-
 export function brancherSuppressionLignes(tbodyId, donnees, actualiser) {
-  const tbody = document.getElementById(tbodyId);
-  if (!tbody || tbody.dataset.supprBranche === '1') return;
-  tbody.dataset.supprBranche = '1';
-
-  // En-tête : une colonne supplémentaire, ajoutée une seule fois.
-  const ligneEntete = tbody.closest('table')?.querySelector('thead tr');
-  if (ligneEntete && !ligneEntete.querySelector('th.col-suppr')) {
-    const th = document.createElement('th');
-    th.className = 'col-suppr';
-    th.innerHTML = '<span class="sr-only">Supprimer</span>';
-    ligneEntete.appendChild(th);
-  }
-
-  // Délégation : fonctionne même si le tableau est redessiné par innerHTML.
-  tbody.addEventListener('click', (e) => {
-    const bouton = e.target.closest('.btn-suppr-ligne');
-    if (!bouton) return;
-    const i = Number(bouton.dataset.suppr);
+  brancherBoutonsLignes(tbodyId, (i) => {
     if (!Number.isInteger(i) || i < 0 || i >= donnees.length) return;
     donnees.splice(i, 1);
     actualiser();
   });
 }
 
+/* Variante pour les tableaux dont les lignes ne sont stockées que dans le DOM
+   (pas de tableau JS) : le « ✕ » retire simplement la ligne. `apres` est
+   facultatif (recalcul éventuel). */
+export function brancherSuppressionLignesDom(tbodyId, apres) {
+  brancherBoutonsLignes(tbodyId, (i, tbody) => {
+    const lignes = [...tbody.rows].filter((tr) => !(tr.cells.length === 1 && tr.cells[0].colSpan > 1));
+    lignes[i]?.remove();
+    if (typeof apres === 'function') apres();
+  });
+}
 
-/* ============================================================
-   TABLEAUX À LIGNES DE SAISIE FIXES (champs <input> déjà présents)
-   ------------------------------------------------------------
-   Ajoute à chaque ligne du tableau un bouton « ✕ » qui vide les
-   champs de la ligne, puis appelle `apres` (recalcul éventuel).
+// Noyau commun : pose les boutons (repérage automatique après chaque redessin)
+// et appelle `lors(index, tbody)` au clic.
+function brancherBoutonsLignes(tbodyId, lors) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody || tbody.dataset.supprBranche === '1') return;
+  tbody.dataset.supprBranche = '1';
+
+  const marquer = () => {
+    let index = 0;
+    [...tbody.rows].forEach((tr) => {
+      const message = tr.cells.length === 1 && tr.cells[0].colSpan > 1;
+      if (message) return;
+      const derniere = tr.cells[tr.cells.length - 1];
+      if (!derniere) return;
+      let bouton = tr.querySelector('.btn-suppr-ligne');
+      if (!bouton) {
+        derniere.classList.add('cellule-suppr');
+        bouton = document.createElement('button');
+        bouton.type = 'button';
+        bouton.className = 'btn-suppr-ligne';
+        bouton.title = 'Supprimer cette ligne';
+        derniere.appendChild(bouton);
+      }
+      bouton.dataset.suppr = String(index);
+      bouton.setAttribute('aria-label', `Supprimer la ligne ${index + 1}`);
+      index += 1;
+    });
+  };
+
+  new MutationObserver(marquer).observe(tbody, { childList: true });
+  marquer();
+
+  // Délégation : fonctionne même si le tableau est redessiné.
+  tbody.addEventListener('click', (e) => {
+    const bouton = e.target.closest('.btn-suppr-ligne');
+    if (!bouton) return;
+    lors(Number(bouton.dataset.suppr), tbody);
+  });
+}
+
+/* ------------------------------------------------------------
+   Tableaux à lignes de saisie FIXES (champs <input> déjà présents) :
+   le « ✕ » (dans la dernière cellule de la ligne) vide les champs de
+   la ligne puis appelle `apres` (recalcul éventuel).
    `idChamp` : id d'un champ du tableau (sert à retrouver la table).
-   ============================================================ */
-
+   ------------------------------------------------------------ */
 export function brancherEffacementLignesSaisie(idChamp, apres) {
   const table = document.getElementById(idChamp)?.closest('table');
   if (!table || table.dataset.supprBranche === '1') return;
   table.dataset.supprBranche = '1';
 
-  const ligneEntete = table.querySelector('thead tr');
-  if (ligneEntete) {
-    const th = document.createElement('th');
-    th.className = 'col-suppr';
-    th.innerHTML = '<span class="sr-only">Effacer la ligne</span>';
-    ligneEntete.appendChild(th);
-  }
-
   table.querySelectorAll('tbody tr').forEach((tr, i) => {
     if (!tr.querySelector('input')) return;
-    const td = document.createElement('td');
-    td.className = 'col-suppr';
-    td.innerHTML = `<button type="button" class="btn-suppr-ligne" `
-      + `title="Effacer cette ligne" aria-label="Effacer la ligne ${i + 1}">✕</button>`;
-    tr.appendChild(td);
+    const derniere = tr.cells[tr.cells.length - 1];
+    derniere.classList.add('cellule-suppr');
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'btn-suppr-ligne';
+    bouton.title = 'Effacer cette ligne';
+    bouton.setAttribute('aria-label', `Effacer la ligne ${i + 1}`);
+    derniere.appendChild(bouton);
   });
 
   table.addEventListener('click', (e) => {
