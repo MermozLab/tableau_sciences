@@ -12,6 +12,8 @@
  * ============================================================
  */
 
+import { brancherEffacementLignesSaisie } from '../../../js/utils.js';
+
 const num = (id) => {
   const el = document.getElementById(id);
   if (!el || el.value === '') return NaN;
@@ -191,6 +193,7 @@ function calculerSoudure() {
    ============================================================ */
 export function initAtelierStatique() {
   initSousOngletsAtelier();
+  brancherEffacementLignesSaisie('at-f1-n', calculerEquilibre);
 
   document.getElementById('at-poids-calc')?.addEventListener('click', calculerPoids);
   document.getElementById('at-eq-calc')?.addEventListener('click', calculerEquilibre);
