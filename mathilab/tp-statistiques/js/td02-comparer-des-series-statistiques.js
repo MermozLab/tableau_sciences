@@ -5,7 +5,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { initSections, initTabs, initModesOperatoires, celluleSuppression, brancherSuppressionLignes } from '../../../js/utils.js';
+import { initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import { garantirMenuFiliere } from './filiere-select.js';
 import FILIERES_PRO from '../../../js/filieres.js';
@@ -66,8 +66,8 @@ const serieUnique = [];
 
 function actualiserIndicateursSerie() {
   document.getElementById('is-tbody-valeurs').innerHTML = serieUnique
-    .map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td>${celluleSuppression(i)}</tr>`).join('')
-    || '<tr><td colspan="3">Aucune valeur.</td></tr>';
+    .map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td></tr>`).join('')
+    || '<tr><td colspan="2">Aucune valeur.</td></tr>';
 
   const tbody = document.getElementById('is-tbody-indicateurs');
   if (serieUnique.length < 4) {
@@ -110,8 +110,8 @@ function initIndicateursSerie() {
 const serieA = [], serieB = [];
 
 function actualiserComparaison() {
-  document.getElementById('cs-tbody-a').innerHTML = serieA.map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td>${celluleSuppression(i)}</tr>`).join('');
-  document.getElementById('cs-tbody-b').innerHTML = serieB.map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td>${celluleSuppression(i)}</tr>`).join('');
+  document.getElementById('cs-tbody-a').innerHTML = serieA.map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td></tr>`).join('');
+  document.getElementById('cs-tbody-b').innerHTML = serieB.map((v, i) => `<tr><td>${i + 1}</td><td>${v}</td></tr>`).join('');
 
   const labelA = document.getElementById('cs-label-a').value || 'Série A';
   const labelB = document.getElementById('cs-label-b').value || 'Série B';

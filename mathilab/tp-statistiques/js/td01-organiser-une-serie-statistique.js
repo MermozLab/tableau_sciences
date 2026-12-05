@@ -5,7 +5,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { initSections, initTabs, initModesOperatoires, celluleSuppression, brancherSuppressionLignes } from '../../../js/utils.js';
+import { initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import { garantirMenuFiliere } from './filiere-select.js';
 import FILIERES_PRO from '../../../js/filieres.js';
@@ -132,10 +132,10 @@ function actualiserRegroupement() {
   /* Tableau des valeurs */
   if (tbodyValeurs) {
     tbodyValeurs.innerHTML = serieQuantitative.length === 0
-      ? '<tr><td colspan="3">Aucune valeur saisie.</td></tr>'
+      ? '<tr><td colspan="2">Aucune valeur saisie.</td></tr>'
       : serieQuantitative
           .map((valeur, index) =>
-            '<tr><td>' + (index + 1) + '</td><td>' + formaterNombre(valeur) + '</td>' + celluleSuppression(index) + '</tr>')
+            '<tr><td>' + (index + 1) + '</td><td>' + formaterNombre(valeur) + '</td></tr>')
           .join('');
   }
 
@@ -259,9 +259,9 @@ function actualiserSerieQualitative() {
 
   if (tbody) {
     tbody.innerHTML = serieQualitative.length === 0
-      ? '<tr><td colspan="3">Aucune catégorie saisie.</td></tr>'
+      ? '<tr><td colspan="2">Aucune catégorie saisie.</td></tr>'
       : serieQualitative
-          .map((donnee, index) => '<tr><td>' + echapperHTML(donnee.categorie) + '</td><td>' + donnee.effectif + '</td>' + celluleSuppression(index) + '</tr>')
+          .map(donnee => '<tr><td>' + echapperHTML(donnee.categorie) + '</td><td>' + donnee.effectif + '</td></tr>')
           .join('');
   }
 

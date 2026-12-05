@@ -5,7 +5,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { initSections, initTabs, initModesOperatoires, celluleSuppression, brancherSuppressionLignes } from '../../../js/utils.js';
+import { initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import { garantirMenuFiliere } from './filiere-select.js';
 import FILIERES_PRO from '../../../js/filieres.js';
@@ -148,7 +148,7 @@ let regressionCourante = null;
 
 function actualiserNuageAffine() {
   document.getElementById('na-tbody').innerHTML = pointsAffine
-    .map((p, i) => `<tr><td>${i + 1}</td><td>${p.x}</td><td>${p.y}</td>${celluleSuppression(i)}</tr>`).join('');
+    .map((p, i) => `<tr><td>${i + 1}</td><td>${p.x}</td><td>${p.y}</td></tr>`).join('');
 
   const resultat = document.getElementById('na-resultat');
   if (pointsAffine.length < 3) {
@@ -206,7 +206,7 @@ const pointsNonAffine = [];
 
 function actualiserNonAffine() {
   document.getElementById('na2-tbody').innerHTML = pointsNonAffine
-    .map((p, i) => `<tr><td>${i + 1}</td><td>${p.x}</td><td>${p.y}</td><td>${Math.log10(p.y).toFixed(3)}</td>${celluleSuppression(i)}</tr>`).join('');
+    .map((p, i) => `<tr><td>${i + 1}</td><td>${p.x}</td><td>${p.y}</td><td>${Math.log10(p.y).toFixed(3)}</td></tr>`).join('');
 
   const resultat = document.getElementById('na2-resultat');
   if (pointsNonAffine.length < 3) {
