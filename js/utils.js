@@ -1516,3 +1516,48 @@ export function initNormes(racine = document) {
 if (typeof document !== 'undefined' && /\/mathilab\//.test(location.pathname)) {
     initNormes(document);
 }
+
+/* ============================================================
+   TABLEAUX DE SAISIE — SUPPRESSION D'UNE LIGNE (erreur de saisie)
+   ------------------------------------------------------------
+   Usage dans un contrôleur (3 lignes) :
+     1. dans la fonction qui (re)dessine le tableau, ajouter en fin
+        de chaque <tr> :  ${celluleSuppression(i)}
+     2. au démarrage du TD :
+        brancherSuppressionLignes('mon-tbody', mesDonnees, actualiser);
+     3. rien d'autre : la colonne d'en-tête est ajoutée automatiquement.
+   `donnees` est le tableau JS qui sert à dessiner le tableau
+   (modifié en place, donc pas de copie) ; `actualiser` est la fonction
+   qui redessine tableau, graphique et résultats.
+   ============================================================ */
+
+export function celluleSuppression(index) {
+  return `<td class="col-suppr"><button type="button" class="btn-suppr-ligne" `
+    + `data-suppr="${index}" title="Supprimer cette ligne" `
+    + `aria-label="Supprimer la ligne ${index + 1}">✕</button></td>`;
+}
+
+export function brancherSuppressionLignes(tbodyId, donnees, actualiser) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody || tbody.dataset.supprBranche === '1') return;
+  tbody.dataset.supprBranche = '1';
+
+  // En-tête : une colonne supplémentaire, ajoutée une seule fois.
+  const ligneEntete = tbody.closest('table')?.querySelector('thead tr');
+  if (ligneEntete && !ligneEntete.querySelector('th.col-suppr')) {
+    const th = document.createElement('th');
+    th.className = 'col-suppr';
+    th.innerHTML = '<span class="sr-only">Supprimer</span>';
+    ligneEntete.appendChild(th);
+  }
+
+  // Délégation : fonctionne même si le tableau est redessiné par innerHTML.
+  tbody.addEventListener('click', (e) => {
+    const bouton = e.target.closest('.btn-suppr-ligne');
+    if (!bouton) return;
+    const i = Number(bouton.dataset.suppr);
+    if (!Number.isInteger(i) || i < 0 || i >= donnees.length) return;
+    donnees.splice(i, 1);
+    actualiser();
+  });
+}
