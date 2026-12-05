@@ -12,7 +12,8 @@
    ════════════════════════════════════════════════════════════════ */
 
 @media print {
-  .col-suppr, .btn-suppr-ligne { display: none !important; }
+  .btn-suppr-ligne { display: none !important; }
+  .cellule-suppr { padding-right: inherit !important; }
 
   .site-header,
   .progress,

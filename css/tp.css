@@ -533,25 +533,29 @@ textarea { font-family: var(--font-corps); resize: vertical; min-height: 80px; }
   min-width: 120px;
 }
 
-/* Suppression d'une ligne d'un tableau de saisie */
-.tableau-resultats th.col-suppr,
-.tableau-resultats td.col-suppr { width: 2.5rem; text-align: center; padding: .3rem .4rem; }
+/* Suppression d'une ligne d'un tableau de saisie : pastille rouge brillante avec
+   croix blanche (bouton vide dans la dernière cellule ; la croix est dessinée en
+   CSS pour ne pas entrer dans le texte du compte rendu PDF) */
+.cellule-suppr { position: relative; padding-right: 2.8rem !important; }
 
 .btn-suppr-ligne {
-  width: 1.7rem; height: 1.7rem;
-  border: 1px solid var(--danger-bordure, #D9534F);
-  border-radius: 50%;
-  background: var(--danger-bg, #FFF5F5);
-  color: var(--danger-texte, #B02A37);
-  font-size: .8rem; line-height: 1; cursor: pointer;
+  position: absolute; right: .45rem; top: 50%; transform: translateY(-50%);
+  width: 1.8rem; height: 1.8rem; padding: 0; border: 0; border-radius: 50%;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse 60% 38% at 50% 20%, rgba(255,255,255,.5), rgba(255,255,255,0)),
+    radial-gradient(circle at 50% 62%, #e9463d 0%, #c41f1b 100%);
+  box-shadow: inset 0 -2px 3px rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.35);
 }
-.btn-suppr-ligne:hover,
-.btn-suppr-ligne:focus-visible { background: var(--danger-texte, #B02A37); color: #fff; }
-
-.sr-only {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+.btn-suppr-ligne::before,
+.btn-suppr-ligne::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 56%; height: .26rem; border-radius: .2rem; background: #fff;
 }
+.btn-suppr-ligne::before { transform: translate(-50%, -50%) rotate(45deg); }
+.btn-suppr-ligne::after  { transform: translate(-50%, -50%) rotate(-45deg); }
+.btn-suppr-ligne:hover { filter: brightness(1.12); }
+.btn-suppr-ligne:focus-visible { outline: 2px solid #1d3557; outline-offset: 2px; }
 
 .table-responsive {
   width: 100%;
