@@ -12,6 +12,8 @@
    ════════════════════════════════════════════════════════════════ */
 
 @media print {
+  .col-suppr, .btn-suppr-ligne { display: none !important; }
+
   .site-header,
   .progress,
   .btn,
