@@ -80,3 +80,15 @@
   .rb-nomfichier { text-align: left; }
 }
 @media print { .rb-haut { display: none; } }
+
+/* ---- barre des feuilles (bas de page) et panneau des graphiques : même thème sombre ---- */
+.onglets { background: #2b2b2b; border-top: 1px solid #1c1c1c; padding: 0 8px; gap: 2px; }
+.onglets .onglet, .onglets .onglet-action {
+  background: transparent; color: #ececec; border: 0; border-top: 3px solid transparent; border-radius: 0;
+  padding: 6px 14px 7px; font-size: 13px; max-width: 220px;
+}
+.onglets .onglet:hover, .onglets .onglet-action:hover { background: rgba(255, 255, 255, .1); border-color: transparent; }
+.onglets .onglet.actif { background: #404040; border-top-color: #4caf50; color: #fff; font-weight: 600; }
+.onglets .onglet:focus-visible, .onglets .onglet-action:focus-visible { outline: 2px solid #8ec9ff; outline-offset: -2px; }
+.panneau { background: #333333; border-left-color: #1c1c1c; }
+.carte-graph { border-color: #1c1c1c; }
