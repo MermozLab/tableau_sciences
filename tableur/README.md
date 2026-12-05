@@ -22,7 +22,7 @@ soit Supabase Realtime (rien à héberger, voir `SUPABASE.md`) ; sans relais, to
 ## Mise en place
 1. Copier le dossier `tableur/` à la racine du dépôt.
 2. Ajouter au menu une entrée qui charge `./tableur/index.html` dans l'iframe (comme `./noise/index.html`).
-3. *(Facultatif)* collaboration, au choix dans `config.js` (`collabProvider`) :
+3. *(Facultatif)* collaboration, au choix dans `js/config.js` (`collabProvider`) :
    - `'supabase'` : créer un projet Supabase dédié et renseigner `supabaseUrl` / `supabaseKey` (voir `SUPABASE.md`) ;
    - `'websocket'` : installer le relais Node (`serveur/README.md`) puis renseigner `collabUrl: 'wss://…'`. Le dossier `serveur/` n'a pas besoin d'être publié sur le site
    statique : il peut rester dans le dépôt ou être retiré.
@@ -45,7 +45,7 @@ soit Supabase Realtime (rien à héberger, voir `SUPABASE.md`) ; sans relais, to
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `css/tableur.css` | page et styles |
-| `config.js` | choix et réglages du relais de collaboration |
+| `js/config.js` | choix et réglages du relais de collaboration |
 | `js/tableur.js` | noyau : feuilles, formules, styles, sauvegarde |
 | `js/xlsx-io.js` | import / export `.xlsx`, `.xls`, `.ods`, `.csv` |
 | `js/graphiques.js` | graphiques |

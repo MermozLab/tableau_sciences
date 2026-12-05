@@ -9,10 +9,10 @@ une salle disparaît quand tout le monde la quitte (téléchargez le fichier pou
 1. Sur supabase.com, **créer un projet réservé au tableur** (ne pas réutiliser celui du suivi des élèves :
    quotas Realtime partagés). Choisir une région européenne.
 2. *Project Settings → API Keys* : copier l'**URL du projet** et la clé **publique** (« publishable », ou « anon »).
-   Ne jamais utiliser la clé « secret » / « service_role » : `config.js` est lisible par tout le monde.
+   Ne jamais utiliser la clé « secret » / « service_role » : `js/config.js` est lisible par tout le monde.
 3. *Project Settings → Realtime settings* : vérifier que **Allow public access** est activé
    (nécessaire, car les canaux du tableur sont publics).
-4. Dans `config.js` :
+4. Dans `js/config.js` :
    ```js
    window.TABLEUR_CONFIG = {
      collabProvider: 'supabase',
@@ -21,7 +21,7 @@ une salle disparaît quand tout le monde la quitte (téléchargez le fichier pou
      supabaseKey: 'sb_publishable_…'
    };
    ```
-5. Publier `config.js`, `index.html`, `js/collab.js`, `js/collab-supabase.js`, `lib/supabase.js`.
+5. Publier `js/config.js`, `index.html`, `js/collab.js`, `js/collab-supabase.js`, `lib/supabase.js`.
 
 ## Test
 Ouvrir le tableur dans deux navigateurs (ou une fenêtre de navigation privée), « Collaborer », prénom,
