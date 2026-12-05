@@ -20,6 +20,7 @@ import {
     initTabs,
     initModesOperatoires,
     appliquerFiltresCategorie,
+    brancherSuppressionLignes,
     $
 } from "../../../js/utils.js";
 
@@ -543,6 +544,16 @@ function initTabAcidoBasique() {
 
     const points = [];
 
+    const actualiser = () => {
+        redessinerTableauAcidoBasique();
+        dessinerGraphiqueLigne(
+            graphiqueId,
+            points.map(p => ({ x: -Math.log10(p.c), y: p.phMesure })),
+            { xLabel: "-log[H₃O⁺] théorique", yLabel: "pH mesuré" }
+        );
+    };
+    brancherSuppressionLignes("tbody-acido-basique", points, actualiser);
+
     btnAjouter.addEventListener("click", () => {
 
         const c = parseFloat(inputSerieC.value);
@@ -555,12 +566,7 @@ function initTabAcidoBasique() {
 
         points.push({ c, phTheo, phMesure, ecart });
 
-        redessinerTableauAcidoBasique();
-        dessinerGraphiqueLigne(
-            graphiqueId,
-            points.map(p => ({ x: -Math.log10(p.c), y: p.phMesure })),
-            { xLabel: "-log[H₃O⁺] théorique", yLabel: "pH mesuré" }
-        );
+        actualiser();
 
         inputSerieC.value = "";
         inputSeriePh.value = "";

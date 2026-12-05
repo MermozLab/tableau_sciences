@@ -815,10 +815,9 @@ function ajouterLigneMesure() {
                    class="input-observation"
                    value="">
         </td>
-        <td>
-            <button type="button" class="btn btn-danger btn-suppr-mesure">
-                🗑
-            </button>
+        <td class="cellule-suppr">
+            <button type="button" class="btn-suppr-ligne btn-suppr-mesure"
+                    title="Supprimer cette ligne" aria-label="Supprimer cette ligne"></button>
         </td>
     `;
 
@@ -1916,8 +1915,9 @@ function rafraichirTableauMesures() {
             <td>
                 <input type="text" class="input-observation" value="${m.observation || ""}">
             </td>
-            <td>
-                <button type="button" class="btn btn-danger btn-suppr-mesure">🗑</button>
+            <td class="cellule-suppr">
+                <button type="button" class="btn-suppr-ligne btn-suppr-mesure"
+                        title="Supprimer cette ligne" aria-label="Supprimer cette ligne"></button>
             </td>
         `;
 
