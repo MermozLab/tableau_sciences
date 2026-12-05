@@ -12,7 +12,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -171,6 +171,14 @@ function initEmetteurPiezo() {
 
   mesuresEmetteur.length = 0;
 
+  const redessinerEmetteur = () => {
+    tbody.innerHTML = '';
+    mesuresEmetteur.forEach((m, i) => {
+      ajouterLigne(tbody, [i + 1, `${arrondir(m.tension, 1)} V`, m.observation]);
+    });
+  };
+  brancherSuppressionLignes('tbody-emetteur-piezo', mesuresEmetteur, redessinerEmetteur);
+
   btnAjouter.addEventListener('click', () => {
 
     const tension = parseFloat(inputTension.value);
@@ -180,7 +188,7 @@ function initEmetteurPiezo() {
 
     mesuresEmetteur.push({ tension, observation });
 
-    ajouterLigne(tbody, [mesuresEmetteur.length, `${arrondir(tension, 1)} V`, observation]);
+    redessinerEmetteur();
 
     inputTension.value = '';
     inputObservation.value = '';
@@ -204,6 +212,16 @@ function initRecepteurPiezo() {
   const points = pointsRecepteur;
   points.length = 0;
 
+  const actualiser = () => {
+    redessinerTableauRecepteur(tbody, points);
+    dessinerGraphiqueLigne(
+      'graphique-recepteur-piezo',
+      points.map(p => ({ x: p.distance, y: p.tension })),
+      { xLabel: 'Distance (cm)', yLabel: 'Tension reçue (mV)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-recepteur-piezo', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const distance = parseFloat(inputDistance.value);
@@ -214,13 +232,7 @@ function initRecepteurPiezo() {
     points.push({ distance, tension });
     points.sort((a, b) => a.distance - b.distance);
 
-    redessinerTableauRecepteur(tbody, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-recepteur-piezo',
-      points.map(p => ({ x: p.distance, y: p.tension })),
-      { xLabel: 'Distance (cm)', yLabel: 'Tension reçue (mV)' }
-    );
+    actualiser();
 
     inputDistance.value = '';
     inputTension.value = '';

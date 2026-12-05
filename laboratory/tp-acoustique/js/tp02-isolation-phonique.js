@@ -12,7 +12,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -185,6 +185,8 @@ function initClassementIsolants() {
   if (!btnAjouter || !tbody) return;
 
   isolants.length = 0; // état remis à zéro à chaque affichage du TP
+
+  brancherSuppressionLignes('tbody-classement-isolants', isolants, () => redessinerTableauIsolants(tbody, isolants));
 
   btnAjouter.addEventListener('click', () => {
 

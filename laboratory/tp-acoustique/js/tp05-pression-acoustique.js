@@ -12,7 +12,7 @@
  */
 
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -241,6 +241,16 @@ function initAttenuationDistance() {
   const points = pointsAttenuation;
   points.length = 0;
 
+  const actualiser = () => {
+    redessinerTableauAttenuation(tbody, points);
+    dessinerGraphiqueLigne(
+      'graphique-attenuation-distance',
+      points.map(p => ({ x: p.distance, y: p.niveau })),
+      { xLabel: 'Distance (m)', yLabel: 'Niveau sonore (dB)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-attenuation-distance', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const distance = parseFloat(inputDistance.value);
@@ -251,13 +261,7 @@ function initAttenuationDistance() {
     points.push({ distance, niveau });
     points.sort((a, b) => a.distance - b.distance);
 
-    redessinerTableauAttenuation(tbody, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-attenuation-distance',
-      points.map(p => ({ x: p.distance, y: p.niveau })),
-      { xLabel: 'Distance (m)', yLabel: 'Niveau sonore (dB)' }
-    );
+    actualiser();
 
     inputDistance.value = '';
     inputNiveau.value = '';
