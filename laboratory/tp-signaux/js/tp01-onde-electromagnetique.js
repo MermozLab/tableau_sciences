@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init()
  */
 
-import { $, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -402,6 +402,7 @@ function initSourcesVieCourante() {
   }
 
   afficherTableau();
+  brancherSuppressionLignes('tbody-sources-vie-courante', lignes, afficherTableau);
 
   btnAjouter.addEventListener('click', () => {
 
