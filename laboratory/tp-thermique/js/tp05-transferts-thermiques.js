@@ -9,7 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -248,6 +248,17 @@ function initRayonnement() {
 
     const points = [];
 
+    const actualiser = () => {
+      redessinerTableauRayonnement(tbody, points);
+      mettreAJourModelisation(zoneModelisation, points);
+      dessinerGraphiqueLigne(
+        'graphique-rayonnement',
+        points.map(p => ({ x: p.t, y: p.temp })),
+        { xLabel: 'Temps (s)', yLabel: 'Température (°C)' }
+      );
+    };
+    brancherSuppressionLignes('tbody-rayonnement', points, actualiser);
+
     btnAjouter.addEventListener('click', () => {
 
       const t = parseFloat(inputTemps.value);
@@ -258,14 +269,7 @@ function initRayonnement() {
       points.push({ t, temp });
       points.sort((a, b) => a.t - b.t);
 
-      redessinerTableauRayonnement(tbody, points);
-      mettreAJourModelisation(zoneModelisation, points);
-
-      dessinerGraphiqueLigne(
-        'graphique-rayonnement',
-        points.map(p => ({ x: p.t, y: p.temp })),
-        { xLabel: 'Temps (s)', yLabel: 'Température (°C)' }
-      );
+      actualiser();
 
       inputTemps.value = '';
       inputTemp.value = '';

@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP01()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -158,6 +158,16 @@ function initThermistance() {
 
   const points = [];
 
+  const actualiser = () => {
+    redessinerTableauThermistance(tbody, points);
+    dessinerGraphiqueLigne(
+      'graphique-thermistance',
+      points.map(p => ({ x: p.t, y: p.r })),
+      { xLabel: 'Température (°C)', yLabel: 'Résistance (Ω)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-thermistance', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const t = parseFloat(inputTemp.value);
@@ -168,13 +178,7 @@ function initThermistance() {
     points.push({ t, r });
     points.sort((a, b) => a.t - b.t);
 
-    redessinerTableauThermistance(tbody, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-thermistance',
-      points.map(p => ({ x: p.t, y: p.r })),
-      { xLabel: 'Température (°C)', yLabel: 'Résistance (Ω)' }
-    );
+    actualiser();
 
     inputTemp.value = '';
     inputRes.value = '';

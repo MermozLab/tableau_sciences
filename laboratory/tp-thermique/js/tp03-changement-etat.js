@@ -9,7 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 
 // Constantes physiques utilisées dans ce TP (eau)
 const C_GLACE = 2100;      // J.kg-1.°C-1 (glace)
@@ -104,6 +104,17 @@ function initPalier() {
 
   const points = [];
 
+  const actualiser = () => {
+    redessinerTableauPalier(tbody, points);
+    detecterPalier(zoneDetection, points);
+    dessinerGraphiqueLigne(
+      'graphique-palier',
+      points.map(p => ({ x: p.t, y: p.temp })),
+      { xLabel: 'Temps (s)', yLabel: 'Température (°C)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-palier', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const t = parseFloat(inputTemps.value);
@@ -114,14 +125,7 @@ function initPalier() {
     points.push({ t, temp });
     points.sort((a, b) => a.t - b.t);
 
-    redessinerTableauPalier(tbody, points);
-    detecterPalier(zoneDetection, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-palier',
-      points.map(p => ({ x: p.t, y: p.temp })),
-      { xLabel: 'Temps (s)', yLabel: 'Température (°C)' }
-    );
+    actualiser();
 
     inputTemps.value = '';
     inputTemp.value = '';
