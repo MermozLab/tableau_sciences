@@ -1561,3 +1561,45 @@ export function brancherSuppressionLignes(tbodyId, donnees, actualiser) {
     actualiser();
   });
 }
+
+
+/* ============================================================
+   TABLEAUX À LIGNES DE SAISIE FIXES (champs <input> déjà présents)
+   ------------------------------------------------------------
+   Ajoute à chaque ligne du tableau un bouton « ✕ » qui vide les
+   champs de la ligne, puis appelle `apres` (recalcul éventuel).
+   `idChamp` : id d'un champ du tableau (sert à retrouver la table).
+   ============================================================ */
+
+export function brancherEffacementLignesSaisie(idChamp, apres) {
+  const table = document.getElementById(idChamp)?.closest('table');
+  if (!table || table.dataset.supprBranche === '1') return;
+  table.dataset.supprBranche = '1';
+
+  const ligneEntete = table.querySelector('thead tr');
+  if (ligneEntete) {
+    const th = document.createElement('th');
+    th.className = 'col-suppr';
+    th.innerHTML = '<span class="sr-only">Effacer la ligne</span>';
+    ligneEntete.appendChild(th);
+  }
+
+  table.querySelectorAll('tbody tr').forEach((tr, i) => {
+    if (!tr.querySelector('input')) return;
+    const td = document.createElement('td');
+    td.className = 'col-suppr';
+    td.innerHTML = `<button type="button" class="btn-suppr-ligne" `
+      + `title="Effacer cette ligne" aria-label="Effacer la ligne ${i + 1}">✕</button>`;
+    tr.appendChild(td);
+  });
+
+  table.addEventListener('click', (e) => {
+    const bouton = e.target.closest('.btn-suppr-ligne');
+    if (!bouton) return;
+    bouton.closest('tr').querySelectorAll('input').forEach((champ) => {
+      champ.value = '';
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    if (typeof apres === 'function') apres();
+  });
+}
