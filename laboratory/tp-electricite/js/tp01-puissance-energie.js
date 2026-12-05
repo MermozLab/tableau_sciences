@@ -9,7 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -173,6 +173,18 @@ function initPuissance() {
 
   if (!btnAjouter || !tbody) return;
 
+  const actualiser = () => {
+    redessinerTableauPuissance(tbody, mesuresPuissance);
+    if (mesuresPuissance.length) {
+      afficherErreursPuissance(mesuresPuissance[mesuresPuissance.length - 1]);
+    } else {
+      const zone = $('pui-erreurs');
+      if (zone) zone.textContent = "Saisir U, I et la puissance lue au wattmètre pour calculer l'erreur absolue et l'erreur relative.";
+    }
+    tracerRegression(mesuresPuissance);
+  };
+  brancherSuppressionLignes('tbody-puissance', mesuresPuissance, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const u = parseFloat(inputTension.value);
@@ -183,9 +195,7 @@ function initPuissance() {
 
     mesuresPuissance.push({ u, i, pw: Number.isNaN(pw) ? null : pw });
 
-    redessinerTableauPuissance(tbody, mesuresPuissance);
-    afficherErreursPuissance(mesuresPuissance[mesuresPuissance.length - 1]);
-    tracerRegression(mesuresPuissance);
+    actualiser();
 
     inputTension.value = '';
     inputIntensite.value = '';
@@ -504,6 +514,18 @@ function initEnergie() {
 
   if (!btnAjouter || !tbody) return;
 
+  const actualiser = () => {
+    redessinerTableauEnergie(tbody, mesuresEnergie);
+    if (mesuresEnergie.length) {
+      afficherResultatEnergie(mesuresEnergie[mesuresEnergie.length - 1]);
+    } else {
+      const zone = $('ener-resultat');
+      if (zone) zone.textContent = "Saisir la puissance et la durée pour calculer l'énergie consommée.";
+    }
+    tracerRegressionEnergie(mesuresEnergie);
+  };
+  brancherSuppressionLignes('tbody-energie', mesuresEnergie, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const p = parseFloat(inputPuissance.value);
@@ -514,9 +536,7 @@ function initEnergie() {
 
     mesuresEnergie.push({ p, t, e: Number.isNaN(e) ? null : e });
 
-    redessinerTableauEnergie(tbody, mesuresEnergie);
-    afficherResultatEnergie(mesuresEnergie[mesuresEnergie.length - 1]);
-    tracerRegressionEnergie(mesuresEnergie);
+    actualiser();
 
     // P reste en général constante pendant la série : seule la durée change.
     inputDuree.value = '';

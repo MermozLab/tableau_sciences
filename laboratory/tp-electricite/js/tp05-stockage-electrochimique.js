@@ -11,7 +11,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -234,6 +234,16 @@ function initAccumulateur() {
 
   const points = [];
 
+  const actualiser = () => {
+    redessinerTableauDecharge(tbody, points);
+    dessinerGraphiqueLigne(
+      'graphique-decharge',
+      points.map(p => ({ x: p.t, y: p.u })),
+      { xLabel: 'Temps (min)', yLabel: 'Tension (V)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-decharge', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const t = parseFloat(inputTemps.value);
@@ -244,13 +254,7 @@ function initAccumulateur() {
     points.push({ t, u });
     points.sort((a, b) => a.t - b.t);
 
-    redessinerTableauDecharge(tbody, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-decharge',
-      points.map(p => ({ x: p.t, y: p.u })),
-      { xLabel: 'Temps (min)', yLabel: 'Tension (V)' }
-    );
+    actualiser();
 
     inputTemps.value = '';
     inputTensionDech.value = '';

@@ -10,7 +10,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -224,6 +224,8 @@ function initMoteurs() {
   });
 
   if (!btnAjouter || !inputParametre || !inputFreqRotation || !tbody) return;
+
+  brancherSuppressionLignes('tbody-moteur', mesures, () => redessinerTableauMoteur(tbody, mesures, typeChoisi));
 
   btnAjouter.addEventListener('click', () => {
 
