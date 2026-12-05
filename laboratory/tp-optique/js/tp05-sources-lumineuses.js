@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP05()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignesDom } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -175,6 +175,8 @@ function initSpectresEmission() {
   const tbody = $('tbody-spectres-emission');
 
   if (!btnAjouter || !tbody) return;
+
+  brancherSuppressionLignesDom('tbody-spectres-emission');
 
   const LABELS_SOURCE = { soleil: 'Soleil', del: 'Lampe à DEL', incandescence: 'Lampe à incandescence', laser: 'Laser' };
   const LABELS_TYPE = {

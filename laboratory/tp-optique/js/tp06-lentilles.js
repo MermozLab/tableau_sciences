@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP06()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -221,6 +221,22 @@ function initDistanceFocale() {
 
   const mesures = [];
 
+  const actualiser = () => {
+    tbody.innerHTML = '';
+    mesures.forEach((d, i) => {
+      ajouterLigne(tbody, [i + 1, `${arrondir(d, 1)} cm`]);
+    });
+    if (moyenne) {
+      if (!mesures.length) {
+        moyenne.textContent = 'Ajouter au moins une mesure pour afficher la distance focale moyenne.';
+        return;
+      }
+      const m = mesures.reduce((a, b) => a + b, 0) / mesures.length;
+      moyenne.textContent = `Distance focale moyenne f' ≈ ${arrondir(m, 1)} cm (sur ${mesures.length} mesure${mesures.length > 1 ? 's' : ''}).`;
+    }
+  };
+  brancherSuppressionLignes('tbody-distance-focale', mesures, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const distance = parseFloat(inputDistance.value);
@@ -228,12 +244,7 @@ function initDistanceFocale() {
 
     mesures.push(distance);
 
-    ajouterLigne(tbody, [mesures.length, `${arrondir(distance, 1)} cm`]);
-
-    if (moyenne) {
-      const m = mesures.reduce((a, b) => a + b, 0) / mesures.length;
-      moyenne.textContent = `Distance focale moyenne f' ≈ ${arrondir(m, 1)} cm (sur ${mesures.length} mesure${mesures.length > 1 ? 's' : ''}).`;
-    }
+    actualiser();
 
     inputDistance.value = '';
     inputDistance.focus();

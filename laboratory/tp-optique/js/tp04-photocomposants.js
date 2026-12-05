@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP04()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -176,6 +176,19 @@ function initCaracteristiqueEclairement() {
 
   const points = [];
 
+  const actualiser = () => {
+    tbody.innerHTML = '';
+    points.forEach((p, i) => {
+      ajouterLigne(tbody, [i + 1, `${arrondir(p.lux, 0)} lux`, arrondir(p.grandeur, 3)]);
+    });
+    dessinerGraphiqueLigne(
+      'graphique-eclairement',
+      points.map(p => ({ x: p.lux, y: p.grandeur })),
+      { xLabel: 'Éclairement (lux)', yLabel: 'Grandeur électrique' }
+    );
+  };
+  brancherSuppressionLignes('tbody-caracteristique-eclairement', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const lux = parseFloat(inputLux.value);
@@ -186,16 +199,7 @@ function initCaracteristiqueEclairement() {
     points.push({ lux, grandeur });
     points.sort((a, b) => a.lux - b.lux);
 
-    tbody.innerHTML = '';
-    points.forEach((p, i) => {
-      ajouterLigne(tbody, [i + 1, `${arrondir(p.lux, 0)} lux`, arrondir(p.grandeur, 3)]);
-    });
-
-    dessinerGraphiqueLigne(
-      'graphique-eclairement',
-      points.map(p => ({ x: p.lux, y: p.grandeur })),
-      { xLabel: 'Éclairement (lux)', yLabel: 'Grandeur électrique' }
-    );
+    actualiser();
 
     inputLux.value = '';
     inputGrandeur.value = '';
@@ -218,6 +222,19 @@ function initCaracteristiqueLongueurOnde() {
 
   const points = [];
 
+  const actualiser = () => {
+    tbody.innerHTML = '';
+    points.forEach(p => {
+      ajouterLigne(tbody, [p.source, `${arrondir(p.nm, 0)} nm`, arrondir(p.grandeur, 3)]);
+    });
+    dessinerGraphiqueLigne(
+      'graphique-longueur-onde',
+      points.map(p => ({ x: p.nm, y: p.grandeur })),
+      { xLabel: "Longueur d'onde (nm)", yLabel: 'Grandeur électrique' }
+    );
+  };
+  brancherSuppressionLignes('tbody-caracteristique-longueur-onde', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const source = (inputSource.value || '').trim();
@@ -229,16 +246,7 @@ function initCaracteristiqueLongueurOnde() {
     points.push({ source, nm, grandeur });
     points.sort((a, b) => a.nm - b.nm);
 
-    tbody.innerHTML = '';
-    points.forEach(p => {
-      ajouterLigne(tbody, [p.source, `${arrondir(p.nm, 0)} nm`, arrondir(p.grandeur, 3)]);
-    });
-
-    dessinerGraphiqueLigne(
-      'graphique-longueur-onde',
-      points.map(p => ({ x: p.nm, y: p.grandeur })),
-      { xLabel: "Longueur d'onde (nm)", yLabel: 'Grandeur électrique' }
-    );
+    actualiser();
 
     inputSource.value = '';
     inputNm.value = '';

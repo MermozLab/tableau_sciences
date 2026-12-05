@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP03()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignesDom } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -206,6 +206,8 @@ function initSyntheseAdditive() {
 
   if (!btnAjouter || !tbody) return;
 
+  brancherSuppressionLignesDom('tbody-synthese-additive');
+
   btnAjouter.addEventListener('click', () => {
 
     const observation = (inputObservation.value || '').trim();
@@ -234,6 +236,8 @@ function initSyntheseSoustractive() {
   const tbody = $('tbody-synthese-soustractive');
 
   if (!btnAjouter || !tbody) return;
+
+  brancherSuppressionLignesDom('tbody-synthese-soustractive');
 
   const LABELS_FILTRE = { cyan: 'Cyan', magenta: 'Magenta', jaune: 'Jaune' };
 
@@ -264,6 +268,8 @@ function initCouleurObjetEclairage() {
   const tbody = $('tbody-couleur-objet');
 
   if (!btnAjouter || !tbody) return;
+
+  brancherSuppressionLignesDom('tbody-couleur-objet');
 
   const LABELS_ECLAIRAGE = { blanc: 'Blanc', rouge: 'Rouge', vert: 'Vert', bleu: 'Bleu' };
 

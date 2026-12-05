@@ -11,7 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP02()
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignesDom } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -332,6 +332,8 @@ function initIrUvSante() {
   const tbody = $('tbody-sante-associations');
 
   if (!btnAjouter || !tbody) return;
+
+  brancherSuppressionLignesDom('tbody-sante-associations');
 
   const LABELS_DOMAINE = { uv: 'Ultraviolet (UV)', ir: 'Infrarouge (IR)' };
 
