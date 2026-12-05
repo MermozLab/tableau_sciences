@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="lib/jspreadsheet.css">
     <link rel="stylesheet" href="css/tableur.css">
     <link rel="stylesheet" href="css/ruban.css">
+    <link rel="stylesheet" href="css/formules.css">
 </head>
 <body>
 
@@ -34,6 +35,23 @@
     <symbol id="i-col-del" viewBox="0 0 24 24"><path d="M6 3v12M11 3v12M16 3v7"/><path d="M15 17h6"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><rect x="8" y="12" width="3" height="6"/><rect x="13" y="8" width="3" height="10"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="8" r="2.5"/><path d="M17 13.5c2.5 0 4.5 2 4.5 5"/></symbol>
+    <symbol id="i-fx" viewBox="0 0 24 24"><text class="rb-fxtxt" x="3" y="17">fx</text></symbol>
+    <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 5H6l6 7-6 7h12"/></symbol>
+    <symbol id="i-recent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-finance" viewBox="0 0 24 24"><path d="M4 18l5-5 4 3 7-8"/><path d="M16 8h4v4"/></symbol>
+    <symbol id="i-logique" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4"/><path d="M12 17.5v.5"/></symbol>
+    <symbol id="i-texte" viewBox="0 0 24 24"><path d="M5 19 12 5l7 14M8 14h8"/></symbol>
+    <symbol id="i-date" viewBox="0 0 24 24"><path d="M5 6h14v14H5zM5 10h14M9 4v4M15 4v4"/></symbol>
+    <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+    <symbol id="i-maths" viewBox="0 0 24 24"><path d="M12 5v10M7 10h10M7 19h10"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-nom" viewBox="0 0 24 24"><path d="M4 5h9l7 7-8 8-8-8z"/><circle cx="8.5" cy="9.5" r="1"/></symbol>
+    <symbol id="i-prec" viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5"/></symbol>
+    <symbol id="i-dep" viewBox="0 0 24 24"><path d="M20 12H6M11 7l-5 5 5 5"/></symbol>
+    <symbol id="i-sansfleche" viewBox="0 0 24 24"><path d="M5 5l14 14M4 12h8"/></symbol>
+    <symbol id="i-montrerf" viewBox="0 0 24 24"><path d="M8 5H5v14h3M16 5h3v14h-3M10 15l4-6"/></symbol>
+    <symbol id="i-espion" viewBox="0 0 24 24"><circle cx="7" cy="14" r="3.5"/><circle cx="17" cy="14" r="3.5"/><path d="M10.5 14h3M7 10.5 8 6M17 10.5 16 6"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01" stroke-width="2"/></symbol>
   </defs>
 </svg>
 
@@ -56,6 +74,7 @@
         <button type="button" role="tab" class="rb-onglet" id="rbT-fichier" aria-controls="rbP-fichier" aria-selected="false" tabindex="-1">Fichier</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-accueil" aria-controls="rbP-accueil" aria-selected="true">Accueil</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-insertion" aria-controls="rbP-insertion" aria-selected="false" tabindex="-1">Insertion</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-formule" aria-controls="rbP-formule" aria-selected="false" tabindex="-1">Formule</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-collab" aria-controls="rbP-collab" aria-selected="false" tabindex="-1">Collaboration</button>
         <span class="rb-espace"></span>
         <button type="button" class="rb-onglet rb-aide" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
@@ -111,6 +130,38 @@
             <div class="rb-groupe"><div class="rb-corps">
                 <button type="button" class="rb-grand" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-chart"/></svg><span>Graphique</span></button>
             </div><div class="rb-legende">Graphiques</div></div>
+        </section>
+
+        <section class="rb-panneau" id="rbP-formule" role="tabpanel" aria-labelledby="rbT-formule" hidden>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnFx" title="Insérer une fonction dans la cellule"><svg class="rb-i" aria-hidden="true"><use href="#i-fx"/></svg><span>Fonction</span></button>
+            </div><div class="rb-legende">Fonction</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnSomme" title="Somme, moyenne, nombre, maximum, minimum de la plage voisine"><svg class="rb-i" aria-hidden="true"><use href="#i-sigma"/></svg><span class="rb-liste">Somme automatique</span></button>
+                <button type="button" class="rb-grand" id="btnRecents" title="Fonctions utilisées récemment"><svg class="rb-i" aria-hidden="true"><use href="#i-recent"/></svg><span class="rb-liste">Récemment utilisées</span></button>
+                <button type="button" class="rb-grand" id="btnFinancier" title="Fonctions financières"><svg class="rb-i" aria-hidden="true"><use href="#i-finance"/></svg><span class="rb-liste">Financier</span></button>
+                <button type="button" class="rb-grand" id="btnLogique" title="Fonctions logiques"><svg class="rb-i" aria-hidden="true"><use href="#i-logique"/></svg><span class="rb-liste">Logique</span></button>
+                <button type="button" class="rb-grand" id="btnTexte" title="Fonctions de texte"><svg class="rb-i" aria-hidden="true"><use href="#i-texte"/></svg><span class="rb-liste">Texte et données</span></button>
+                <button type="button" class="rb-grand" id="btnDate" title="Fonctions de date et d'heure"><svg class="rb-i" aria-hidden="true"><use href="#i-date"/></svg><span class="rb-liste">Date et heure</span></button>
+                <button type="button" class="rb-grand" id="btnRecherche" title="Fonctions de recherche et de référence"><svg class="rb-i" aria-hidden="true"><use href="#i-loupe"/></svg><span class="rb-liste">Recherche et référence</span></button>
+                <button type="button" class="rb-grand" id="btnMaths" title="Fonctions mathématiques et trigonométriques"><svg class="rb-i" aria-hidden="true"><use href="#i-maths"/></svg><span class="rb-liste">Maths et trigonométrie</span></button>
+                <button type="button" class="rb-grand" id="btnPlus" title="Statistiques, ingénierie, information"><svg class="rb-i" aria-hidden="true"><use href="#i-plus"/></svg><span class="rb-liste">Plus de fonctions</span></button>
+            </div><div class="rb-legende">Bibliothèque de fonctions</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnNoms" title="Définir et gérer des noms de plages"><svg class="rb-i" aria-hidden="true"><use href="#i-nom"/></svg><span class="rb-liste">Plages nommées</span></button>
+            </div><div class="rb-legende">Noms</div></div>
+            <div class="rb-groupe"><div class="rb-corps rb-grille2l">
+                <button type="button" class="rb-moyen" id="btnPrecedents" title="Flèches vers les cellules utilisées par la formule sélectionnée"><svg class="rb-i" aria-hidden="true"><use href="#i-prec"/></svg><span>Tracer les précédents</span></button>
+                <button type="button" class="rb-moyen" id="btnAfficherFormules" title="Afficher les formules à la place des valeurs (Ctrl+`)"><svg class="rb-i" aria-hidden="true"><use href="#i-montrerf"/></svg><span>Afficher les formules</span></button>
+                <button type="button" class="rb-moyen" id="btnDependants" title="Flèches vers les formules qui utilisent la cellule sélectionnée"><svg class="rb-i" aria-hidden="true"><use href="#i-dep"/></svg><span>Tracer les dépendants</span></button>
+                <button type="button" class="rb-moyen" id="btnSupFleches" title="Effacer les flèches de précédents et de dépendants"><svg class="rb-i" aria-hidden="true"><use href="#i-sansfleche"/></svg><span>Supprimer les flèches</span></button>
+            </div><div class="rb-legende">Audit de formules</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnEspions" title="Suivre la valeur de cellules choisies"><svg class="rb-i" aria-hidden="true"><use href="#i-espion"/></svg><span>Fenêtre Espions</span></button>
+            </div><div class="rb-legende">Espions</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnCalcul" title="Recalculer la feuille (F9) ou le classeur (Maj+F9)"><svg class="rb-i" aria-hidden="true"><use href="#i-calc"/></svg><span class="rb-liste">Calcul</span></button>
+            </div><div class="rb-legende">Calcul</div></div>
         </section>
 
         <section class="rb-panneau" id="rbP-collab" role="tabpanel" aria-labelledby="rbT-collab" hidden>
@@ -240,6 +291,7 @@
 <script src="js/collab-supabase.js"></script>
 <script src="js/collab.js"></script>
 <script src="js/ruban.js"></script>
+<script src="js/formules.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
 </html>
