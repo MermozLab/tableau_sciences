@@ -9,7 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -193,6 +193,12 @@ function initVitesseMoyenne() {
 
   const mesures = [];
 
+  const actualiser = () => {
+    redessinerTableauVitesse(tbody, mesures);
+    mettreAJourNature(zoneNature, mesures);
+  };
+  brancherSuppressionLignes('tbody-vitesse', mesures, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const d = parseFloat(inputDistance.value);
@@ -202,8 +208,7 @@ function initVitesseMoyenne() {
 
     mesures.push({ d, t, v: d / t });
 
-    redessinerTableauVitesse(tbody, mesures);
-    mettreAJourNature(zoneNature, mesures);
+    actualiser();
 
     inputDistance.value = '';
     inputDuree.value = '';

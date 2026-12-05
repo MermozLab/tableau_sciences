@@ -9,7 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignesDom } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -155,6 +155,8 @@ function initInventaireForces() {
   const tbody = $('tbody-forces');
 
   if (!btnAjouter || !tbody) return;
+
+  brancherSuppressionLignesDom('tbody-forces');
 
   btnAjouter.addEventListener('click', () => {
 

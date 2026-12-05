@@ -10,7 +10,7 @@
  * d'entrée doit s'appeler init().
  */
 
-import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
+import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
 import { initRadarCompetences } from '../../../js/radar.js';
@@ -337,6 +337,16 @@ function initResonanceAmplitude() {
 
   const points = [];
 
+  const actualiser = () => {
+    redessinerTableauResonance(tbody, points);
+    dessinerGraphiqueLigne(
+      'graphique-resonance',
+      points.map(p => ({ x: p.f, y: p.a })),
+      { xLabel: 'Fréquence d\'excitation (Hz)', yLabel: 'Amplitude (mm)' }
+    );
+  };
+  brancherSuppressionLignes('tbody-resonance', points, actualiser);
+
   btnAjouter.addEventListener('click', () => {
 
     const f = parseFloat(inputFreq.value);
@@ -347,13 +357,7 @@ function initResonanceAmplitude() {
     points.push({ f, a });
     points.sort((p1, p2) => p1.f - p2.f);
 
-    redessinerTableauResonance(tbody, points);
-
-    dessinerGraphiqueLigne(
-      'graphique-resonance',
-      points.map(p => ({ x: p.f, y: p.a })),
-      { xLabel: 'Fréquence d\'excitation (Hz)', yLabel: 'Amplitude (mm)' }
-    );
+    actualiser();
 
     inputFreq.value = '';
     inputAmplitude.value = '';
