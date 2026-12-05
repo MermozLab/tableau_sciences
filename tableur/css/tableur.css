@@ -157,6 +157,13 @@ main {
 
 .jexcel > tbody > tr > td { font-size: 13px; }
 
+/* Grille toujours claire (même en thème sombre du système) : texte noir */
+#feuilles .jexcel { color: #000; }
+
+/* En-têtes de colonnes (A, B, C…) et numéros de lignes (1, 2, 3…) en noir */
+#feuilles .jexcel > thead > tr > td,
+#feuilles .jexcel > tbody > tr > td:first-child { color: #000; }
+
 /* ---------- Boîte d'aide ---------- */
 
 dialog {
