@@ -11,8 +11,8 @@
  *     Utiliser un projet Supabase réservé au tableur.
  */
 window.TABLEUR_CONFIG = {
-  collabProvider: 'websocket',
+  collabProvider: 'supabase',
   collabUrl: '',
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://obsqakmhtvfuwnoxoksr.supabase.co',
+  supabaseKey: 'sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu'
 };

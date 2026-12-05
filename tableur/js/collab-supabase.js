@@ -1,125 +1,135 @@
-// tableur/collab-supabase.js
-// Collaboration du tableur via Supabase Realtime (remplace le relais Node serveur/).
-// Tous les utilisateurs rejoignent la salle « MermozLab ».
-//
-// Usage :
-//   import * as Y from 'yjs';
-//   import { createClient } from '@supabase/supabase-js';
-//   import { joinMermozLab } from './collab-supabase.js';
-//
-//   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-//   const ydoc = new Y.Doc();            // le même ydoc que celui déjà lié au tableur
-//   const collab = joinMermozLab({
-//     Y, ydoc, supabase,
-//     user: { id: crypto.randomUUID(), name: 'Mme/M. Pruvost', color: '#2563eb' },
-//     onPresence: (users) => majListeConnectes(users),
-//     onChat: (msg) => ajouterMessage(msg),
-//     onStatus: (s) => majStatut(s),     // 'connecte' | 'deconnecte' | 'erreur'
-//   });
-//   collab.sendChat('Bonjour');
-//   collab.leave();
-
-const ORIGIN = 'supabase-mermozlab';
-
-const toB64 = (u8) => {
-  let s = '';
-  for (let i = 0; i < u8.length; i += 0x8000) {
-    s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+/* Relais Supabase Realtime pour le tableur Mermoz Lab.
+ * Script classique (pas de « import ») : à charger après lib/collab.bundle.js, lib/supabase.js et
+ * js/tableur.js, et AVANT js/collab.js. Actif seulement si collabProvider vaut 'supabase'.
+ * Il remplace le fournisseur WebSocket par un fournisseur de même interface.
+ */
+(function () {
+  'use strict';
+  var cfg = window.TABLEUR_CONFIG || {};
+  if (cfg.collabProvider !== 'supabase') { return; }
+  var Lib = window.TableurCollab, T = window.Tableur;
+  if (!Lib || !window.supabase || !cfg.supabaseUrl || !cfg.supabaseKey) {
+    console.error('Collaboration Supabase : bibliothèque ou réglage manquant (js/config.js).');
+    return;
   }
-  return btoa(s);
-};
-const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
-export function joinMermozLab({
-  Y,
-  ydoc,
-  supabase,
-  room = 'MermozLab',
-  user,
-  onPresence = () => {},
-  onChat = () => {},
-  onStatus = () => {},
-}) {
-  const channel = supabase.channel(room, {
-    config: {
-      broadcast: { self: false },
-      presence: { key: user.id },
-    },
-  });
+  var client = null;
+  var MORCEAU = 100000; // taille maximale d'un message (caractères)
 
-  const send = (event, payload) =>
-    channel.send({ type: 'broadcast', event, payload });
+  function versB64(u8) {
+    var s = '';
+    for (var i = 0; i < u8.length; i += 0x8000) { s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); }
+    return window.btoa(s);
+  }
+  function depuisB64(b) {
+    var s = window.atob(b), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) { u[i] = s.charCodeAt(i); }
+    return u;
+  }
 
-  // 1) Modifications locales -> diffusées aux autres
-  const onLocalUpdate = (update, origin) => {
-    if (origin === ORIGIN) return;
-    send('yjs-update', { u: toB64(update) });
-  };
-  ydoc.on('update', onLocalUpdate);
+  function Fournisseur(url, salle, doc) {
+    var self = this, Y = Lib.Y, moi = String(doc.clientID);
+    var ecouteurs = {}, etats = new Map(), local = {}, recus = {};
+    var pret = false, joint = false, detruit = false, minuteur = null, compteur = 0;
+    if (!client) { client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey); }
+    var canal = client.channel(salle, { config: { broadcast: { self: false }, presence: { key: moi } } });
 
-  // 2) Modifications distantes -> appliquées au document
-  channel.on('broadcast', { event: 'yjs-update' }, ({ payload }) => {
-    Y.applyUpdate(ydoc, fromB64(payload.u), ORIGIN);
-  });
+    function emettre(nom, arg) { (ecouteurs[nom] || []).forEach(function (f) { f(arg); }); }
+    this.on = function (nom, f) { (ecouteurs[nom] = ecouteurs[nom] || []).push(f); };
 
-  // 3) Synchronisation à l'arrivée : on demande ce qui nous manque
-  channel.on('broadcast', { event: 'yjs-sync-request' }, ({ payload }) => {
-    const diff = Y.encodeStateAsUpdate(ydoc, fromB64(payload.sv));
-    send('yjs-sync-reply', { u: toB64(diff), to: payload.from });
-  });
-  channel.on('broadcast', { event: 'yjs-sync-reply' }, ({ payload }) => {
-    if (payload.to !== user.id) return;
-    Y.applyUpdate(ydoc, fromB64(payload.u), ORIGIN);
-  });
-
-  // 4) Chat de la salle
-  channel.on('broadcast', { event: 'chat' }, ({ payload }) => onChat(payload));
-
-  // 5) Présence (qui est connecté)
-  channel.on('presence', { event: 'sync' }, () => {
-    const state = channel.presenceState();
-    onPresence(Object.values(state).map((arr) => arr[0]));
-  });
-
-  channel.subscribe(async (status) => {
-    if (status === 'SUBSCRIBED') {
-      onStatus('connecte');
-      await channel.track({ id: user.id, name: user.name, color: user.color });
-      send('yjs-sync-request', {
-        sv: toB64(Y.encodeStateVector(ydoc)),
-        from: user.id,
-      });
-    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      onStatus('erreur');
-    } else if (status === 'CLOSED') {
-      onStatus('deconnecte');
+    function envoyer(evenement, charge) {
+      if (joint) { canal.send({ type: 'broadcast', event: evenement, payload: charge }); }
     }
-  });
+    function envoyerMaj(u8, pour) {
+      var b = versB64(u8), n = Math.ceil(b.length / MORCEAU) || 1, id = moi + '-' + (++compteur);
+      for (var i = 0; i < n; i++) {
+        envoyer('maj', { id: id, i: i, n: n, d: b.slice(i * MORCEAU, (i + 1) * MORCEAU), pour: pour || null });
+      }
+    }
 
-  return {
-    sendChat(text) {
-      const msg = { id: user.id, name: user.name, text, t: Date.now() };
-      send('chat', msg);
-      onChat(msg); // affichage local (self: false)
-    },
-    // Sauvegarde / restauration optionnelle (voir table tableur_snapshots)
-    async saveSnapshot() {
-      const state = toB64(Y.encodeStateAsUpdate(ydoc));
-      return supabase
-        .from('tableur_snapshots')
-        .upsert({ room, state, updated_at: new Date().toISOString() });
-    },
-    async loadSnapshot() {
-      const { data } = await supabase
-        .from('tableur_snapshots')
-        .select('state')
-        .eq('room', room)
-        .maybeSingle();
-      if (data?.state) Y.applyUpdate(ydoc, fromB64(data.state), ORIGIN);
-    },
-    leave() {
-      ydoc.off('update', onLocalUpdate);
-      supabase.removeChannel(channel);
-    },
-  };
-}
+    /* présence : qui est là, et sa cellule sélectionnée */
+    var awareness = {
+      on: function (nom, f) { self.on('aw-' + nom, f); },
+      getStates: function () { var m = new Map(etats); m.set(doc.clientID, local); return m; },
+      setLocalStateField: function (champ, valeur) { local[champ] = valeur; envoyer('etat', { de: moi, etat: local }); },
+      setLocalState: function (v) { local = v || {}; envoyer('etat', { de: moi, etat: v }); }
+    };
+    this.awareness = awareness;
+
+    function declarerPret() {
+      if (pret || detruit) { return; }
+      pret = true;
+      clearInterval(minuteur);
+      canal.track({ pret: true });
+      emettre('sync', true);
+    }
+
+    function demander() { envoyer('demande', { de: moi, sv: versB64(Y.encodeStateVector(doc)) }); }
+
+    // Tant qu'on n'est pas à jour : demander la salle ; si personne ne l'a encore, le plus petit identifiant l'ouvre.
+    function essayer() {
+      var p = canal.presenceState(), autres = Object.keys(p).filter(function (k) { return k !== moi; });
+      var unPret = autres.some(function (k) { return p[k].some(function (m) { return m.pret; }); });
+      if (unPret) { demander(); return; }
+      if (autres.every(function (k) { return Number(moi) < Number(k); })) { declarerPret(); }
+    }
+
+    function surMaj(u, origine) { if (origine !== self && pret) { envoyerMaj(u); } }
+    doc.on('update', surMaj);
+
+    canal.on('broadcast', { event: 'maj' }, function (m) {
+      var c = m.payload;
+      if (c.pour && c.pour !== moi) { return; }
+      var r = recus[c.id] || (recus[c.id] = { parts: [], nb: 0 });
+      r.parts[c.i] = c.d; r.nb++;
+      if (r.nb < c.n) { return; }
+      delete recus[c.id];
+      Y.applyUpdate(doc, depuisB64(r.parts.join('')), self);
+      if (c.pour) { declarerPret(); }
+    });
+    canal.on('broadcast', { event: 'demande' }, function (m) {
+      if (!pret) { return; }
+      envoyerMaj(Y.encodeStateAsUpdate(doc, depuisB64(m.payload.sv)), m.payload.de);
+      envoyer('etat', { de: moi, etat: local });
+    });
+    canal.on('broadcast', { event: 'etat' }, function (m) {
+      var id = Number(m.payload.de);
+      if (m.payload.etat) { etats.set(id, m.payload.etat); } else { etats.delete(id); }
+      emettre('aw-change');
+    });
+    canal.on('presence', { event: 'join' }, function () { envoyer('etat', { de: moi, etat: local }); });
+    canal.on('presence', { event: 'leave' }, function (e) { etats.delete(Number(e.key)); emettre('aw-change'); });
+
+    canal.subscribe(function (statut) {
+      if (detruit) { return; }
+      joint = statut === 'SUBSCRIBED';
+      if (!joint) { emettre('status', { status: 'disconnected' }); return; }
+      emettre('status', { status: 'connected' });
+      canal.track({ pret: pret });
+      envoyer('etat', { de: moi, etat: local });
+      if (pret) { // reconnexion : échanger ce qui a manqué
+        demander(); envoyerMaj(Y.encodeStateAsUpdate(doc));
+      } else {
+        clearInterval(minuteur);
+        minuteur = setInterval(essayer, 1500);
+      }
+    });
+
+    this.destroy = function () {
+      detruit = true; joint = false;
+      clearInterval(minuteur);
+      doc.off('update', surMaj);
+      client.removeChannel(canal);
+    };
+  }
+
+  Lib.WebsocketProvider = Fournisseur;
+
+  // collab.js exige une adresse wss:// : on la fournit et on masque le champ.
+  var adresse = cfg.supabaseUrl.replace(/^https:/i, 'wss:').replace(/\/+$/, '');
+  cfg.collabUrl = adresse;
+  if (T && T.config) { T.config.collabUrl = adresse; }
+  var champ = document.getElementById('cbServeurLabel'), aide = document.getElementById('cbAideRelais');
+  if (champ) { champ.hidden = true; champ.style.display = 'none'; }
+  if (aide) { aide.textContent = 'Plusieurs personnes modifient le même classeur en direct, via Supabase. Le classeur n\'est pas conservé sur le serveur.'; }
+})();
