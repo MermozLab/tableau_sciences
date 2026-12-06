@@ -72,7 +72,7 @@
     if (p === "0") localStorage.removeItem("at_prof");
     if (localStorage.getItem("at_prof") === "1") return;
     // Enseignant connecté à TechLab dans cet onglet (voir techlab/js/acces.js)
-    if (sessionStorage.getItem("mermoz_enseignant") && localStorage.getItem("techlab-auth")) return;
+    if (sessionStorage.getItem("mermoz_enseignant") && sessionStorage.getItem("techlab-auth")) return;
   } catch (e) { /* stockage indisponible : on continue */ }
 
   // ---------------------------------------------------------------
