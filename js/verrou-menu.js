@@ -5,11 +5,12 @@
    son nom et son prénom (identification : js/identification-eleve.js,
    mémorisée dans localStorage « mermoz_eleve »).
 
-   - Seule l'icône « Écran » (roue crantée) reste en accès libre ; son
-     bouton « TechLab » est exempté du verrou (connexion enseignant propre).
+   - Seule l'icône « TechLab » (roue crantée) reste en accès libre : elle ouvre
+     directement TechLab (connexion enseignant propre, exemptée du verrou).
+     Le bouton « Écran plein » (visible en écran fractionné seulement) l'est aussi.
    - Enseignant : déverrouillé tant que la connexion à TechLab est active
      (techlab/js/acces.js pose sessionStorage « mermoz_enseignant », propre à
-     l'onglet, et la session Supabase « techlab-auth » doit exister). La
+     l'onglet, et la session Supabase « techlab-auth », propre à l'onglet, doit exister). La
      déconnexion de TechLab (ou la fermeture de l'onglet) reverrouille le menu.
      ?prof=1 (at_prof, voir anti-triche.js) déverrouille aussi.
    - « Changer d'élève » reverrouille le menu et ramène à l'accueil.
@@ -22,15 +23,20 @@
   "use strict";
 
   const CLE_ELEVE = "mermoz_eleve";
-  const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
+  const LIBRE = "TechLab";   // data-tooltip de l'icône laissée en accès libre (roue crantée)
 
   const CLE_PROF = "mermoz_enseignant";   // sessionStorage, posée par techlab/js/acces.js
-  const CLE_SESSION = "techlab-auth";     // session Supabase (localStorage)
+  const CLE_SESSION = "techlab-auth";     // session Supabase (sessionStorage, propre à l'onglet)
 
   let etatPrecedent = null;
 
   function lire(cle) {
     try { return localStorage.getItem(cle); } catch (e) { return null; }
+  }
+
+  // La session TechLab est propre à l'onglet (sessionStorage) : jamais conservée d'une visite à l'autre
+  function lireSession(cle) {
+    try { return sessionStorage.getItem(cle); } catch (e) { return null; }
   }
 
   function eleveIdentifie() {
@@ -43,7 +49,7 @@
   // Enseignant connecté à TechLab : drapeau de l'onglet + session Supabase encore présente
   function enseignantTechLab() {
     try {
-      if (!lire(CLE_SESSION)) return null;
+      if (!lireSession(CLE_SESSION)) return null;
       const brut = sessionStorage.getItem(CLE_PROF);
       return brut ? (JSON.parse(brut) || {}) : null;
     } catch (e) { return null; }
@@ -87,7 +93,7 @@
         item.setAttribute("data-tooltip-origine", item.getAttribute("data-tooltip") || "");
       }
       const origine = item.getAttribute("data-tooltip-origine");
-      const bloquer = !ouvert && origine !== LIBRE;
+      const bloquer = !ouvert && origine !== LIBRE && item.id !== "btn-ecran-plein";
 
       item.classList.toggle("menu-item--verrouille", bloquer);
 
@@ -176,7 +182,7 @@
   });
 
   // ---------------------------------------------------------------
-  // Roue crantée : « Écran plein » n'est proposé qu'en écran fractionné
+  // Bouton « Écran plein » : n'est proposé qu'en écran fractionné (activé depuis TechLab)
   // ---------------------------------------------------------------
   function majBoutonEcranPlein(fractionne) {
     const b = document.getElementById("btn-ecran-plein");
