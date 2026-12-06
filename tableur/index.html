@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="css/tableur.css">
     <link rel="stylesheet" href="css/ruban.css">
     <link rel="stylesheet" href="css/formules.css">
+    <link rel="stylesheet" href="lib/katex/katex.min.css">
+    <link rel="stylesheet" href="css/insertion.css">
 </head>
 <body>
 
@@ -52,6 +54,25 @@
     <symbol id="i-montrerf" viewBox="0 0 24 24"><path d="M8 5H5v14h3M16 5h3v14h-3M10 15l4-6"/></symbol>
     <symbol id="i-espion" viewBox="0 0 24 24"><circle cx="7" cy="14" r="3.5"/><circle cx="17" cy="14" r="3.5"/><path d="M10.5 14h3M7 10.5 8 6M17 10.5 16 6"/></symbol>
     <symbol id="i-calc" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01" stroke-width="2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="1"/><path d="M5 16V5h10"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="7" cy="17" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M8.5 15 17 4M15.5 15 7 4"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="1.5"/><rect x="9" y="3" width="6" height="4" rx="1"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><rect x="5" y="4" width="12" height="5" rx="1"/><path d="M17 6.5h2v5h-7v3"/><rect x="10.5" y="14.5" width="3" height="6" rx="1"/></symbol>
+    <symbol id="i-pivot" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 10h16M10 4v16"/><path d="M13 14h5M13 17h3"/></symbol>
+    <symbol id="i-tableau" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14"/><path d="M4 10h16M4 14.5h16M10 10v9M15 10v9"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3 3 3-3 3 3"/></symbol>
+    <symbol id="i-forme" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><rect x="10" y="10" width="9" height="9" rx="1"/></symbol>
+    <symbol id="i-smartart" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/><path d="M7 10v4h6M11 17h2"/></symbol>
+    <symbol id="i-reco" viewBox="0 0 24 24"><path d="M5 20v-8M10 20V8M15 20v-6"/><path d="M18 3.5l.9 2.2 2.2.9-2.2.9L18 9.7l-.9-2.2-2.2-.9 2.2-.9z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M3 16l4-5 3 3 4-7 3 4 4-3"/><path d="M3 20h18"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="i-lien" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-segment" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v7l-4-2v-5z"/></symbol>
+    <symbol id="i-zonetexte" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" stroke-dasharray="2 2"/><path d="M8 8h8M12 8v9"/></symbol>
+    <symbol id="i-textart" viewBox="0 0 24 24"><path d="M5 17 12 3l7 14M8.5 12h7"/><path d="M4 21c4-2 12-2 16 0"/></symbol>
+    <symbol id="i-entete" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18"/><path d="M5 7h14M5 17h14M8 11h8M8 13.5h6"/></symbol>
+    <symbol id="i-equation" viewBox="0 0 24 24"><path d="M4 13l3 5 4-13h9"/></symbol>
+    <symbol id="i-symbole" viewBox="0 0 24 24"><path d="M4 19h5v-2.5A7 7 0 1 1 15 16.5V19h5"/></symbol>
   </defs>
 </svg>
 
@@ -127,9 +148,40 @@
         </section>
 
         <section class="rb-panneau" id="rbP-insertion" role="tabpanel" aria-labelledby="rbT-insertion" hidden>
+            <div class="rb-groupe"><div class="rb-corps rb-grille2">
+                    <button type="button" class="rb-ico" id="btnCopier" title="Copier (Ctrl+C)" aria-label="Copier (Ctrl+C)"><svg class="rb-i" aria-hidden="true"><use href="#i-copy"/></svg></button>
+                    <button type="button" class="rb-ico" id="btnCouper" title="Couper (Ctrl+X)" aria-label="Couper (Ctrl+X)"><svg class="rb-i" aria-hidden="true"><use href="#i-cut"/></svg></button>
+                    <button type="button" class="rb-ico" id="btnColler" title="Coller (Ctrl+V)" aria-label="Coller (Ctrl+V)"><svg class="rb-i" aria-hidden="true"><use href="#i-paste"/></svg></button>
+                    <button type="button" class="rb-ico" id="btnPinceau" title="Copier la mise en forme (puis sélectionnez les cellules à modifier)" aria-label="Copier la mise en forme (puis sélectionnez les cellules à modifier)" aria-pressed="false"><svg class="rb-i" aria-hidden="true"><use href="#i-brush"/></svg></button>
+            </div><div class="rb-legende">Presse-papiers</div></div>
             <div class="rb-groupe"><div class="rb-corps">
-                <button type="button" class="rb-grand" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-chart"/></svg><span>Graphique</span></button>
+                <button type="button" class="rb-grand rb-2l" id="btnTcd" title="Tableau croisé dynamique : résumer des données par catégories"><svg class="rb-i" aria-hidden="true"><use href="#i-pivot"/></svg><span>Tableau croisé<br>dynamique</span></button>
+                <button type="button" class="rb-grand" id="btnTableau" title="Mettre les cellules sélectionnées sous forme de tableau"><svg class="rb-i" aria-hidden="true"><use href="#i-tableau"/></svg><span>Tableau</span></button>
+            </div><div class="rb-legende">Tableaux</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnImage" title="Insérer une image" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-image"/></svg><span class="ins-liste">Image</span></button>
+                <button type="button" class="rb-grand" id="btnForme" title="Insérer une forme" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-forme"/></svg><span class="ins-liste">Forme</span></button>
+                <button type="button" class="rb-grand" id="btnSmartArt" title="Insérer un schéma SmartArt" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-smartart"/></svg><span class="ins-liste">SmartArt</span></button>
+            </div><div class="rb-legende">Illustrations</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand rb-2l" id="btnReco" title="Graphique recommandé selon les données sélectionnées"><svg class="rb-i" aria-hidden="true"><use href="#i-reco"/></svg><span>Graphique<br>recommandé</span></button>
+                <button type="button" class="rb-grand" id="btnGraphique" title="Créer un graphique à partir des cellules sélectionnées" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-chart"/></svg><span class="ins-liste">Graphique</span></button>
+                <button type="button" class="rb-grand rb-2l" id="btnSparkline" title="Graphique sparkline : mini-graphique dans une cellule" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-spark"/></svg><span class="ins-liste">Graphique<br>sparkline</span></button>
             </div><div class="rb-legende">Graphiques</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnCommentaire" title="Ajouter un commentaire à la cellule"><svg class="rb-i" aria-hidden="true"><use href="#i-comment"/></svg><span>Commentaire</span></button>
+                <button type="button" class="rb-grand" id="btnLien" title="Insérer un lien (Ctrl+clic pour le suivre)"><svg class="rb-i" aria-hidden="true"><use href="#i-lien"/></svg><span>Lien</span></button>
+                <button type="button" class="rb-grand" id="btnSegment" title="Segment : sélectionnez d'abord une cellule d'un tableau" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-segment"/></svg><span>Segment</span></button>
+            </div><div class="rb-legende">Commentaires et liens</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand rb-2l" id="btnZoneTexte" title="Insérer une zone de texte" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-zonetexte"/></svg><span class="ins-liste">Zone de<br>texte</span></button>
+                <button type="button" class="rb-grand rb-2l" id="btnTextArt" title="Insérer un texte décoratif (Text Art)" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-textart"/></svg><span class="ins-liste">Text<br>Art</span></button>
+                <button type="button" class="rb-grand rb-2l" id="btnEntete" title="En-tête et pied de page pour l'impression"><svg class="rb-i" aria-hidden="true"><use href="#i-entete"/></svg><span>En-tête/Pied<br>de page</span></button>
+            </div><div class="rb-legende">Texte</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnEquation" title="Insérer une équation" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-equation"/></svg><span class="ins-liste">Équation</span></button>
+                <button type="button" class="rb-grand" id="btnSymbole" title="Insérer un symbole" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-symbole"/></svg><span class="ins-liste">Symbole</span></button>
+            </div><div class="rb-legende">Symboles</div></div>
         </section>
 
         <section class="rb-panneau" id="rbP-formule" role="tabpanel" aria-labelledby="rbT-formule" hidden>
@@ -283,6 +335,8 @@
 <script src="lib/exceljs.min.js"></script>
 <script src="lib/jszip.min.js"></script>
 <script src="lib/chart.umd.js"></script>
+<script src="lib/katex/katex.min.js"></script>
+<script src="lib/katex/mhchem.min.js"></script>
 <script src="lib/collab.bundle.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="js/tableur.js"></script>
@@ -291,6 +345,7 @@
 <script src="js/collab-supabase.js"></script>
 <script src="js/collab.js"></script>
 <script src="js/ruban.js"></script>
+<script src="js/insertion.js"></script>
 <script src="js/formules.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
