@@ -39,6 +39,7 @@ h1+#app{margin-top:1.5rem}
 .notices{--domaine-accent:#374151;--domaine-accent-fonce:#1F2937}
 .images{--domaine-accent:#059669;--domaine-accent-fonce:#047857}
 .alertes{--domaine-accent:#B91C1C;--domaine-accent-fonce:#7F1D1D}
+.outil{--domaine-accent:#1b6ca8;--domaine-accent-fonce:#0d4f8a}
 
 .barre{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1.25rem}
 .barre input[type=search]{flex:1 1 240px}
@@ -116,12 +117,19 @@ th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
 .tp-card i{font-size:3rem}
 .tp-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,.25);color:#fff}
 .tp-card:focus-visible{outline:3px solid #1f2937;outline-offset:4px}
-.tp-card.chimie{background:linear-gradient(135deg,var(--domaine-chimie-1),var(--domaine-chimie-2))}
-.tp-card.physique{background:linear-gradient(135deg,var(--domaine-physique-1),var(--domaine-physique-2))}
-.tp-card.suivi{background:linear-gradient(135deg,var(--domaine-suivi-1),var(--domaine-suivi-2))}
-.tp-card.notices{background:linear-gradient(135deg,var(--domaine-notices-1),var(--domaine-notices-2))}
-.tp-card.images{background:linear-gradient(135deg,var(--domaine-images-1),var(--domaine-images-2))}
-.tp-card.alertes{background:linear-gradient(135deg,var(--domaine-alertes-1),var(--domaine-alertes-2))}
+/* Couleurs des cartes : spectre visible, du violet (UV) au rouge, dans l'ordre d'affichage */
+.tp-grid:not(.tp-grid-outils) .tp-card{background:linear-gradient(135deg,var(--spectre-1,#4B5563),var(--spectre-2,#1F2937))}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(1){--spectre-1:#8B5CF6;--spectre-2:#5B21B6}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(2){--spectre-1:#6366F1;--spectre-2:#3730A3}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(3){--spectre-1:#2563EB;--spectre-2:#1E3A8A}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(4){--spectre-1:#0284C7;--spectre-2:#075985}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(5){--spectre-1:#0891B2;--spectre-2:#155E75}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(6){--spectre-1:#059669;--spectre-2:#065F46}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(7){--spectre-1:#15803D;--spectre-2:#14532D}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(8){--spectre-1:#4D7C0F;--spectre-2:#365314}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(9){--spectre-1:#A16207;--spectre-2:#713F12}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(10){--spectre-1:#EA580C;--spectre-2:#9A3412}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(11){--spectre-1:#DC2626;--spectre-2:#991B1B}
 .tp-grid-outils{grid-template-columns:none;display:flex;flex-wrap:wrap;justify-content:center;gap:25px}
 .tp-card-outil{width:180px;height:180px;border-radius:50%;flex:none}
 .tp-card-outil i{font-size:2.4rem}
@@ -144,3 +152,18 @@ label.case input{width:auto}
 body.alertes td code{font-size:.92rem;word-break:break-all}
 body.alertes tr.nouvelle td{background:#fff6d6}
 body.alertes td.vide{border:0}
+
+/* ===== Accueil : pastille ronde + « Bienvenue dans » + logo sur plaque noire (même rendu que MathiLab) ===== */
+.lab-welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:24px auto 28px;text-align:center}
+.lab-welcome__icone{width:105px;height:105px;margin-bottom:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:52px;border-radius:50%;background:#4169e1;box-shadow:0 10px 25px rgba(65,105,225,.25)}
+.lab-welcome__texte{margin:0 0 18px;color:#405c78;font-size:clamp(1.35rem,2vw,1.7rem);font-weight:400}
+.lab-welcome__logo{display:inline-flex;align-items:center;justify-content:center;margin:10px auto 0;padding:16px 28px;background:#050505;border:3px solid #111;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.35),inset 0 0 12px rgba(255,255,255,.04);font-family:'Atkinson Hyperlegible',Verdana,'DejaVu Sans',Arial,sans-serif;font-size:clamp(2.5rem,7vw,5rem);font-weight:900;letter-spacing:-2px;line-height:1;user-select:none;color:#fff;text-shadow:1px 1px 0 #777,2px 2px 4px rgba(0,0,0,.7);transition:transform .25s ease,box-shadow .25s ease}
+.lab-welcome__logo:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 14px rgba(227,27,47,.18)}
+.lab-welcome__logo span{margin-left:7px;color:#e31b2f!important;text-shadow:1px 1px 0 #85000d,0 0 7px rgba(227,27,47,.35)}
+@media (max-width:768px){.lab-welcome__icone{width:90px;height:90px;font-size:44px}.lab-welcome__logo{padding:13px 20px;font-size:clamp(2.2rem,14vw,3.6rem);letter-spacing:-1px;border-width:2px}.lab-welcome__logo span{margin-left:5px}}
+@media print{.lab-welcome{display:none}}
+
+/* ===== Outils intégrés (Son dans la classe, Timer, Roue) ===== */
+.entete .titre-outil{display:inline-flex;align-items:center;gap:.5rem;font-weight:700;font-size:1.2rem;color:var(--domaine-accent-fonce)}
+body.outil main{max-width:none;width:100%;padding:1rem clamp(.5rem,2vw,1.5rem) 1.5rem}
+body.outil .cadre-outil{width:100%;height:calc(100vh - 130px);min-height:520px}
