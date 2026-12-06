@@ -46,10 +46,24 @@
     } catch (e) { return false; }
   }
 
+  // Session Supabase de TechLab présente dans l'onglet. On accepte la clé exacte
+  // « techlab-auth » mais aussi toute clé d'authentification (ex. « sb-…-auth-token »),
+  // au cas où le client Supabase de TechLab utiliserait un autre nom de clé.
+  function sessionTechLabPresente() {
+    try {
+      if (lireSession(CLE_SESSION)) return true;
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k !== CLE_PROF && /auth/i.test(k) && sessionStorage.getItem(k)) return true;
+      }
+    } catch (e) { /* stockage inaccessible */ }
+    return false;
+  }
+
   // Enseignant connecté à TechLab : drapeau de l'onglet + session Supabase encore présente
   function enseignantTechLab() {
     try {
-      if (!lireSession(CLE_SESSION)) return null;
+      if (!sessionTechLabPresente()) return null;
       const brut = sessionStorage.getItem(CLE_PROF);
       return brut ? (JSON.parse(brut) || {}) : null;
     } catch (e) { return null; }
@@ -208,6 +222,42 @@
     if (!e.key || e.key === CLE_ELEVE || e.key === "at_prof" || e.key === CLE_SESSION || e.key === CLE_PROF) appliquer();
   });
 
-  window.MermozVerrou = { estDeverrouille: estDeverrouille };
+  // ---------------------------------------------------------------
+  // Surveillance de l'état (correctif) : la connexion enseignant se fait dans
+  // l'iframe TechLab, et sessionStorage ne déclenche PAS d'évènement « storage »
+  // dans le même onglet. Si l'évènement « mermoz:enseignant » n'atteint pas cette
+  // page, le menu restait verrouillé : on revérifie donc régulièrement l'état.
+  // ---------------------------------------------------------------
+  let signature = null;
+  function signatureEtat() {
+    return (estDeverrouille() ? "1" : "0") + (enseignantTechLab() ? "p" : "-") + (eleveIdentifie() ? "e" : "-");
+  }
+  function verifier() {
+    const sig = signatureEtat();
+    if (sig !== signature) {
+      signature = sig;
+      appliquer();
+    }
+  }
+  setInterval(verifier, 1000);
+  window.addEventListener("focus", verifier);
+  window.addEventListener("message", verifier);
+  document.addEventListener("visibilitychange", verifier);
+
+  // Diagnostic : MermozVerrou.diagnostic() dans la console du navigateur
+  function diagnostic() {
+    const cles = [];
+    try { for (let i = 0; i < sessionStorage.length; i++) cles.push(sessionStorage.key(i)); } catch (e) {}
+    return {
+      deverrouille: estDeverrouille(),
+      enseignant: !!enseignantTechLab(),
+      drapeauEnseignant: lireSession(CLE_PROF),
+      sessionTechLab: sessionTechLabPresente(),
+      clesSessionStorage: cles
+    };
+  }
+
+  window.MermozVerrou = { estDeverrouille: estDeverrouille, diagnostic: diagnostic };
+  signature = signatureEtat();
   appliquer();
 })();
