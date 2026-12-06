@@ -331,14 +331,32 @@ html, body {
         gap: 6px;
     }
 
+    /* Les 10 icônes + le logo doivent tenir sur 1 ligne : les pastilles
+       se partagent la largeur et restent rondes (aspect-ratio) */
     .menu-item {
-        width: 45px;
-        height: 45px;
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto;
+        max-width: 45px;
+        height: auto;
+        aspect-ratio: 1 / 1;
         font-size: 18px;
     }
 
     .menu-item i {
-        font-size: 18px;
+        font-size: 16px;
+    }
+
+    /* Logo Creative Commons : plus de marge de 20px, taille réduite
+       (!important car les valeurs sont écrites en style="" dans index.html) */
+    .licence-logo {
+        flex: 0 0 auto;
+        margin: 0 !important;
+    }
+
+    .licence-logo img {
+        max-width: 30px !important;
+        display: block;
     }
 
     /* SUPPRIME tooltips sur mobile */
@@ -353,11 +371,32 @@ html, body {
         transform: translateX(-50%);
     }
 
-    /* CONTENU prend toute la largeur */
+    /* CONTENU prend toute la largeur.
+       !important : empêche qu'un style en ligne (posé par js/code.js)
+       ou une règle « bureau » (calc(100% - 110px)) ne rétrécisse la zone. */
     #content-container {
-        left: 0;
-        width: 100%;
-        height: calc(100% - 70px); /* laisse place au menu */
+        left: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: calc(100% - 62px) !important; /* hauteur réelle du menu */
+    }
+
+    .fullscreen-mode,
+    #main-frame,
+    #main-frame > iframe,
+    #main-frame > div,
+    #home-message {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+    }
+
+    #main-frame > iframe {
+        height: 100% !important;
+    }
+
+    #home-message {
+        padding: 20px 12px;
     }
 
     /* MODE SPLIT devient vertical */
@@ -386,8 +425,9 @@ html, body {
 
     /* HORLOGE plus discrète */
     #clock {
-        bottom: 80px;
-        font-size: 14px;
+        bottom: 68px;
+        left: 8px;
+        font-size: 12px;
     }
 }
 /* =============================== */
