@@ -1,0 +1,120 @@
+/* Onglet « Insertion » du tableur Mermoz Lab : boutons, menus, objets flottants, dialogues.
+ * Chargé après ruban.css. Tout est préfixé « ins- », « ob », « seg- », « sym », « hf », « eq- » ou « reco- ».
+ */
+
+/* ---- boutons du ruban ---- */
+.rb-grand:disabled { opacity: .4; cursor: default; }
+.rb-grand:disabled:hover { background: transparent; }
+.rb-haut .rb-grand.rb-2l { height: 64px; }
+.rb-haut .rb-grand.rb-2l .rb-i { width: 24px; height: 24px; }
+.rb-ico.actif, .rb-ico[aria-pressed="true"] { background: var(--rb-actif); outline: 1px solid var(--rb-accent); }
+.rb-grand[aria-expanded="true"] { background: var(--rb-actif); }
+.ins-liste::after {
+  content: ""; display: inline-block; width: 5px; height: 5px; margin: -3px 0 0 6px; vertical-align: middle;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+body.ins-pinceau .jexcel td { cursor: copy; }
+
+/* ---- repères dans les cellules ---- */
+.jexcel td.ins-com { background-image: linear-gradient(225deg, #e53935 0, #e53935 6px, transparent 6px); }
+.jexcel td.ins-lien { color: #0563c1; text-decoration: underline; }
+
+/* ---- menus déroulants ---- */
+.ins-menu {
+  position: fixed; z-index: 10000; min-width: 190px; max-width: 360px; max-height: 70vh; overflow: auto; padding: 4px;
+  background: #404040; color: #ececec; border: 1px solid #666; border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45);
+  font: 14px/1.3 "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif;
+}
+.ins-menu hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .18); margin: 4px 0; }
+.ins-menu-titre { padding: 4px 10px; font-size: 12px; color: #b8b8b8; }
+.ins-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; background: transparent; border: 0; border-radius: 4px;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ins-menu-item:hover, .ins-menu-item:focus-visible { background: #575757; outline: none; }
+.ins-menu-item:focus-visible { box-shadow: inset 0 0 0 2px #8ec9ff; }
+.ins-menu-ico { display: inline-flex; flex: none; }
+.ins-menu-item span:last-child { display: inline-block; }
+
+/* ---- symboles ---- */
+.ins-symboles { padding: 6px; width: 330px; }
+.sym-onglets { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 6px; }
+.sym-onglet { padding: 3px 9px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; border-radius: 0; }
+.sym-onglet:hover { background: #575757; }
+.sym-onglet[aria-pressed="true"] { border-bottom-color: #4caf50; }
+.sym-grille { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; max-height: 220px; overflow: auto; }
+.sym { height: 30px; padding: 0; background: #333; border: 1px solid #555; border-radius: 3px; color: #fff; font: 16px/1 "DejaVu Sans", "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.sym:hover { background: #4caf50; border-color: #4caf50; }
+
+/* ---- objets flottants ---- */
+.ins-couche { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; overflow: visible; }
+.ob { position: absolute; box-sizing: border-box; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ob.sel { outline: 2px solid #4caf50; outline-offset: 1px; }
+.ob img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.ob-forme svg { display: block; position: absolute; inset: 0; overflow: visible; }
+.ob-forme svg > * { vector-effect: non-scaling-stroke; }
+.ob-txt { position: relative; box-sizing: border-box; width: 100%; height: 100%; padding: 4px 6px; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; }
+.ob-texte .ob-txt { justify-content: flex-start; text-align: left; align-items: flex-start; }
+.ob-texteart { width: max-content; height: auto; }
+.ob-texteart .ob-txt { width: auto; height: auto; display: block; overflow: visible; white-space: pre; line-height: 1.15; padding: 2px 8px; }
+.ob-txt.edition { cursor: text; user-select: text; -webkit-user-select: text; outline: 2px dashed #8ec9ff; outline-offset: -2px; background: rgba(255, 255, 255, .85); color: #111 !important; -webkit-text-fill-color: #111; text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+.ob-equation { background: #fff; padding: 6px 12px; border: 1px solid #d0d0d0; border-radius: 4px; width: max-content; color: #111; }
+.ob-eq .katex-display { margin: 0; }
+.ob-smartart svg { display: block; }
+.poign { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; background: #fff; border: 2px solid #4caf50; border-radius: 2px; cursor: nwse-resize; display: none; }
+.ob.sel .poign { display: block; }
+
+/* ---- barre d'outils de l'objet sélectionné ---- */
+.ins-barre {
+  position: absolute; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 560px; padding: 3px;
+  background: #2b2b2b; color: #ececec; border: 1px solid #666; border-radius: 6px; box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+  font: 12px/1.2 "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif;
+}
+.ins-barre button { padding: 4px 8px; background: transparent; border: 0; border-radius: 4px; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.ins-barre button:hover { background: #575757; }
+.ins-barre button:focus-visible, .ins-b-col:focus-within { outline: 2px solid #8ec9ff; outline-offset: -2px; }
+.ins-b-col { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+.ins-b-col:hover { background: #575757; }
+.ins-b-col input { width: 22px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* ---- sparklines ---- */
+.ins-spark { position: absolute; pointer-events: none; line-height: 0; }
+
+/* ---- segments ---- */
+.ob-segment { width: 190px; padding: 0 0 6px; background: #fff; color: #1b2540; border: 1px solid #b0b0b0; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); cursor: move; }
+.seg-tete { padding: 6px 10px; background: #2e7d32; color: #fff; font-weight: 600; border-radius: 5px 5px 0 0; }
+.seg-liste { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow: auto; padding: 6px; }
+.seg-btn { padding: 4px 8px; background: #fff; border: 1px solid #b0b0b0; border-radius: 4px; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.seg-btn[aria-pressed="true"] { background: #c8e6c9; border-color: #2e7d32; font-weight: 600; }
+.seg-btn[aria-pressed="false"] { color: #757575; }
+.seg-btn:focus-visible, .seg-raz:focus-visible { outline: 2px solid #1565c0; outline-offset: 1px; }
+.seg-raz { margin: 0 6px; padding: 3px 8px; background: transparent; border: 0; color: #1565c0; font: inherit; font-size: 12px; text-align: left; cursor: pointer; text-decoration: underline; }
+
+/* ---- dialogues ---- */
+.ins-dlg { max-width: min(92vw, 460px); }
+.ins-dlg.large { max-width: min(94vw, 640px); }
+.ins-dlg label { display: block; margin: 8px 0; }
+.ins-dlg label.case { display: flex; align-items: center; gap: 8px; }
+.ins-dlg input[type="text"], .ins-dlg select, .ins-dlg textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; font: inherit; }
+.ins-dlg textarea { resize: vertical; }
+.ins-dlg fieldset { margin: 8px 0; border: 1px solid rgba(128, 128, 128, .5); border-radius: 4px; }
+.ins-dlg .hf input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; font: inherit; }
+.hf-jeton { margin: 2px; font-size: 12px; }
+.hf-apercu { margin: 8px 0; padding: 6px 8px; background: rgba(128, 128, 128, .15); border-radius: 4px; white-space: pre-wrap; font: 12px/1.4 "DejaVu Sans Mono", Consolas, monospace; }
+.reco-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.reco-carte { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; background: #fff; color: #1b2540; border: 2px solid #c8c8c8; border-radius: 6px; font: inherit; cursor: pointer; }
+.reco-carte:hover, .reco-carte:focus-visible { border-color: #2e7d32; }
+.reco-carte img { max-width: 100%; height: auto; }
+.eq-outils { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.eq-apercu { min-height: 70px; margin: 8px 0; padding: 10px; background: #fff; color: #111; border: 1px solid #c8c8c8; border-radius: 4px; overflow: auto; text-align: center; }
+.eq-apercu.vide { color: #888; display: flex; align-items: center; justify-content: center; }
+.eq-apercu .katex-display { margin: 0; }
+
+/* ---- impression : on n'imprime que la grille et ses objets ---- */
+@media print {
+  .ins-barre, .poign, .ins-menu { display: none !important; }
+  .ob.sel { outline: 0; }
+  html, body { height: auto !important; overflow: visible !important; }
+  #feuilles, .feuille, .jexcel_container, .jexcel_content { height: auto !important; max-height: none !important; overflow: visible !important; }
+  .onglets { display: none !important; }
+}
