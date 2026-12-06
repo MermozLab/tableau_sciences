@@ -5,6 +5,10 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 export const SUPABASE_URL = "https://obsqakmhtvfuwnoxoksr.supabase.co";
 export const SUPABASE_CLE = "sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu";
 
+// Session de l'enseignant propre à l'onglet (sessionStorage) : fermer l'onglet ou le navigateur la supprime.
+// Elle n'est jamais conservée dans localStorage : un élève ne retrouve donc jamais un poste « resté connecté ».
+try { localStorage.removeItem("techlab-auth"); } catch (e) { /* ancienne session persistante effacée */ }
+
 export const sb = createClient(SUPABASE_URL, SUPABASE_CLE, {
-  auth: { persistSession: true, storageKey: "techlab-auth" }
+  auth: { persistSession: true, storage: window.sessionStorage, storageKey: "techlab-auth" }
 });

@@ -36,9 +36,7 @@ function vueConnexion() {
     el("input", { id: "mdp", type: "password", required: true, autocomplete: "current-password" }),
     el("p", {}, el("button", { className: "btn", type: "submit" }, icone("fa-right-to-bracket"), " Se connecter")),
     msg,
-    el("hr"),
-    el("p", { className: "sous-titre", textContent: "Sans compte enseignant : consultation et impression uniquement." }),
-    el("p", {}, el("button", { className: "btn secondaire", type: "button", onclick: () => { memoriserLecture(true); demarrer(); } }, icone("fa-eye"), " Accès à la base de données en lecture")));
+    el("p", { className: "sous-titre", textContent: "Réservé aux enseignants : aucun accès sans identification." }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#mdp").value });
@@ -161,8 +159,9 @@ function formulaire(d = null) {
 /* ---------- Démarrage ---------- */
 async function demarrer() {
   const { data: { session } } = await sb.auth.getSession();
-  lecture = !session && lectureMemorisee();
-  if (!session && !lecture) return vueConnexion();
+  memoriserLecture(false);   // plus d'accès anonyme en lecture : identification obligatoire
+  lecture = false;
+  if (!session) return vueConnexion();
   const msg = el("div", { id: "msg", role: "status", className: "message" });
   const boutons = lecture
     ? [el("button", { className: "btn", type: "button", onclick: () => { memoriserLecture(false); vueConnexion(); } }, icone("fa-right-to-bracket"), " Connexion enseignant")]
