@@ -117,19 +117,20 @@ th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
 .tp-card i{font-size:3rem}
 .tp-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,.25);color:#fff}
 .tp-card:focus-visible{outline:3px solid #1f2937;outline-offset:4px}
-/* Couleurs des cartes : spectre visible, du violet (UV) au rouge, dans l'ordre d'affichage */
+/* Couleurs des cartes : spectre visible, du violet (UV) au rouge, dans l'ordre d'affichage (12 cartes) */
 .tp-grid:not(.tp-grid-outils) .tp-card{background:linear-gradient(135deg,var(--spectre-1,#4B5563),var(--spectre-2,#1F2937))}
 .tp-grid:not(.tp-grid-outils) .tp-card:nth-child(1){--spectre-1:#8B5CF6;--spectre-2:#5B21B6}
 .tp-grid:not(.tp-grid-outils) .tp-card:nth-child(2){--spectre-1:#6366F1;--spectre-2:#3730A3}
 .tp-grid:not(.tp-grid-outils) .tp-card:nth-child(3){--spectre-1:#2563EB;--spectre-2:#1E3A8A}
 .tp-grid:not(.tp-grid-outils) .tp-card:nth-child(4){--spectre-1:#0284C7;--spectre-2:#075985}
 .tp-grid:not(.tp-grid-outils) .tp-card:nth-child(5){--spectre-1:#0891B2;--spectre-2:#155E75}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(6){--spectre-1:#059669;--spectre-2:#065F46}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(7){--spectre-1:#15803D;--spectre-2:#14532D}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(8){--spectre-1:#4D7C0F;--spectre-2:#365314}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(9){--spectre-1:#A16207;--spectre-2:#713F12}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(10){--spectre-1:#EA580C;--spectre-2:#9A3412}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(11){--spectre-1:#DC2626;--spectre-2:#991B1B}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(6){--spectre-1:#0D9488;--spectre-2:#115E59}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(7){--spectre-1:#059669;--spectre-2:#065F46}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(8){--spectre-1:#15803D;--spectre-2:#14532D}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(9){--spectre-1:#4D7C0F;--spectre-2:#365314}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(10){--spectre-1:#A16207;--spectre-2:#713F12}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(11){--spectre-1:#EA580C;--spectre-2:#9A3412}
+.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(12){--spectre-1:#DC2626;--spectre-2:#991B1B}
 .tp-grid-outils{grid-template-columns:none;display:flex;flex-wrap:wrap;justify-content:center;gap:25px}
 .tp-card-outil{width:180px;height:180px;border-radius:50%;flex:none}
 .tp-card-outil i{font-size:2.4rem}
