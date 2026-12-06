@@ -21,6 +21,9 @@
 ====================================================== -->
 <style>
 
+    /* Bouton « Écran plein » : l'attribut hidden doit l'emporter sur display du .menu-item */
+    #btn-ecran-plein[hidden] { display: none !important; }
+
     /* Impression du compte rendu PDF (iframe qui recopie cette feuille
        de style) : html/body ne doivent pas rester bloqués à 100 % de
        hauteur avec overflow:hidden, sinon seule la 1re page est imprimée. */
@@ -167,49 +170,29 @@
         <i class="fas fa-clipboard-list"></i>
     </div>
 
+    <!-- Roue crantée : accès direct à TechLab (connexion enseignant dans TechLab) -->
+
     <div
         class="menu-item"
-        data-tooltip="Écran"
-        onclick="toggleMenu('screenMenu', this)"
+        data-tooltip="TechLab"
+        onclick="
+            setActiveButton(this);
+            loadInFrame('./techlab/index.html')
+        "
     >
-
         <i class="fas fa-cog"></i>
+    </div>
 
-        <div class="submenu" id="screenMenu">
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    setActiveButton(this);
-                    loadInFrame('./techlab/index.html')
-                "
-            >
-                TechLab
-            </button>
-
-            <!-- Visible seulement en écran fractionné (js/verrou-menu.js) : seul moyen d'en sortir -->
-            <button
-                id="btn-ecran-plein"
-                hidden
-                onclick="
-                    event.stopPropagation();
-                    modeFull()
-                "
-            >
-                Écran plein
-            </button>
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    modeSplit()
-                "
-            >
-                Écran fractionné
-            </button>
-
-        </div>
-
+    <!-- Visible seulement en écran fractionné (js/verrou-menu.js) : seul moyen d'en sortir.
+         L'écran fractionné s'active depuis la rubrique « Écran fractionné » de TechLab. -->
+    <div
+        class="menu-item"
+        id="btn-ecran-plein"
+        data-tooltip="Écran plein"
+        hidden
+        onclick="modeFull()"
+    >
+        <i class="fas fa-expand"></i>
     </div>
 
     <!-- Logo Creative Commons -->
