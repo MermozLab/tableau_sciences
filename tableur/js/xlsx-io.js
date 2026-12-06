@@ -57,7 +57,7 @@
   T.exporterXlsx = function () {
     T.dire('Préparation du fichier .xlsx…');
     return new Promise(function (resolve) { setTimeout(resolve, 20); }).then(function () {
-      var wb = new ExcelJS.Workbook(), noms = [], nbImages = 0;
+      var wb = new ExcelJS.Workbook(), noms = [], nbImages = 0, attentes = [];
       wb.creator = 'Mermoz Lab'; wb.created = new Date();
 
       T.feuilles.forEach(function (f) {
@@ -93,12 +93,19 @@
             nbImages++;
           });
         }
+        // onglet Insertion : images, formes, SmartArt, liens, commentaires, en-têtes et pieds de page (js/insertion.js)
+        if (T.exporterInsertion) {
+          try {
+            var ins = T.exporterInsertion(wb, ws, f, snap, maxC);
+            if (ins) { nbImages += ins.images || 0; (ins.promesses || []).forEach(function (pr) { attentes.push(pr); }); }
+          } catch (e) { if (window.console) { console.error(e); } }
+        }
       });
 
-      return wb.xlsx.writeBuffer().then(function (buf) {
+      return Promise.all(attentes).then(function () { nbImages = nbImages + 0; return wb.xlsx.writeBuffer(); }).then(function (buf) {
         telecharger(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomFichier('xlsx'));
         T.dire('Fichier .xlsx téléchargé' + (T.feuilles.length > 1 ? ' (' + T.feuilles.length + ' feuilles)' : '') +
-               (nbImages ? ' – ' + nbImages + ' graphique(s) en image' : ''), 5000);
+               (nbImages ? ' – ' + nbImages + ' image(s) / graphique(s)' : ''), 5000);
       });
     }).catch(function (e) { T.dire('Échec du téléchargement : ' + e.message, 6000); });
   };
@@ -215,7 +222,7 @@
   }
 
   function importerXlsx(tampon) {
-    var notes = { fusions: 0, tronque: false, graphiques: 0 };
+    var notes = { fusions: 0, tronque: false, graphiques: 0 }, ins = { commentaires: {}, liens: {} };
     // Détection des graphiques natifs (non repris) : les noms de fichiers du zip sont en clair
     try {
       var fin = new Uint8Array(tampon, Math.max(0, tampon.byteLength - 262144));
@@ -249,9 +256,11 @@
           var col = ws.getColumn(c);
           largeurs.push(col && col.width ? Math.round(col.width * 7 + 5) : T.LARGEUR_COL);
         }
-        feuilles.push({ nom: ws.name, data: data, styles: styles, largeurs: largeurs });
+        var fid = U.nouvelId();
+        feuilles.push({ id: fid, nom: ws.name, data: data, styles: styles, largeurs: largeurs });
+        if (T.importerInsertionFeuille) { try { T.importerInsertionFeuille(ws, fid, ins); } catch (e) { /* facultatif */ } }
       });
-      return { feuilles: feuilles, notes: notes };
+      return { feuilles: feuilles, notes: notes, insertion: ins };
     });
   }
 
@@ -339,7 +348,7 @@
       p.then(function (res) {
         var dejaPris = [];
         res.feuilles.forEach(function (f) { f.nom = nomFeuilleExcel(f.nom, dejaPris); });   // noms uniques parmi les feuilles importées
-        T.chargerClasseur({ feuilles: res.feuilles, graphiques: [] });
+        T.chargerClasseur({ feuilles: res.feuilles, graphiques: [], insertion: res.insertion });
         T.sauvegarder();
         var n = res.notes || {}, msg = '« ' + fichier.name + ' » ouvert';
         if (res.feuilles.length > 1) { msg += ' (' + res.feuilles.length + ' feuilles)'; }
