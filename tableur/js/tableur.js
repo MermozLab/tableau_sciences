@@ -496,21 +496,42 @@
     timerSauvegarde = setTimeout(sauvegarder, 400);
   }
 
-  function sauvegarder() {
+  var CLE_SECOURS = CLE + '-secours';
+
+  function classeurVideSnap(o) {
+    return !o || !Array.isArray(o.feuilles) || o.feuilles.every(function (f) {
+      return (!f.data || f.data.every(function (l) { return l.every(function (c) { return c === '' || c == null; }); })) &&
+             (!f.styles || Object.keys(f.styles).length === 0);
+    }) && (!o.graphiques || !o.graphiques.length);
+  }
+
+  // depuisSortie = true quand on quitte la page / l'onglet / l'iframe : dans ce cas on n'écrase
+  // JAMAIS un classeur déjà enregistré par un classeur vide (page en cours de démontage,
+  // feuilles pas encore recréées…).
+  function sauvegarder(depuisSortie) {
+    if (window.__antiTricheDeconnexion) { return; } // déconnexion 3/3 : le classeur est effacé, on ne le réenregistre pas
     if (!T.feuilles.length) { return; }
     try {
-      localStorage.setItem(CLE, JSON.stringify(T.instantane()));
+      var snap = T.instantane(), vide = classeurVideSnap(snap), json = JSON.stringify(snap);
+      if (vide && depuisSortie === true) {
+        var avant = localStorage.getItem(CLE);
+        if (avant && !classeurVideSnap(JSON.parse(avant))) { return; }
+      }
+      localStorage.setItem(CLE, json);
+      if (!vide && json.length < 1500000) { try { localStorage.setItem(CLE_SECOURS, json); } catch (e2) { /* ok */ } }
       derniereSauvegarde = new Date();
       T.rafraichirStatut();
     } catch (e) {
       statut.textContent = 'Enregistrement automatique indisponible (pensez à télécharger votre classeur)';
     }
   }
-  T.sauvegarder = sauvegarder;
+  T.sauvegarder = function () { sauvegarder(); };
 
   function restaurer() {
     try {
       var brut = localStorage.getItem(CLE);
+      // clé disparue (effacée par un autre script) : on reprend la copie de secours
+      if (!brut) { brut = localStorage.getItem(CLE_SECOURS); }
       if (!brut) { return false; }
       var o = JSON.parse(brut);
       if (!o || o.v !== 2 || !Array.isArray(o.feuilles) || !o.feuilles.length) { return false; }
@@ -576,6 +597,7 @@
       if (T.classeurVide() || confirm('Créer un nouveau classeur ? Le contenu actuel sera effacé (pensez à le télécharger).')) {
         T.chargerClasseur(null);
         sauvegarder();
+        try { localStorage.removeItem(CLE_SECOURS); } catch (e) { /* ok */ }
       }
     });
     $('btnOuvrir').addEventListener('click', function () { $('fichier').click(); });
@@ -622,8 +644,9 @@
     }, true);
 
     window.addEventListener('resize', ajusterTaille);
-    window.addEventListener('beforeunload', sauvegarder);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { sauvegarder(); } });
+    window.addEventListener('beforeunload', function () { sauvegarder(true); });
+    window.addEventListener('pagehide', function () { sauvegarder(true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { sauvegarder(true); } });
 
     T.on('modif', planifierSauvegarde);
     T.on('graphiques', planifierSauvegarde);
