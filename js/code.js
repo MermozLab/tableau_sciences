@@ -73,12 +73,20 @@ function setActiveButton(btn) {
         item.classList.remove("active");
     });
 
+    // Une entrée a été choisie : on replie les sous-menus ouverts
+    fermerSousMenus();
+
     // Si on clique sur un bouton de sous-menu → activer le parent
     const parentItem = btn.closest(".menu-item");
 
     if (parentItem) {
         parentItem.classList.add("active");
     }
+}
+
+/* Replie tous les sous-menus (GéoGébra, etc.) */
+function fermerSousMenus() {
+    document.querySelectorAll(".submenu").forEach(m => m.classList.remove("show"));
 }
 
 /* =============================== */
