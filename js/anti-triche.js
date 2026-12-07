@@ -72,7 +72,7 @@
     if (p === "0") localStorage.removeItem("at_prof");
     if (localStorage.getItem("at_prof") === "1") return;
     // Enseignant connecté à TechLab dans cet onglet (voir techlab/js/acces.js)
-    if (sessionStorage.getItem("mermoz_enseignant") && sessionStorage.getItem("techlab-auth")) return;
+    if (sessionStorage.getItem("mermoz_enseignant") && localStorage.getItem("techlab-auth")) return;
   } catch (e) { /* stockage indisponible : on continue */ }
 
   // ---------------------------------------------------------------
@@ -293,14 +293,44 @@
     }
   }
 
+  // Données d'outils libres (tableur…) : une déconnexion 3/3 survenue sur UNE AUTRE page ne les efface pas.
+  // Une page qui veut au contraire être vidée au 3/3 les déclare dans
+  // window.ANTI_TRICHE_CONFIG = { effacer: ["mermozlab-tableur"] } (c'est le cas de tableur/index.html).
+  const CLES_PROTEGEES = ["mermozlab-tableur"];
+  // Salle de collaboration ouverte (le tableur y garde sa session) : on n'efface rien, pour ne pas
+  // détruire le travail des autres élèves.
+  function enSalleCollaborative() {
+    try { return !!(CFG.cleSalle && sessionStorage.getItem(CFG.cleSalle)); } catch (e) { return false; }
+  }
+  function cleProtegee(k) {
+    const aEffacer = enSalleCollaborative() ? [] : (CFG.effacer || []);
+    if (aEffacer.some(function (p) { return k.indexOf(p) === 0; })) return false;
+    return CLES_PROTEGEES.some(function (p) { return k.indexOf(p) === 0; });
+  }
+
   function deconnecter() {
     // Efface les données de l'activité en cours puis recharge la page.
+    // Drapeau lu par les pages (ex. tableur.js) pour ne pas se réenregistrer en quittant la page.
+    if (enSalleCollaborative()) {
+      // Travail collaboratif en cours : l'alerte et l'information à l'enseignant restent,
+      // mais ni le classeur, ni la salle ne sont touchés (pas de rechargement).
+      ecrireNiveau(0);
+      return;
+    }
+    window.__antiTricheDeconnexion = true;
     try {
-      const prefixes = ["laboratory_", "mathilab_"];
+      const prefixes = ["laboratory_", "mathilab_"].concat(CFG.effacer || []);
       Object.keys(localStorage).forEach(function (k) {
+        if (cleProtegee(k)) return;
         if (prefixes.some(function (p) { return k.indexOf(p) === 0; })) localStorage.removeItem(k);
       });
+      // sessionStorage : vidé comme avant, sauf les clés protégées (session de salle du tableur…)
+      const garde = {};
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (cleProtegee(k)) garde[k] = sessionStorage.getItem(k);
+      });
       sessionStorage.clear();
+      Object.keys(garde).forEach(function (k) { sessionStorage.setItem(k, garde[k]); });
     } catch (e) { /* ignore */ }
     ecrireNiveau(0);
     // On repart de la page de l'activité, sans le hash du module en cours.
