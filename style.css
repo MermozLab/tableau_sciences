@@ -13,24 +13,33 @@ html, body {
 /* =============================== */
 /* MENU */
 /* =============================== */
+:root {
+    /* Taille des pastilles : 65 px au maximum, réduite automatiquement
+       quand l'écran est peu haut, pour que toutes les icônes + le logo CC
+       tiennent au-dessus de l'horloge (placée sous le menu). */
+    --taille: clamp(34px, calc((100vh - 185px) / 11), 65px);
+}
+
 .menu {
     position: fixed;
     left: 15px;
-    top: 50%;
-    transform: translateY(-50%);
+    top: 8px;                 /* marge du haut réduite (avant : centré) */
+    transform: none;
     z-index: 9999;
     background: #f0f8ff;
     border-radius: 20px;
-    padding: 12px;
+    padding: 8px 12px;        /* marges haut/bas réduites (avant : 12px) */
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    gap: 6px;                 /* avant : 12px */
     overflow: visible;
 }
 
 .menu-item {
-    width: 65px;
-    height: 65px;
+    width: var(--taille, 65px);
+    height: var(--taille, 65px);
+    flex: 0 0 auto;
     border-radius: 50%;
     background: #4169e1;
     display: flex;
@@ -53,7 +62,18 @@ html, body {
 }
 
 .menu-item i {
-    font-size: 22px;
+    font-size: calc(var(--taille, 65px) * 0.34);
+}
+
+/* Logo CC : marges réduites (valeurs écrites en style="" dans index.html,
+   d'où !important) ; il reste dans la largeur du menu */
+.licence-logo {
+    margin: 2px 0 0 !important;
+}
+
+.licence-logo img {
+    max-width: var(--taille, 65px) !important;
+    display: block;
 }
 
 /* =============================== */
@@ -62,7 +82,7 @@ html, body {
 .submenu {
     display: none;
     position: absolute;
-    left: 80px;
+    left: calc(var(--taille, 65px) + 15px);
     top: 50%;
     transform: translateY(-50%);
     background: white;
@@ -196,7 +216,7 @@ html, body {
 .menu-item::after {
     content: attr(data-tooltip);
     position: absolute;
-    left: 75px;
+    left: calc(var(--taille, 65px) + 10px);
     top: 50%;
     transform: translateY(-50%);
     background: rgba(0,0,0,0.85);
@@ -306,10 +326,14 @@ html, body {
 /* Horloge */
 #clock {
     position: fixed;
-    bottom: 20px;
-    left: 20px;
+    bottom: 6px;
+    left: 15px;
+    width: calc(var(--taille, 65px) + 24px); /* même largeur que le menu */
+    text-align: center;
+    line-height: 1.25;
     color: black;
-    font-size: 18px;
+    font-size: 14px;
+    z-index: 10000;
 }
 
 /* =============================== */
@@ -427,6 +451,8 @@ html, body {
     #clock {
         bottom: 68px;
         left: 8px;
+        width: auto;
+        text-align: left;
         font-size: 12px;
     }
 }
