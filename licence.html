@@ -1,575 +1,209 @@
 <!DOCTYPE html>
-
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-
-<title>Mermoz Lab</title>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Licence – Mermoz Lab</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="stylesheet" href="style.css">
-
-<link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
->
-
-<!-- =====================================================
-     Le style du logo Mermoz Lab est dans style.css (.lab-welcome)
-====================================================== -->
 <style>
-
-    /* Impression du compte rendu PDF (iframe qui recopie cette feuille
-       de style) : html/body ne doivent pas rester bloqués à 100 % de
-       hauteur avec overflow:hidden, sinon seule la 1re page est imprimée. */
-    @media print {
-
-        html,
-        body {
-            height: auto !important;
-            overflow: visible !important;
-        }
+    /* Page autonome chargée dans le cadre de index.html : sans menu ni script.
+       Contenu généré à partir de LICENCE.md : en cas de modification de
+       LICENCE.md, mettre à jour cette page. */
+    html, body { margin: 0; height: auto; overflow: auto; }
+    body {
+        font-family: 'Atkinson Hyperlegible', Verdana, 'DejaVu Sans', Arial, sans-serif;
+        color: #12263a;
+        background: #ffffff;
+        line-height: 1.6;
     }
-
+    main { max-width: 860px; margin: 0 auto; padding: 40px 20px 60px; }
+    h1 { color: #0d4f8a; font-size: 1.6rem; text-align: center; margin: 0 0 16px; }
+    h2 { color: #0d4f8a; font-size: 1.3rem; margin: 36px 0 12px; border-bottom: 2px solid #c9dbec; padding-bottom: 4px; }
+    h3 { color: #1b6ca8; font-size: 1.1rem; margin: 24px 0 8px; }
+    hr { border: none; border-top: 1px solid #c9dbec; margin: 28px 0; }
+    .logo { text-align: center; margin: 0 0 24px; }
+    .logo img { max-width: 180px; height: auto; border: none; }
+    a { color: #1b6ca8; word-break: break-word; }
+    a:focus-visible { outline: 3px solid #2e86e0; outline-offset: 2px; }
+    .tableau { overflow-x: auto; margin: 16px 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    th, td { border: 1px solid #c9dbec; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #eaf3fb; color: #0d4f8a; }
+    code { background: #eaf3fb; padding: 1px 5px; border-radius: 4px; }
+    @media print { main { padding: 0; } a { color: inherit; } }
 </style>
-
 </head>
-
 <body>
-
-<!-- =====================================================
-     MENU PRINCIPAL
-====================================================== -->
-
-<!-- Verrouillé par défaut (inert) : js/identification-eleve.js le déverrouille
-     après identification -->
-<div class="menu menu--verrouille" inert>
-
-    <div
-        class="menu-item"
-        data-tooltip="Educ de Normandie"
-        onclick="window.open(
-            'https://www.l-educdenormandie.fr/',
-            '_blank'
-        )"
-    >
-        <i class="fas fa-school"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Son dans la classe"
-        onclick="setActiveButton(this); loadInFrame('./noise/index.html')"
-    >
-        <i class="fas fa-volume-up"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Timer"
-        onclick="setActiveButton(this); loadInFrame('./timer/index.html')"
-    >
-        <i class="fas fa-stopwatch"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Classe Puzzle"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./roue/index.html')
-        "
-    >
-        <i class="fas fa-puzzle-piece"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Créer un schéma"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./diagrams/editor.html')
-        "
-    >
-        <i class="fas fa-project-diagram"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="PyLab"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./pyodide/index.html')
-        "
-    >
-        <i class="fas fa-code"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="GéoGébra"
-        onclick="toggleMenu('geoMenu', this)"
-    >
-
-        <i class="fas fa-shapes"></i>
-
-        <div class="submenu" id="geoMenu">
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    setActiveButton(this);
-                    loadGeoGebraClassic()
-                "
-            >
-                Classic
-            </button>
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    setActiveButton(this);
-                    loadGeoGebra3D()
-                "
-            >
-                3D
-            </button>
-
-        </div>
-
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Calculatrice Graphique"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./numworks/emulator.html')
-        "
-    >
-        <i class="fas fa-calculator"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="MathiLab"
-        onclick="
-            setActiveButton(this);
-              loadInFrame('./mathilab/index.html')
-        "
-    >
-        <i class="fas fa-chart-line"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="SciLab"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./laboratory/index.html')
-        "
-    >
-        <i class="fas fa-flask"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="PlayLab"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./playlab/index.html')
-        "
-    >
-        <i class="fas fa-clipboard-list"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Notation"
-        onclick="
-            setActiveButton(this);
-            loadInFrame('./notation/index.html')
-        "
-    >
-        <i class="fas fa-sort-numeric-up"></i>
-    </div>
-
-    <div
-        class="menu-item"
-        data-tooltip="Écran"
-        onclick="toggleMenu('screenMenu', this)"
-    >
-
-        <i class="fas fa-cog"></i>
-
-        <div class="submenu" id="screenMenu">
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    modeFull()
-                "
-            >
-                Écran plein
-            </button>
-
-            <button
-                onclick="
-                    event.stopPropagation();
-                    modeSplit()
-                "
-            >
-                Écran fractionné
-            </button>
-
-        </div>
-
-    </div>
-
-    <!-- Logo Creative Commons -->
-
-    <div
-        class="licence-logo"
-        style="
-            margin: 20px 0;
-            text-align: center;
-        "
-    >
-
-        <a
-            href="#"
-            onclick="
-                setActiveButton(this);
-                loadInFrame('licence.html');
-                return false;
-            "
-            title="Voir la licence complète"
-        >
-
-            <img
-                src="images/CC_europeen.png"
-                alt="Logo Creative Commons Européen"
-                style="
-                    max-width: 120px;
-                    height: auto;
-                    border: none;
-                "
-            >
-
-        </a>
-
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     ZONE DE CONTENU
-====================================================== -->
-
-<div id="content-container">
-
-    <!-- Mode plein écran -->
-
-    <div class="fullscreen-mode">
-
-        <div id="home-message">
-
-            <!-- Logo d'accueil Mermoz Lab (même style que SciLab) -->
-            <header class="lab-welcome" aria-label="Bienvenue dans le projet Mermoz Lab">
-                <span class="lab-welcome__icone" aria-hidden="true"><img src="images/logo_mermozlab.jpg" alt=""></span>
-                <p class="lab-welcome__texte">Bienvenue dans le projet</p>
-                <p class="lab-welcome__logo">Mermoz<span>Lab</span></p>
-            </header>
-
-            <p>
-
-                <strong>
-                    « Le <stron>Lab </stron>"Learn • Apply • Build" permet d'Apprendre • Mettre en pratique • Construire »
-                </strong>
-
-                <br><br>
-
-                Le <strong>Mermoz Lab</strong>
-                est un tableau de bord qui réunit les
-                principaux outils numériques nécessaires
-                au programme de mathématiques et de sciences
-                en BAC Pro.
-
-                <br><br>
-
-            </p>
-
-            <p id="ie-verrou" class="ie-verrou">
-                <i class="fas fa-lock" aria-hidden="true"></i>
-                Identifie-toi pour accéder au menu de gauche.
-            </p>
-
-            <!-- Identification de l'élève (corrigée d'après la liste Supabase ; « Autre_classe » si absent) -->
-            <form id="identite-eleve" class="identite-eleve" autocomplete="off" novalidate>
-
-                <h2 class="identite-eleve__titre">Qui es-tu ?</h2>
-
-                <div class="identite-eleve__champs">
-
-                    <div class="identite-eleve__champ">
-                        <label for="ie-nom">Nom</label>
-                        <input id="ie-nom" type="text" maxlength="40" autocomplete="family-name" required>
-                    </div>
-
-                    <div class="identite-eleve__champ">
-                        <label for="ie-prenom">Prénom</label>
-                        <input id="ie-prenom" type="text" maxlength="40" autocomplete="given-name" required>
-                    </div>
-
-                </div>
-
-                <div class="identite-eleve__actions">
-                    <button type="submit" id="ie-valider" class="identite-eleve__bouton">Valider</button>
-                    <button type="button" id="ie-changer" class="identite-eleve__bouton identite-eleve__bouton--discret" hidden>Changer d'élève</button>
-                </div>
-
-                <p id="ie-etat" class="ie-etat" role="status" aria-live="polite"></p>
-
-            </form>
-
-            <!-- Enseignant : e-mail et mot de passe du compte TechLab, à la première connexion -->
-            <form id="connexion-enseignant" class="identite-eleve" novalidate hidden>
-
-                <h2 class="identite-eleve__titre">Connexion enseignant</h2>
-
-                <div class="identite-eleve__champs">
-
-                    <div class="identite-eleve__champ">
-                        <label for="ce-email">Adresse e-mail</label>
-                        <input id="ce-email" type="email" autocomplete="username" required>
-                    </div>
-
-                    <div class="identite-eleve__champ">
-                        <label for="ce-mdp">Mot de passe</label>
-                        <input id="ce-mdp" type="password" autocomplete="current-password" required>
-                    </div>
-
-                </div>
-
-                <!-- Mot de passe provisoire : le nouveau est demandé ici -->
-                <div id="ce-nouveau" class="identite-eleve__champs" hidden>
-
-                    <div class="identite-eleve__champ">
-                        <label for="ce-mdp1">Nouveau mot de passe</label>
-                        <input id="ce-mdp1" type="password" autocomplete="new-password">
-                    </div>
-
-                    <div class="identite-eleve__champ">
-                        <label for="ce-mdp2">Confirmation</label>
-                        <input id="ce-mdp2" type="password" autocomplete="new-password">
-                    </div>
-
-                </div>
-
-                <div class="identite-eleve__actions">
-                    <button type="submit" id="ce-valider" class="identite-eleve__bouton">Se connecter</button>
-                    <button type="button" id="ce-annuler" class="identite-eleve__bouton identite-eleve__bouton--discret">Annuler</button>
-                </div>
-
-                <p id="ce-etat" class="ie-etat" role="status" aria-live="polite"></p>
-
-            </form>
-
-            <p>
-
-                Ce tableau de bord est là
-                pour t’accompagner :
-
-                <strong>
-                    découvrir,
-                    expérimenter,
-                    collaborer
-                    et relever ensemble
-                    les défis scientifiques
-                    et mathématiques
-                    qui t’attendent.
-                </strong>
-
-                <br><br>
-
-                <strong>
-                    Mon prof de Maths-Sciences
-                </strong>
-
-                <br>
-
-                LP Jean Mermoz – Vire
-
-                <br>
-
-                Académie de Normandie
-
-            </p>
-
-        </div>
-
-
-        <!-- Zone de chargement des applications -->
-
-        <div
-            id="main-frame"
-            style="display: none;"
-        ></div>
-
-    </div>
-
-
-    <!-- =================================================
-         MODE FRACTIONNÉ
-    ================================================== -->
-
-    <div
-        class="split-mode"
-        style="display: none;"
-    >
-
-        <!-- Panneau gauche -->
-
-        <div class="left-panel">
-
-            <iframe
-                class="panel-frame"
-                id="left-frame"
-                allow="microphone *; camera *"
-                permissionspolicy="
-                    microphone=*,
-                    camera=*
-                "
-            ></iframe>
-
-        </div>
-
-
-        <!-- Panneau droit -->
-
-        <div class="right-panel">
-
-            <div class="right-panel-top">
-
-                <iframe
-                    id="noise-frame"
-                    src="./noise/index.html"
-                    allow="microphone *; camera *"
-                    permissionspolicy="
-                        microphone=*,
-                        camera=*
-                    "
-                ></iframe>
-
-            </div>
-
-
-            <div class="right-panel-bottom">
-
-                <iframe
-                    id="timer-frame"
-                    src="./timer/index.html"
-                    allow="microphone *; camera *"
-                    permissionspolicy="
-                        microphone=*,
-                        camera=*
-                    "
-                ></iframe>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- Horloge -->
-
-<div id="clock"></div>
-
-
-<!-- Scripts -->
-
-<script src="https://www.geogebra.org/apps/deployggb.js"></script>
-
-<script src="./js/code.js"></script>
-
-<script src="./js/identification-eleve.js" defer></script>
-
-<!-- =====================================================
-     BOUTON « IMPRIMER EN PDF » POUR GÉOGÉBRA (Classic / 3D)
-     Visible uniquement quand GéoGébra est affiché.
-     Module : laboratory/js/geogebra-pdf.js
-====================================================== -->
-<script type="module">
-
-    import { initBoutonPdfGeoGebra } from './js/geogebra-pdf.js';
-
-    let modeGeoGebra = 'Classic';   // 'Classic' ou '3D' (dernier affiché)
-    let geoEnCours = false;         // true pendant le chargement de GéoGébra
-
-    const { barre } = initBoutonPdfGeoGebra({
-        marque: 'mathilab',
-        domaine: 'Géométrie',
-        tp: () => modeGeoGebra === '3D' ? 'GéoGébra 3D' : 'GéoGébra Classic'
-    });
-
-    barre.hidden = true;
-
-    // Affiche la barre après GéoGébra Classic / 3D (fonctions de code.js)
-    function surveillerGeoGebra(nom, mode) {
-        const originale = window[nom];
-
-        if (typeof originale !== 'function') {
-            console.warn('[geogebra-pdf] fonction introuvable :', nom);
-            return;
-        }
-
-        window[nom] = function (...args) {
-            modeGeoGebra = mode;
-            geoEnCours = true;
-
-            let resultat;
-
-            try {
-                resultat = originale.apply(this, args);
-            } finally {
-                barre.hidden = false;
-            }
-
-            Promise.resolve(resultat).finally(() => {
-                geoEnCours = false;
-                barre.hidden = false;
-            });
-
-            return resultat;
-        };
-    }
-
-    // Masque la barre dès qu'une autre application est chargée
-    function surveillerAutres(nom) {
-        const originale = window[nom];
-
-        if (typeof originale !== 'function') return;
-
-        window[nom] = function (...args) {
-            if (!geoEnCours) barre.hidden = true;
-            return originale.apply(this, args);
-        };
-    }
-
-    surveillerGeoGebra('loadGeoGebraClassic', 'Classic');
-    surveillerGeoGebra('loadGeoGebra3D', '3D');
-    surveillerAutres('loadInFrame');
-
-</script>
-
-<script>window.ANTI_TRICHE_CONFIG={balise:true};</script>
-<script src="js/anti-triche.js" defer></script>
+<main>
+<h1>Licence d’utilisation – Code source GPL v3 &amp; Contenus pédagogiques CC BY-NC-SA 4.0</h1>
+<p class="logo"><img src="images/CC_europeen.png" alt="Logo Creative Commons Européen"></p>
+<p>Le présent projet est protégé par le <strong>droit d’auteur</strong> en vigueur dans l’Union européenne et en droit français.
+Il est composé de deux ensembles distincts :</p>
+<ul>
+<li><strong>Code source</strong> (application, interface, logique logicielle) sous licence GNU GPL v3 ;</li>
+<li><strong>Contenus pédagogiques</strong> (supports, ressources, explications, activités) sous licence CC BY-NC-SA 4.0.</li>
+</ul>
+<p>Les licences accordées constituent des autorisations d’usage et ne limitent pas les droits moraux de l’auteur, notamment le droit de paternité et le respect de l’intégrité de l’œuvre.</p>
+<p>Le projet comporte par ailleurs un traitement limité de <strong>données personnelles</strong> (voir les sections 5 et 6), qui ne relève pas de ces licences mais du <strong>Règlement général sur la protection des données (RGPD)</strong> et de la loi « Informatique et Libertés ».</p>
+<hr />
+<h2>1. Auteur du projet</h2>
+<p><strong>P. Pruvost</strong>
+Lycée Jean Mermoz, Vire
+Académie de Normandie</p>
+<hr />
+<h2>2. Inspirations conceptuelles et pédagogiques</h2>
+<h3>Interface et navigation (barre latérale)</h3>
+<p>Inspiration ergonomique issue de projets pédagogiques publiés sur la Forge des Apps Éducation, notamment le travail de <strong>Thibault Giauffret</strong> (projet tableau de bord).</p>
+<h3>Visualisation du bruit (Noise / SoundEar®)</h3>
+<p>Approche pédagogique issue des dispositifs de régulation sonore en classe, inventé au début des années <strong>2000</strong>, notamment <strong>SoundEar®</strong> et les systèmes de « bruit visible » permettant un retour visuel immédiat du niveau sonore.</p>
+<h3>Visualisation du temps (Time Timer®)</h3>
+<p>Concept pédagogique inventé par <strong>Jan Rogers</strong> (1994), fondé sur la représentation visuelle de l’écoulement du temps pour faciliter la gestion temporelle.</p>
+<h3>Classe puzzle (Jigsaw Classroom)</h3>
+<p>Méthode d’apprentissage coopératif développée par <strong>Elliot Aronson</strong> (1971), basée sur l’interdépendance des élèves et la construction collective des connaissances.</p>
+<h3>Modélisation des molécules 3D</h3>
+<p>Visualisation scientifique basée sur les données de <strong>PubChem</strong>, base de données chimique maintenue par le National Center for Biotechnology Information (NCBI), relevant des National Institutes of Health (NIH).</p>
+<h3>Évaluation interactive (PlayMaths ARCADE)</h3>
+<p>Le module d’évaluation interactive (<strong>PlayMaths ARCADE</strong>) s’inspire des principes généraux des outils de quiz pédagogiques de type <strong>Kahoot!</strong>, notamment dans l’objectif de proposer une évaluation formative, dynamique et engageante.</p>
+<p>Cette inspiration porte uniquement sur le format pédagogique de questionnement interactif et de feedback immédiat, sans reprise de code source et sans reproduction de l’interface.</p>
+<p>L’approche retenue privilégie la progression de l’élève, le droit à l’erreur et la répétition des activités. Les scores et classements ont une finalité ludique. Les notes sur 10 obtenues aux quiz peuvent être moyennées par l’enseignant (moyenne des tentatives d’un même quiz) pour établir une note <strong>formative</strong> ; elles ne constituent pas un dispositif d’évaluation certificative.</p>
+<h3>Typographie et lisibilité (Atkinson Hyperlegible)</h3>
+<p>Le style d’écriture des interfaces et des documents du projet est basé sur la police <strong>Atkinson Hyperlegible</strong>, conçue par le <strong>Braille Institute</strong> pour améliorer la lisibilité des textes, afin de <strong>faciliter la lecture</strong> par tous les élèves. Cette police est distribuée sous licence <strong>SIL Open Font License 1.1</strong> et reste soumise à ses conditions d’utilisation. Elle est hébergée localement, dans un dossier unique <code>fonts/</code> situé à la racine du projet et partagé par toutes les applications (aucun appel à un service de polices externe).</p>
+<h3>Grille d’évaluation des compétences</h3>
+<p>La grille d’évaluation des compétences utilisée dans ce projet s’appuie sur le <strong>référentiel de mathématiques et de sciences</strong> applicable en <strong>baccalauréat professionnel</strong>, ainsi que sur les pratiques d’évaluation par compétences mises en œuvre dans l’<strong>Académie de Normandie</strong>. Elle s’inscrit dans une démarche d’évaluation formative et progressive des acquis des élèves.</p>
+<hr />
+<h2>3. Crédits photos, pictogrammes et contenus visuels</h2>
+<p>Sauf mention contraire, l’ensemble des photographies, captures d’écran, illustrations, schémas et éléments visuels intégrés dans ce projet sont la propriété de Patrick Pruvost et ont été réalisés dans le cadre de ses activités pédagogiques.</p>
+<p>Les pictogrammes de sécurité utilisés dans ce projet proviennent de l’INRS (Institut National de Recherche et de Sécurité) https://www.inrs.fr/media.html?refINRS=outil10 et sont reproduits dans un objectif d’information, de prévention et de pédagogie, conformément à leur usage destiné à la sensibilisation aux risques professionnels.</p>
+<p>Ces pictogrammes restent la propriété de leurs auteurs et de l’INRS. Leur utilisation respecte les conditions applicables aux ressources mises à disposition par cet organisme.</p>
+<p>Les autres éléments visuels originaux (photographies, schémas, captures et illustrations spécifiques) sont protégés par le <strong>droit d’auteur</strong> en vigueur en droit français et européen.</p>
+<p>Leur utilisation, reproduction ou diffusion est autorisée uniquement dans le cadre défini par les licences associées au projet (GPL v3 pour le code source et CC BY-NC-SA 4.0 pour les contenus pédagogiques), sauf indication contraire explicite.</p>
+<p>Toute réutilisation en dehors de ce cadre nécessite l’autorisation préalable de l’auteur, conformément au Code de la propriété intellectuelle et aux dispositions européennes relatives au droit d’auteur.</p>
+<p>Les images, pictogrammes ou illustrations issus de sources externes restent la propriété de leurs auteurs respectifs et sont utilisés dans le respect des licences, droits d’usage ou autorisations applicables.</p>
+<hr />
+<h2>4. Outils externes utilisés ou intégrés</h2>
+<ul>
+<li>
+<p><a href="https://www.l-educdenormandie.fr/" target="_blank" rel="noopener">https://www.l-educdenormandie.fr/</a>
+  Ressources institutionnelles et environnement éducatif de l'académie de Normandie.</p>
+</li>
+<li>
+<p><a href="https://app.diagrams.net/" target="_blank" rel="noopener">https://app.diagrams.net/</a>
+  Outil de création de diagrammes et schémas.</p>
+</li>
+<li>
+<p><strong>Pyodide</strong> – environnement d’exécution Python dans le navigateur (WebAssembly), avec NumPy et Matplotlib. C’est le seul moteur Python utilisé dans le projet.</p>
+</li>
+<li>
+<p><strong>Atkinson Hyperlegible</strong> – police de caractères du Braille Institute (licence SIL Open Font License 1.1), utilisée pour faciliter la lecture.</p>
+</li>
+<li>
+<p><strong>NumWorks</strong> – calculatrice graphique et environnement pédagogique associé.</p>
+</li>
+<li>
+<p><strong>GeoGebra</strong> – logiciel de mathématiques dynamiques (géométrie, algèbre, analyse).</p>
+</li>
+<li>
+<p><strong>PubChem</strong> – base de données chimique pour structures moléculaires 3D.</p>
+</li>
+<li>
+<p><strong><a href="https://codeberg.org" target="_blank" rel="noopener">Codeberg</a></strong> – hébergement du code source et du dépôt du projet.</p>
+</li>
+<li>
+<p><strong><a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a></strong> – base de données utilisée pour les seules fonctionnalités qui enregistrent des résultats ou un historique (voir section 5).</p>
+</li>
+</ul>
+<p>Les noms, marques, logos et services externes cités dans ce projet restent la propriété de leurs titulaires respectifs. Leur mention a une finalité informative, pédagogique ou technique et ne constitue ni une affiliation, ni un partenariat, ni une approbation du projet par ces organisations.</p>
+<hr />
+<h2>5. Données personnelles, hébergement et Supabase</h2>
+<h3>5.1. Principe : sobriété et minimisation</h3>
+<p>La grande majorité des activités de Mermoz Lab (SciLab, MathiLab, PlayLab) <strong>fonctionne sans compte, sans identification et sans enregistrement de données</strong> : les calculs, simulations, exercices et corrections s’exécutent dans le navigateur de l’élève.</p>
+<p>Seules certaines fonctionnalités nécessitent un enregistrement de données sur un serveur. Les données collectées sont limitées à ce qui est strictement nécessaire à la finalité pédagogique. Le projet ne prévoit <strong>ni publicité, ni profilage commercial, ni revente de données, ni transmission à des fins commerciales</strong>.</p>
+<h3>5.2. Fonctionnalités concernées et données traitées</h3>
+<div class="tableau"><table>
+<thead>
+<tr>
+<th>Fonctionnalité</th>
+<th>Finalité</th>
+<th>Données concernées</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Historique élève (MLDS Maths)</strong></td>
+<td>Permettre à l’élève de retrouver son parcours et ses résultats d’une séance à l’autre</td>
+<td>Nom, prénom et date de naissance servant de clé d’accès, calculés dans le navigateur et <strong>jamais transmis ni conservés en clair</strong> : seule une <strong>empreinte cryptographique</strong> (PBKDF2) est enregistrée (donnée pseudonymisée, qui reste une donnée personnelle) ; classe (facultative) ; résultats, scores et progression dans les ateliers ; dates de création et de dernière utilisation</td>
+</tr>
+<tr>
+<td><strong>Quiz PlayMaths ARCADE</strong></td>
+<td>Gérer l’accès aux quiz, suivre les résultats des élèves et établir une note formative (moyenne des notes d’un même quiz)</td>
+<td><strong>Nom et prénom saisis par l’élève (enregistrés en clair)</strong> ; quiz et catégorie ; identifiant d’appareil ; dates de début et de fin ; score, total, notes sur 10 et sur 20, points PlayMaths ; statut</td>
+</tr>
+<tr>
+<td><strong>Scores et tentatives (PlayLab)</strong></td>
+<td>Motivation ludique, classement et suivi des activités</td>
+<td>Prénom saisi par l’élève ; score, activité et date</td>
+</tr>
+<tr>
+<td><strong>Jeu Memory (PlayLab)</strong></td>
+<td>Jeu collectif en classe</td>
+<td>Pseudonyme saisi par l’élève ; réponses, score, temps de réponse et dates</td>
+</tr>
+</tbody>
+</table></div>
+<p>Aucune donnée dite « sensible » au sens de l’article 9 du RGPD (santé, origine, opinions, etc.) n’est demandée par les applications. Les élèves ne doivent pas en saisir dans les champs libres.</p>
+<h3>5.3. Hébergement et sous-traitant : Supabase</h3>
+<p>Les données mentionnées en 5.2 sont stockées dans une base de données fournie par <strong>Supabase</strong>, qui agit en qualité de <strong>sous-traitant</strong> au sens de l’article 28 du RGPD.</p>
+<ul>
+<li>Projet Supabase utilisé : « Playmaths-arcade ».</li>
+<li>Région d’hébergement : <strong>Irlande (région « eu-west-1 »), Union européenne</strong>.</li>
+<li>Pour l’<strong>historique MLDS</strong>, l’accès aux données par l’application se fait uniquement au moyen de <strong>fonctions dédiées (RPC)</strong> : les tables ne sont pas accessibles directement depuis le navigateur.</li>
+<li>Pour les <strong>quiz</strong> (sessions, scores et classement), l’accès se fait également par des <strong>fonctions dédiées</strong> : le classement public ne renvoie que le <strong>prénom</strong>, le score et la date, jamais le nom de famille. La consultation des résultats détaillés (nom, prénom, notes) est réservée à l’enseignant et protégée par un <strong>code d’accès</strong>.</li>
+<li>Pour le jeu <strong>Memory</strong> (pseudonymes seulement), l’application utilise la clé publique du projet, encadrée par des règles d’accès au niveau des lignes (RLS).</li>
+<li><strong>Courriels de résultats :</strong> à la fin d’un quiz, un courriel récapitulatif (nom, prénom, quiz, score, total et détail des réponses) est envoyé par une fonction Supabase via le service <strong>Resend</strong>, qui agit également en qualité de sous-traitant et peut être établi hors de l’Union européenne.</li>
+<li>Supabase est une société établie hors de l’Union européenne. Lorsque des données sont susceptibles d’être transférées hors de l’UE, ce transfert est encadré par les garanties prévues par le RGPD (notamment les clauses contractuelles types prévues dans l’accord de traitement des données proposé par Supabase).</li>
+</ul>
+<p>Le code source est hébergé sur <strong>Codeberg</strong> (association à but non lucratif, Allemagne). Aucune donnée d’élève n’y est enregistrée.</p>
+<h3>5.4. Durée de conservation : effacement après un an</h3>
+<p>Les données personnelles enregistrées sont <strong>conservées au maximum un (1) an à compter de leur enregistrement</strong>, puis <strong>supprimées définitivement</strong> (historiques, résultats, notes, scores, tentatives, réponses aux jeux et empreintes d’accès). Cet effacement est <strong>automatique</strong> : une tâche planifiée s’exécute chaque nuit sur l’ensemble des tables concernées (historique MLDS, quiz, scores, tentatives et jeu Memory).</p>
+<p>L’effacement peut intervenir plus tôt, sur simple demande (voir 5.6) ou à la fin de l’année scolaire si l’activité concernée n’est plus utilisée.</p>
+<p>Les sauvegardes techniques éventuellement effectuées par l’hébergeur sont supprimées selon leur propre cycle de rotation, sans réutilisation des données.</p>
+<h3>5.5. Responsable du traitement, base légale et destinataires</h3>
+<ul>
+<li><strong>Responsable du traitement :</strong> P. Pruvost, Pôle Sciences, Lycée Jean Mermoz, 1 rue Georges Fauvel, 14500 Vire (Académie de Normandie), dans le cadre de sa mission d’enseignement.</li>
+<li><strong>Base légale :</strong> mission d’intérêt public d’enseignement (article 6.1.e du RGPD) pour les usages pédagogiques réalisés en classe.</li>
+<li><strong>Destinataires :</strong> l’enseignant responsable du projet et l’élève concerné (pour son propre historique). Les données ne sont pas communiquées à des tiers, à l’exception du sous-traitant d’hébergement mentionné en 5.3.</li>
+<li><strong>Élèves mineurs :</strong> une grande partie des élèves concernés sont mineurs. Les informations relatives à ces traitements sont portées à la connaissance des élèves et, pour les mineurs, de leurs représentants légaux, notamment par l’intermédiaire de l’établissement.</li>
+</ul>
+<h3>5.6. Droits des personnes</h3>
+<p>Toute personne concernée (ou son représentant légal) peut exercer, à tout moment, ses droits d’<strong>accès</strong>, de <strong>rectification</strong>, d’<strong>effacement</strong>, de <strong>limitation</strong> et d’<strong>opposition</strong>, ainsi que son droit à la <strong>portabilité</strong> lorsque celui-ci s’applique.</p>
+<p>Contact pour exercer ces droits : <strong>Pôle Sciences – M. Pruvost – 1 rue Georges Fauvel, 14500 Vire</strong>.</p>
+<p>L’élève peut aussi s’adresser au <strong>délégué à la protection des données (DPD)</strong> compétent pour son établissement, via le lycée.</p>
+<p>En cas de difficulté, une réclamation peut être adressée à la <strong>CNIL</strong> : <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener">https://www.cnil.fr/fr/plaintes</a>.</p>
+<h3>5.7. Sécurité</h3>
+<p>Pour l’historique MLDS, les identifiants d’accès ne sont pas stockés en clair (empreinte cryptographique), les tables ne sont pas exposées directement et la session de l’élève n’est conservée que le temps de l’utilisation du navigateur. Pour les quiz, le nom et le prénom saisis sont enregistrés en clair, mais ils ne sont lisibles que par l’enseignant, au moyen d’un code d’accès. Aucune mesure ne garantissant une sécurité absolue, l’élève est invité à ne saisir aucune information inutile.</p>
+<p><strong>Stockage dans le navigateur :</strong> pour limiter les passages répétés (verrou de 10 heures par élève, quiz et appareil), un identifiant technique d’appareil est conservé dans le navigateur (stockage local et cookie, 400 jours) et enregistré avec la session de quiz. Un délai entre deux envois de score est aussi mémorisé dans le stockage local. Ces éléments ne servent à aucun suivi publicitaire.</p>
+<p><strong>Ressources chargées depuis des services tiers :</strong> pour fonctionner, certaines pages chargent des ressources hébergées par des réseaux de diffusion de contenu (CDN), notamment <strong>jsDelivr</strong> (moteur Pyodide, bibliothèque Supabase, confettis) et <strong>cdnjs</strong> (icônes Font Awesome). Certaines pages de PlayLab chargent en outre la police d’affichage <strong>Press Start 2P</strong> depuis <strong>Google Fonts</strong>. Le navigateur de l’élève contacte alors ces services, qui peuvent recevoir son adresse IP. La police Atkinson Hyperlegible, elle, est hébergée localement (dossier <code>fonts/</code> à la racine du projet) et partagée par toutes les applications.</p>
+<hr />
+<h2>6. Nature juridique du projet</h2>
+<p>Ce projet constitue une création originale indépendante. Le code source est distribué sous licence <strong>GNU GPL v3</strong>, garantissant la liberté d’utilisation, de modification et de redistribution, sous condition de maintien de la même licence.</p>
+<p>Les contenus pédagogiques sont distribués sous licence <strong>Creative Commons CC BY-NC-SA 4.0</strong>, permettant l’usage, le partage et l’adaptation dans un cadre non commercial, avec obligation de citation et de partage à l’identique.</p>
+<p><strong>Réutilisation du code et données personnelles :</strong> les licences ci-dessus concernent le code et les contenus, <strong>pas les données</strong>. Toute personne qui déploie sa propre version du projet (fork, instance personnelle, connexion à son propre compte Supabase) devient <strong>responsable de son propre traitement</strong> de données personnelles. Elle doit alors respecter le RGPD, informer les personnes concernées et définir sa propre durée de conservation. Les données du projet « Playmaths-arcade » ne sont ni cédées ni partagées avec les réutilisateurs.</p>
+<hr />
+<h2>7. Protection juridique (droit européen)</h2>
+<p>L’ensemble du projet est protégé par le droit d’auteur de l’Union européenne. L’auteur conserve l’intégralité de ses droits moraux et patrimoniaux, notamment :</p>
+<ul>
+<li>droit à la paternité ;</li>
+<li>droit au respect de l’intégrité de l’œuvre ;</li>
+<li>droit de divulgation ;</li>
+<li>contrôle des usages commerciaux selon les licences appliquées.</li>
+</ul>
+<p>Les licences GPL v3 et CC BY-NC-SA 4.0 constituent des cadres d’autorisation d’usage et ne constituent pas une cession des droits d’auteur.</p>
+<hr />
+<h2>8. Textes officiels des licences</h2>
+<h3>GNU GPL v3</h3>
+<p><a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">https://www.gnu.org/licenses/gpl-3.0.html</a></p>
+<h3>Creative Commons CC BY-NC-SA 4.0</h3>
+<p><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">https://creativecommons.org/licenses/by-nc-sa/4.0/</a></p>
+</main>
 </body>
 </html>
