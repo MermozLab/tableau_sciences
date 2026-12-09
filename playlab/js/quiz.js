@@ -57,6 +57,39 @@ const startBtn = document.getElementById("startQuiz");
 const nomInput = document.getElementById("nom");
 const prenomInput = document.getElementById("prenom");
 
+// ==============================
+//   PRÉREMPLISSAGE NOM / PRÉNOM
+//   (identité saisie sur l'accueil index.html)
+// ==============================
+// L'accueil de Mermoz Lab (js/identification-eleve.js) mémorise l'identité
+// contrôlée dans localStorage « mermoz_eleve » : { nom, prenom, classe, verifie }.
+// Elle est reportée ici dans les formulaires PlayMaths, PlaySciences et Automatismes.
+// - identité vérifiée (liste Supabase) : champs verrouillés (pas d'erreur ni d'usurpation) ;
+// - identité non vérifiée (hors ligne) : champs préremplis mais modifiables ;
+// - aucune identité : les champs restent vides et modifiables, comme avant.
+(function prerempliridentite() {
+  let eleve = null;
+  try {
+    eleve = JSON.parse(localStorage.getItem("mermoz_eleve") || "null");
+  } catch (e) { /* stockage indisponible */ }
+
+  if (!eleve || !eleve.nom || !eleve.prenom) return;
+  if (!nomInput || !prenomInput) return;
+
+  const aide = "Identité saisie sur l'accueil de Mermoz Lab. " +
+               "Pour la changer, retourne à l'accueil (« Changer d'élève »).";
+
+  [[nomInput, eleve.nom], [prenomInput, eleve.prenom]].forEach(([champ, valeur]) => {
+    champ.value = valeur;
+    if (eleve.verifie === true) {
+      champ.readOnly = true;
+      champ.title = aide;
+      champ.style.opacity = "0.85";
+      champ.style.cursor = "not-allowed";
+    }
+  });
+})();
+
 const questionBox = document.getElementById("questionBox");
 const graphiqueDiv = document.getElementById("graphique-container");
 const answerGrid = document.getElementById("answerGrid");
