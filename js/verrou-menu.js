@@ -5,8 +5,8 @@
    son nom et son prénom (identification : js/identification-eleve.js,
    mémorisée dans localStorage « mermoz_eleve »).
 
-   - Seule l'icône « Écran » (roue crantée) reste en accès libre ; son
-     bouton « TechLab » est exempté du verrou (connexion enseignant propre).
+   - Seules les icônes « Écran » et « TechLab » (roue crantée, accès enseignant)
+     restent en accès libre (connexion enseignant propre à TechLab).
    - Enseignant : déverrouillé tant que la connexion à TechLab est active
      (techlab/js/acces.js pose localStorage « mermoz_enseignant », valable dans
      tous les onglets, et la session Supabase « techlab-auth » doit exister). La
@@ -22,7 +22,10 @@
   "use strict";
 
   const CLE_ELEVE = "mermoz_eleve";
-  const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
+  // data-tooltip des icônes laissées en accès libre : la roue crantée (« Écran »)
+  // et son accès enseignant (« TechLab »), sinon l'enseignant ne peut pas s'identifier.
+  const LIBRES = ["Écran", "TechLab"];
+  function nomLibre(nom) { return LIBRES.indexOf(nom) !== -1; }
 
   const CLE_PROF = "mermoz_enseignant";   // localStorage (persistant, tous les onglets), posée par techlab/js/acces.js
   const CLE_SESSION = "techlab-auth";     // session Supabase (localStorage)
@@ -62,8 +65,8 @@
   }
 
   function estLibre(item) {
-    return item.getAttribute("data-tooltip-origine") === LIBRE ||
-           item.getAttribute("data-tooltip") === LIBRE;
+    return nomLibre(item.getAttribute("data-tooltip-origine")) ||
+           nomLibre(item.getAttribute("data-tooltip"));
   }
 
   // ---------------------------------------------------------------
@@ -87,7 +90,7 @@
         item.setAttribute("data-tooltip-origine", item.getAttribute("data-tooltip") || "");
       }
       const origine = item.getAttribute("data-tooltip-origine");
-      const bloquer = !ouvert && origine !== LIBRE;
+      const bloquer = !ouvert && !nomLibre(origine);
 
       item.classList.toggle("menu-item--verrouille", bloquer);
 
