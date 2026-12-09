@@ -1,11 +1,12 @@
 // Accès à l'accueil TechLab : connexion de l'enseignant (e-mail + mot de passe, Supabase Auth).
 // Le compte doit figurer dans la table techlab_enseignants (même règle que les rubriques).
-// La session (« techlab-auth ») est partagée avec les rubriques de TechLab.
-// Sans connexion valide, la grille des rubriques reste masquée.
+// La session (« techlab-auth », sessionStorage) est partagée avec les rubriques de TechLab et avec
+// l'accueil Mermoz Lab (même onglet) : une fois connecté, le menu latéral reste déverrouillé
+// et les alertes anti-triche sont suspendues pour l'enseignant.
 import { sb } from "./supabase-client.js";
+import { signaler, effacer, deconnecter, compteEnseignant } from "./enseignant.js";
 
 const $ = (s) => document.querySelector(s);
-const CLE_PROF = "mermoz_enseignant";   // lu par js/verrou-menu.js et js/anti-triche.js
 const zone = $("#acces");
 const accueil = $("#tp-home");
 
@@ -21,23 +22,8 @@ function message(zoneMsg, texte, type = "erreur") {
   zoneMsg.textContent = texte;
 }
 
-// Mode enseignant de Mermoz Lab : persistant (localStorage), valable dans tous les onglets,
-// retiré à la déconnexion de TechLab. L'enseignant n'est jamais soumis aux alertes anti-triche.
-function modeEnseignant(session) {
-  try {
-    if (session) {
-      const v = JSON.stringify({ email: session.user?.email || "" });
-      sessionStorage.setItem(CLE_PROF, v);   // lu par techlab/js/garde.js (propre à l'onglet, comme la session)
-      localStorage.setItem(CLE_PROF, v);
-    } else { localStorage.removeItem(CLE_PROF); sessionStorage.removeItem(CLE_PROF); }
-  } catch (e) { /* stockage indisponible : le menu reste verrouillé */ }
-  try {
-    if (window.parent !== window) window.parent.dispatchEvent(new Event("mermoz:enseignant"));
-  } catch (e) { /* page ouverte hors de l'accueil */ }
-}
-
 function vueConnexion(texteErreur) {
-  modeEnseignant(null);
+  effacer();
   accueil.hidden = true;
   const msg = el("div", { role: "status", className: "message" });
   if (texteErreur) message(msg, texteErreur);
@@ -79,19 +65,17 @@ async function demarrer() {
   if (!session) return vueConnexion();
 
   // Le compte doit être un compte enseignant TechLab
-  const { data: ligne, error } = await sb.from("techlab_enseignants").select("user_id").maybeSingle();
-  if (error || !ligne) {
-    await sb.auth.signOut();
+  if (!(await compteEnseignant())) {
+    await deconnecter();
     return vueConnexion("Ce compte n’est pas un compte enseignant TechLab.");
   }
-  modeEnseignant(session);
+  signaler(session);   // déverrouille le menu de l'accueil + exempte l'enseignant de l'anti-triche
   zone.replaceChildren();
   accueil.hidden = false;
 }
 
 $("#btn-deconnexion").addEventListener("click", async () => {
-  modeEnseignant(null);   // d'abord : le menu se reverrouille même si la déconnexion réseau échoue
-  await sb.auth.signOut();
+  await deconnecter();   // retire le drapeau d'abord (le menu se reverrouille même si le réseau échoue)
   vueConnexion();
 });
 
