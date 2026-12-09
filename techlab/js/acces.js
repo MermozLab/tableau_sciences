@@ -21,11 +21,12 @@ function message(zoneMsg, texte, type = "erreur") {
   zoneMsg.textContent = texte;
 }
 
-// Mode enseignant de l'accueil Mermoz Lab : propre à l'onglet (sessionStorage), retiré à la déconnexion
+// Mode enseignant de Mermoz Lab : persistant (localStorage), valable dans tous les onglets,
+// retiré à la déconnexion de TechLab. L'enseignant n'est jamais soumis aux alertes anti-triche.
 function modeEnseignant(session) {
   try {
-    if (session) sessionStorage.setItem(CLE_PROF, JSON.stringify({ email: session.user?.email || "" }));
-    else sessionStorage.removeItem(CLE_PROF);
+    if (session) localStorage.setItem(CLE_PROF, JSON.stringify({ email: session.user?.email || "" }));
+    else { localStorage.removeItem(CLE_PROF); sessionStorage.removeItem(CLE_PROF); }
   } catch (e) { /* stockage indisponible : le menu reste verrouillé */ }
   try {
     if (window.parent !== window) window.parent.dispatchEvent(new Event("mermoz:enseignant"));
