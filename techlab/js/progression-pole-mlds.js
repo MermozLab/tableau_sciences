@@ -8,6 +8,7 @@
 //  - un élève avec un seul positionnement n’a pas encore de différentiel de positionnement : seul le
 //    relèvement par les activités peut le faire évoluer.
 import { sb } from "./supabase-client.js";
+import { marquerPdf, nomFichierPdf } from "../../js/id-pdf.js";
 import { DOMAINES, COMPETENCES, ATELIERS_COMP, JEUX_COMP } from "./mlds-competences.js";
 
 const $ = (s) => document.querySelector(s);
@@ -144,6 +145,8 @@ function fiche(eleve) {
   const r = analyser(eleve);
   const s = el("section", { className: "eleve" });
   s.dataset.nom = eleve.prenom + " " + eleve.nom;
+  s.dataset.nomFamille = eleve.nom || "";
+  s.dataset.prenom = eleve.prenom || "";
 
   const bouton = el("button", { className: "btn secondaire no-print", type: "button" }, icone("fa-print"), " Imprimer cette fiche");
   bouton.addEventListener("click", () => imprimer(s));
@@ -229,48 +232,23 @@ function observations() {
 }
 
 /* ---------- Impression ---------- */
-// Nom du PDF = titre de l’onglet au moment de l’impression, même convention que les PDF de TechLab :
-// « TechLab_titre_idXXXXX ». titre = 10 caractères max (accents retirés, mots vides ignorés, initiales en majuscule) ;
-// XXXXX = 5 chiffres. Fiche d’un élève : code stable calculé sur « prénom nom » ; toutes les fiches : AAMMJJ (5 derniers chiffres).
-// Ex. « Amandine BOURGOIN » → TechLab_AmandineBO_id91522 ; toutes les fiches (9 déc. 2026) → TechLab_PoleMLDS_id61209
-const TITRE_PAGE = document.title;
-const MOTS_VIDES = new Set(["de", "du", "des", "la", "le", "les", "un", "une", "a", "au", "aux", "et", "en", "pour", "sur", "d", "l"]);
-function titreCourt(titre) {
-  const mots = String(titre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^A-Za-z0-9]+/)
-    .filter((m) => m && !MOTS_VIDES.has(m.toLowerCase()));
-  return mots.map((m) => m[0].toUpperCase() + m.slice(1)).join("").slice(0, 10) || "Document";
-}
-function codeStable(texte) {
-  let h = 0;
-  for (const c of String(texte)) h = (h * 31 + c.codePointAt(0)) % 100000;
-  return String(h).padStart(5, "0");
-}
-function codeDate() {
-  const d = new Date();
-  const n = (d.getFullYear() % 100) * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  return String(n).padStart(5, "0").slice(-5);
-}
-const nomFichierEleve = (section) => "TechLab_" + titreCourt(section.dataset.nom) + "_id" + codeStable(section.dataset.nom);
-const nomFichierTous = () => "TechLab_" + titreCourt("Pole MLDS") + "_id" + codeDate();
-
 function imprimer(section) {
   document.body.classList.add("mode-un");
   section.classList.add("imprime-seul");
-  document.title = nomFichierEleve(section);
   const nettoyer = () => {
-    document.title = TITRE_PAGE;
     document.body.classList.remove("mode-un");
     section.classList.remove("imprime-seul");
     window.removeEventListener("afterprint", nettoyer);
   };
   window.addEventListener("afterprint", nettoyer);
-  window.print();
+  // PDF : MermozLab_NOM_Prenom_id=xxxxxxxx (id unique, repris de js/id-pdf.js)
+  marquerPdf(document, nomFichierPdf(["MermozLab", String(section.dataset.nomFamille).toUpperCase(), section.dataset.prenom]), document.body);
+  setTimeout(() => window.print(), 150);
 }
 function imprimerTous() {
   document.body.classList.remove("mode-un");
-  document.title = nomFichierTous();
-  window.addEventListener("afterprint", () => { document.title = TITRE_PAGE; }, { once: true });
-  window.print();
+  marquerPdf(document, nomFichierPdf(["MermozLab", "Progression-pole-MLDS"]), document.body);
+  setTimeout(() => window.print(), 150);
 }
 
 /* ---------- Données ---------- */
