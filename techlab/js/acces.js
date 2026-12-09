@@ -25,8 +25,11 @@ function message(zoneMsg, texte, type = "erreur") {
 // retiré à la déconnexion de TechLab. L'enseignant n'est jamais soumis aux alertes anti-triche.
 function modeEnseignant(session) {
   try {
-    if (session) localStorage.setItem(CLE_PROF, JSON.stringify({ email: session.user?.email || "" }));
-    else { localStorage.removeItem(CLE_PROF); sessionStorage.removeItem(CLE_PROF); }
+    if (session) {
+      const v = JSON.stringify({ email: session.user?.email || "" });
+      sessionStorage.setItem(CLE_PROF, v);   // lu par techlab/js/garde.js (propre à l'onglet, comme la session)
+      localStorage.setItem(CLE_PROF, v);
+    } else { localStorage.removeItem(CLE_PROF); sessionStorage.removeItem(CLE_PROF); }
   } catch (e) { /* stockage indisponible : le menu reste verrouillé */ }
   try {
     if (window.parent !== window) window.parent.dispatchEvent(new Event("mermoz:enseignant"));
