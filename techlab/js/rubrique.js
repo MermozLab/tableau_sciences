@@ -3,6 +3,11 @@
 import { sb } from "./supabase-client.js";
 import { signaler, deconnecter } from "./enseignant.js";
 
+// Seul l’administrateur du site peut ajouter, modifier ou supprimer des fiches ; les autres enseignants sont en lecture seule.
+// (La vraie protection reste côté Supabase : règles RLS de supabase/techlab.sql.)
+const ADMIN_EMAIL = "patrick.pruvost@ac-normandie.fr";
+const estAdmin = (session) => (session?.user?.email || "").trim().toLowerCase() === ADMIN_EMAIL;
+
 const R = document.body.dataset.rubrique;
 const NOM = { chimie: "protocole de chimie", physique: "protocole de physique", notices: "notice d’appareil" }[R];
 const $ = (s) => document.querySelector(s);
@@ -161,11 +166,11 @@ function formulaire(d = null) {
 async function demarrer() {
   const { data: { session } } = await sb.auth.getSession();
   memoriserLecture(false);   // plus d'accès anonyme en lecture : identification obligatoire
-  lecture = false;
   if (!session) return vueConnexion();
+  lecture = !estAdmin(session);   // autre compte que l'administrateur : pas de Modifier / Supprimer / Ajouter
   const msg = el("div", { id: "msg", role: "status", className: "message" });
   const boutons = lecture
-    ? [el("button", { className: "btn", type: "button", onclick: () => { memoriserLecture(false); vueConnexion(); } }, icone("fa-right-to-bracket"), " Connexion enseignant")]
+    ? [el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter")]
     : [el("button", { className: "btn", type: "button", onclick: () => formulaire() }, icone("fa-plus"), " Ajouter"),
        el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter")];
   racine.replaceChildren(
@@ -173,7 +178,7 @@ async function demarrer() {
       el("input", { id: "recherche", type: "search", placeholder: "Rechercher un titre ou un mot du contenu", ariaLabel: "Rechercher", oninput: afficherListe }),
       ...boutons),
     msg, el("div", { id: "zone-form" }), el("div", { id: "liste" }));
-  if (lecture) message(msg, "Mode lecture : consultation et impression uniquement.", "ok");
+  if (lecture) message(msg, "Consultation et impression uniquement : seul l’administrateur peut modifier les fiches.", "ok");
   try {
     await charger();
     signaler(session);   // lecture autorisée par RLS = compte enseignant : menu déverrouillé, anti-triche suspendu
