@@ -5,8 +5,8 @@
    son nom et son prénom (identification : js/identification-eleve.js,
    mémorisée dans localStorage « mermoz_eleve »).
 
-   - Seules les icônes « Écran » et « TechLab » (roue crantée, accès enseignant)
-     restent en accès libre (connexion enseignant propre à TechLab).
+   - Seule l'icône « Écran » (roue crantée) reste en accès libre ; son
+     bouton « TechLab » est exempté du verrou (connexion enseignant propre).
    - Enseignant : déverrouillé tant que la connexion à TechLab est active
      (techlab/js/acces.js pose localStorage « mermoz_enseignant », valable dans
      tous les onglets, et la session Supabase « techlab-auth » doit exister). La
@@ -22,10 +22,7 @@
   "use strict";
 
   const CLE_ELEVE = "mermoz_eleve";
-  // data-tooltip des icônes laissées en accès libre : la roue crantée (« Écran »)
-  // et son accès enseignant (« TechLab »), sinon l'enseignant ne peut pas s'identifier.
-  const LIBRES = ["Écran", "TechLab"];
-  function nomLibre(nom) { return LIBRES.indexOf(nom) !== -1; }
+  const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
 
   const CLE_PROF = "mermoz_enseignant";   // localStorage (persistant, tous les onglets), posée par techlab/js/acces.js
   const CLE_SESSION = "techlab-auth";     // session Supabase (localStorage)
@@ -46,8 +43,9 @@
   // Enseignant connecté à TechLab : drapeau de l'onglet + session Supabase encore présente
   function enseignantTechLab() {
     try {
-      if (!lire(CLE_SESSION)) return null;
-      const brut = lire(CLE_PROF) || sessionStorage.getItem(CLE_PROF);
+      // la session Supabase de TechLab est dans sessionStorage (voir techlab/js/supabase-client.js)
+      if (!sessionStorage.getItem(CLE_SESSION) && !lire(CLE_SESSION)) return null;
+      const brut = sessionStorage.getItem(CLE_PROF) || lire(CLE_PROF);
       return brut ? (JSON.parse(brut) || {}) : null;
     } catch (e) { return null; }
   }
@@ -65,8 +63,8 @@
   }
 
   function estLibre(item) {
-    return nomLibre(item.getAttribute("data-tooltip-origine")) ||
-           nomLibre(item.getAttribute("data-tooltip"));
+    return item.getAttribute("data-tooltip-origine") === LIBRE ||
+           item.getAttribute("data-tooltip") === LIBRE;
   }
 
   // ---------------------------------------------------------------
@@ -90,7 +88,7 @@
         item.setAttribute("data-tooltip-origine", item.getAttribute("data-tooltip") || "");
       }
       const origine = item.getAttribute("data-tooltip-origine");
-      const bloquer = !ouvert && !nomLibre(origine);
+      const bloquer = !ouvert && origine !== LIBRE;
 
       item.classList.toggle("menu-item--verrouille", bloquer);
 
