@@ -15,8 +15,8 @@
    Réglages : window.ANTI_TRICHE_CONFIG = { ... } avant le chargement.
    API      : AntiTriche.pause(ms) · AntiTriche.reprendre() · AntiTriche.etat()
    Mode enseignant : ajouter ?prof=1 à l'adresse (mémorisé), ?prof=0 pour retirer ;
-   ou connexion à TechLab (valable dans tous les onglets, désactivé à la déconnexion
-   de TechLab). Aucune alerte n'est jamais affichée ni signalée à un enseignant.
+   ou connexion à TechLab (iframes de l'onglet ; autres onglets pendant 4 h, désactivé à la
+   déconnexion de TechLab). Aucune alerte n'est jamais affichée ni signalée à un enseignant.
    ===================================================================== */
 (function () {
   "use strict";
@@ -70,12 +70,27 @@
   // Le statut est mémorisé dans localStorage (donc valable dans tous les onglets et après
   // redémarrage du navigateur) : posé par techlab/js/acces.js à la connexion à TechLab,
   // retiré à la déconnexion de TechLab. Il est ré-évalué à chaque départ de page.
+  // Règle (voir techlab/js/enseignant.js) :
+  //  1. ?prof=1 (at_prof) ;
+  //  2. session Supabase « techlab-auth » dans CET onglet (sessionStorage, partagée avec les iframes
+  //     de même origine) + drapeau « mermoz_enseignant » ;
+  //  3. autre onglet du même navigateur : drapeau persistant récent (moins de DUREE_DRAPEAU_MS),
+  //     rafraîchi à chaque page enseignant. Un drapeau ancien (poste laissé ouvert) est ignoré.
+  const DUREE_DRAPEAU_MS = 4 * 60 * 60 * 1000;
   function estEnseignant() {
     try {
       if (localStorage.getItem("at_prof") === "1") return true;
-      // Enseignant connecté à TechLab (session Supabase « techlab-auth » + drapeau persistant)
-      if (localStorage.getItem("techlab-auth") &&
-          (localStorage.getItem("mermoz_enseignant") || sessionStorage.getItem("mermoz_enseignant"))) return true;
+      const s = JSON.parse(sessionStorage.getItem("techlab-auth") || "null");
+      if (s && s.access_token && sessionStorage.getItem("mermoz_enseignant")) {
+        // on rafraîchit la date du drapeau persistant pour les autres onglets
+        const brut = JSON.parse(localStorage.getItem("mermoz_enseignant") || "{}") || {};
+        if (!brut.t || Date.now() - brut.t > 60000) {
+          localStorage.setItem("mermoz_enseignant", JSON.stringify({ email: brut.email || (s.user && s.user.email) || "", t: Date.now() }));
+        }
+        return true;
+      }
+      const f = JSON.parse(localStorage.getItem("mermoz_enseignant") || "null");
+      if (f && f.t && Date.now() - f.t < DUREE_DRAPEAU_MS) return true;
     } catch (e) { /* stockage indisponible : on continue */ }
     return false;
   }
