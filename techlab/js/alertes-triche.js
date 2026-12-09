@@ -1,6 +1,7 @@
 // Suivi des alertes anti-triche (niveau 3/3) — table Supabase « anti_triche_alertes ».
 // Accès réservé aux comptes enseignants (règles RLS : techlab_est_enseignant()).
 import { sb } from "./supabase-client.js";
+import { signaler, deconnecter } from "./enseignant.js";
 
 const $ = (s) => document.querySelector(s);
 const racine = $("#app");
@@ -223,7 +224,7 @@ function vuePrincipale() {
       el("div", { className: "actions" },
         el("button", { className: "btn", type: "button", onclick: actualiser }, icone("fa-rotate"), " Actualiser"),
         el("button", { className: "btn secondaire", type: "button", onclick: toutMarquerVu }, icone("fa-check-double"), " Tout marquer comme vu"),
-        el("button", { className: "btn secondaire", type: "button", onclick: async () => { await sb.auth.signOut(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"),
+        el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"),
         el("span", { id: "maj", className: "sous-titre maj" })),
       msg),
     tableau);
@@ -239,9 +240,10 @@ async function demarrer() {
   // Le compte doit figurer dans techlab_enseignants (même règle que les autres rubriques).
   const { data: ligne, error } = await sb.from("techlab_enseignants").select("user_id").maybeSingle();
   if (error || !ligne) {
-    await sb.auth.signOut();
+    await deconnecter();
     return vueConnexion("Ce compte n’est pas un compte enseignant TechLab.");
   }
+  signaler(session);
   vuePrincipale();
 }
 
