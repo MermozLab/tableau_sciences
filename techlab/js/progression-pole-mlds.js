@@ -8,6 +8,7 @@
 //  - un élève avec un seul positionnement n’a pas encore de différentiel de positionnement : seul le
 //    relèvement par les activités peut le faire évoluer.
 import { sb } from "./supabase-client.js";
+import { signaler, deconnecter } from "./enseignant.js";
 import { marquerPdf, nomFichierPdf } from "../../js/id-pdf.js";
 import { DOMAINES, COMPETENCES, ATELIERS_COMP, JEUX_COMP } from "./mlds-competences.js";
 
@@ -261,10 +262,11 @@ async function charger() {
     if (/reserve|JWT|permission|auth/i.test(error.message || "")) return vueConnexion("Accès réservé aux comptes enseignants : connectez-vous.");
     return message(zone, "Impossible de charger les données : " + error.message);
   }
+  try { const { data: s } = await sb.auth.getSession(); signaler(s.session); } catch (e) { /* sans effet sur la fiche */ }
   const outils = el("div", { className: "barre-outils no-print" },
     el("button", { className: "btn", type: "button", onclick: imprimerTous }, icone("fa-print"), " Imprimer toutes les fiches"),
     el("button", { className: "btn secondaire", type: "button", onclick: charger }, icone("fa-rotate"), " Actualiser"),
-    el("button", { className: "btn secondaire", type: "button", onclick: async () => { await sb.auth.signOut(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"));
+    el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"));
   if (!data || !data.length) {
     return racine.replaceChildren(outils, el("p", { className: "vide", textContent: "Aucun élève dans la classe POLE (table notation_eleves)." }));
   }
