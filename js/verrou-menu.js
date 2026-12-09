@@ -22,7 +22,7 @@
   "use strict";
 
   const CLE_ELEVE = "mermoz_eleve";
-  const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
+  const LIBRE = "TechLab";   // data-tooltip de l'icône laissée en accès libre
 
   const CLE_PROF = "mermoz_enseignant";   // localStorage (persistant, tous les onglets), posée par techlab/js/acces.js
   const CLE_SESSION = "techlab-auth";     // session Supabase (sessionStorage de l'onglet)
