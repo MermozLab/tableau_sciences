@@ -25,7 +25,7 @@
   const LIBRE = "Écran";   // data-tooltip de l'icône laissée en accès libre
 
   const CLE_PROF = "mermoz_enseignant";   // localStorage (persistant, tous les onglets), posée par techlab/js/acces.js
-  const CLE_SESSION = "techlab-auth";     // session Supabase (localStorage)
+  const CLE_SESSION = "techlab-auth";     // session Supabase (sessionStorage de l'onglet)
 
   let etatPrecedent = null;
 
@@ -40,15 +40,25 @@
     } catch (e) { return false; }
   }
 
-  // Enseignant connecté à TechLab : drapeau de l'onglet + session Supabase encore présente
+  // Enseignant connecté à TechLab : session Supabase de CET onglet (sessionStorage, partagée avec l'iframe
+  // TechLab) ET drapeau posé par techlab/js/enseignant.js. Sans session, un drapeau résiduel est ignoré.
+  function sessionTechLab() {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(CLE_SESSION) || "null");
+      return !!(s && s.access_token);
+    } catch (e) { return false; }
+  }
+
   function enseignantTechLab() {
     try {
-      // la session Supabase de TechLab est dans sessionStorage (voir techlab/js/supabase-client.js)
-      if (!sessionStorage.getItem(CLE_SESSION) && !lire(CLE_SESSION)) return null;
+      if (!sessionTechLab()) return null;
       const brut = sessionStorage.getItem(CLE_PROF) || lire(CLE_PROF);
       return brut ? (JSON.parse(brut) || {}) : null;
     } catch (e) { return null; }
   }
+
+  // Poste laissé ouvert : drapeau persistant sans session dans cet onglet = périmé, on l'efface
+  try { if (!sessionTechLab()) localStorage.removeItem(CLE_PROF); } catch (e) { /* ignoré */ }
 
   function estEnseignant() {
     return !!enseignantTechLab() || lire("at_prof") === "1";
