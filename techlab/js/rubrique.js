@@ -1,6 +1,7 @@
 // Module commun des rubriques « Protocoles de Chimie », « Protocoles de Physique » et « Notices appareils ».
 // La rubrique est lue dans <body data-rubrique="chimie|physique|notices">.
 import { sb } from "./supabase-client.js";
+import { signaler, deconnecter } from "./enseignant.js";
 
 const R = document.body.dataset.rubrique;
 const NOM = { chimie: "protocole de chimie", physique: "protocole de physique", notices: "notice d’appareil" }[R];
@@ -166,7 +167,7 @@ async function demarrer() {
   const boutons = lecture
     ? [el("button", { className: "btn", type: "button", onclick: () => { memoriserLecture(false); vueConnexion(); } }, icone("fa-right-to-bracket"), " Connexion enseignant")]
     : [el("button", { className: "btn", type: "button", onclick: () => formulaire() }, icone("fa-plus"), " Ajouter"),
-       el("button", { className: "btn secondaire", type: "button", onclick: async () => { await sb.auth.signOut(); memoriserLecture(false); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter")];
+       el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter")];
   racine.replaceChildren(
     el("div", { className: "barre" },
       el("input", { id: "recherche", type: "search", placeholder: "Rechercher un titre ou un mot du contenu", ariaLabel: "Rechercher", oninput: afficherListe }),
@@ -175,6 +176,7 @@ async function demarrer() {
   if (lecture) message(msg, "Mode lecture : consultation et impression uniquement.", "ok");
   try {
     await charger();
+    signaler(session);   // lecture autorisée par RLS = compte enseignant : menu déverrouillé, anti-triche suspendu
     afficherListe();
   } catch (e) {
     message(msg, lecture
