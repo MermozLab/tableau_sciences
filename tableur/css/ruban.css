@@ -1,10 +1,10 @@
-/* Ruban façon OnlyOffice (thème sombre) pour le tableur Mermoz Lab.
+/* Ruban façon OnlyOffice (thème clair) pour le tableur Mermoz Lab.
  * Chargé après tableur.css ; tout est préfixé « rb- » pour ne pas entrer en conflit avec l'existant.
  */
 .rb-haut {
-  --rb-fond: #2b2b2b; --rb-ruban: #404040; --rb-champ: #333333; --rb-bord: #666666;
-  --rb-texte: #ececec; --rb-doux: #b8b8b8; --rb-survol: #575757; --rb-actif: #666666; --rb-accent: #4caf50;
-  --rb-focus: #8ec9ff;
+  --rb-fond: #f3f3f3; --rb-ruban: #ffffff; --rb-champ: #ffffff; --rb-bord: #c8c8c8;
+  --rb-texte: #383838; --rb-doux: #6b6b6b; --rb-survol: #e8e8e8; --rb-actif: #dbe5f7; --rb-accent: #3a8056;
+  --rb-focus: #446eca; --rb-bleu: #446eca; --rb-trait: #e1e1e1;
   background: var(--rb-fond); color: var(--rb-texte);
   font: 14px/1.3 "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif;
   padding: 0; margin: 0; border: 0; display: block; position: relative; flex: 0 0 auto;
@@ -35,15 +35,15 @@
 .rb-onglets { display: flex; align-items: flex-end; gap: 2px; height: 34px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
 .rb-onglet { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 4px 14px 5px; height: 100%;
   font-size: 15px; color: var(--rb-texte); white-space: nowrap; }
-.rb-onglet:hover { background: rgba(255, 255, 255, .08); }
+.rb-onglet:hover { background: rgba(0, 0, 0, .06); }
 .rb-onglet[aria-selected="true"] { border-bottom-color: var(--rb-accent); }
 .rb-espace { flex: 1 1 auto; }
 
 /* ---- ruban ---- */
 .rb-rubans { padding: 0 8px 6px; }
 .rb-panneau { display: flex; align-items: stretch; gap: 0; height: 88px; padding: 4px 6px; box-sizing: border-box; overflow-x: auto; overflow-y: hidden;
-  background: var(--rb-ruban); border-radius: 8px; scrollbar-width: thin; }
-.rb-groupe { display: flex; flex-direction: column; justify-content: space-between; padding: 0 10px; border-right: 1px solid rgba(255, 255, 255, .14); flex: none; }
+  background: var(--rb-ruban); border-radius: 8px; border: 1px solid #e6e6e6; scrollbar-width: thin; }
+.rb-groupe { display: flex; flex-direction: column; justify-content: space-between; padding: 0 10px; border-right: 1px solid var(--rb-trait); flex: none; }
 .rb-groupe:last-child { border-right: 0; }
 .rb-corps { display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 auto; }
 .rb-legende { text-align: center; font-size: 11px; color: var(--rb-doux); line-height: 14px; white-space: nowrap; }
@@ -54,7 +54,7 @@
 .rb-grand { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 56px; padding: 2px 8px; }
 .rb-grand .rb-i { width: 26px; height: 26px; }
 .rb-grand span { font-size: 12px; line-height: 14px; white-space: nowrap; }
-.rb-principal { background: rgba(76, 175, 80, .18); }
+.rb-principal { background: rgba(58, 128, 86, .14); }
 .rb-moyen { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 28px; font-size: 13px; text-align: left; }
 .rb-moyen .rb-i { width: 18px; height: 18px; }
 
@@ -81,14 +81,14 @@
 }
 @media print { .rb-haut { display: none; } }
 
-/* ---- barre des feuilles (bas de page) et panneau des graphiques : même thème sombre ---- */
-.onglets { background: #2b2b2b; border-top: 1px solid #1c1c1c; padding: 0 8px; gap: 2px; }
+/* ---- barre des feuilles (bas de page) et panneau des graphiques : même thème clair ---- */
+.onglets { background: #f3f3f3; border-top: 1px solid #dcdcdc; padding: 0 8px; gap: 2px; }
 .onglets .onglet, .onglets .onglet-action {
-  background: transparent; color: #ececec; border: 0; border-top: 3px solid transparent; border-radius: 0;
+  background: transparent; color: #383838; border: 0; border-top: 3px solid transparent; border-radius: 0;
   padding: 6px 14px 7px; font-size: 13px; max-width: 220px;
 }
-.onglets .onglet:hover, .onglets .onglet-action:hover { background: rgba(255, 255, 255, .1); border-color: transparent; }
-.onglets .onglet.actif { background: #404040; border-top-color: #4caf50; color: #fff; font-weight: 600; }
-.onglets .onglet:focus-visible, .onglets .onglet-action:focus-visible { outline: 2px solid #8ec9ff; outline-offset: -2px; }
-.panneau { background: #333333; border-left-color: #1c1c1c; }
-.carte-graph { border-color: #1c1c1c; }
+.onglets .onglet:hover, .onglets .onglet-action:hover { background: rgba(0, 0, 0, .07); border-color: transparent; }
+.onglets .onglet.actif { background: #ffffff; border-top-color: #3a8056; color: #1f1f1f; font-weight: 600; }
+.onglets .onglet:focus-visible, .onglets .onglet-action:focus-visible { outline: 2px solid #446eca; outline-offset: -2px; }
+.panneau { background: #f3f3f3; border-left-color: #dcdcdc; }
+.carte-graph { border-color: #dcdcdc; }
