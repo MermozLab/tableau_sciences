@@ -48,7 +48,7 @@ function gererAutoRefresh() {
   }
 
   if (els.auto.checked) {
-    pollInterval = setInterval(chargerEtAfficher, 4000);
+    pollInterval = setInterval(() => { if (!document.hidden) chargerEtAfficher(); }, 15000);
   }
 }
 
