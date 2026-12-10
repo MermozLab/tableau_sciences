@@ -16,6 +16,13 @@
  *   - au clic sur Sujet A / B / C (ou changement de sous-onglet par le code).
  * Le conteneur #puzzle-rappel ne contient qu'un seul <p> : celui du sujet actif
  * (repris tel quel par compte-rendu-algebre.js pour l'impression).
+ *
+ * Questions du sujet (option, TD05) : si la trace écrite contient une liste
+ * #puzzle-questions-cr, les 5 questions du sujet actif y sont affichées (à la place de
+ * questions génériques) et ne sont plus affichées dans le sujet, dont la liste
+ * #puzzle-x-enonce reste dans le HTML, masquée, comme simple source de données (remplie
+ * par puzzle-algebre.js). Les réponses sont conservées séparément pour chaque sujet
+ * quand l'élève passe de A à B ou C. Sans #puzzle-questions-cr, rien ne change.
  * ============================================================
  */
 
@@ -45,8 +52,45 @@ export function initPuzzleAffichage() {
     return (el ? el.textContent : '').replace(/^\s*Problématique\s*:\s*/i, '').trim();
   };
 
+  // ---- Questions du sujet actif dans la trace écrite (option) ----
+  const listeCR = document.getElementById('puzzle-questions-cr');
+  const reponses = { a: [], b: [], c: [] };   // réponses saisies, par sujet
+  let lettreAffichee = null;
+
+  const questionsDuSujet = (lettre) =>
+    [...document.querySelectorAll(`#puzzle-${lettre}-enonce > li`)]
+      .map((li) => li.textContent.trim());
+
+  const afficherQuestions = (lettre) => {
+    if (!listeCR) return;
+    const items = [...listeCR.querySelectorAll(':scope > li')];
+
+    // Changement de sujet : on met de côté les réponses du sujet quitté
+    // et on remet celles du nouveau sujet.
+    const change = lettreAffichee !== null && lettreAffichee !== lettre;
+    if (change) {
+      items.forEach((li, i) => {
+        const zone = li.querySelector('textarea');
+        if (zone) reponses[lettreAffichee][i] = zone.value;
+      });
+    }
+
+    const questions = questionsDuSujet(lettre);
+    items.forEach((li, i) => {
+      const titre = li.querySelector('.puzzle-question-texte');
+      if (titre) {
+        titre.textContent = questions[i]
+          || `Question ${i + 1} du sujet ${lettre.toUpperCase()} (s'affiche après le choix de la filière).`;
+      }
+      const zone = li.querySelector('textarea');
+      if (zone && change) zone.value = reponses[lettre][i] || '';
+    });
+    lettreAffichee = lettre;
+  };
+
   const afficher = () => {
     const lettre = lettreActive();
+    afficherQuestions(lettre);
     const texte = problematique(lettre);
     const p = document.createElement('p');
     if (texte) {
@@ -74,6 +118,12 @@ export function initPuzzleAffichage() {
   LETTRES.forEach((l) => {
     const el = document.getElementById(`puzzle-${l}-problematique`);
     if (el) observateurTextes.observe(el, { childList: true, characterData: true, subtree: true });
+  });
+
+  // Questions des sujets : réécrites par puzzle-algebre.js au changement de filière.
+  LETTRES.forEach((l) => {
+    const ol = document.getElementById(`puzzle-${l}-enonce`);
+    if (ol && listeCR) observateurTextes.observe(ol, { childList: true });
   });
 
   const select = document.getElementById('select-filiere-pro');
