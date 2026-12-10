@@ -173,7 +173,7 @@ function arreterActualisation() { clearInterval(minuteur); minuteur = null; }
 function planifierActualisation() {
   arreterActualisation();
   if (!$("#f-auto")?.checked) return;
-  minuteur = setInterval(() => { if (document.visibilityState === "visible") actualiser(); }, 5000);
+  minuteur = setInterval(() => { if (document.visibilityState === "visible") actualiser(); }, 20000);
 }
 
 /* ---------- Vue principale ---------- */
