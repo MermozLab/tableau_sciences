@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="css/formules.css">
     <link rel="stylesheet" href="lib/katex/katex.min.css">
     <link rel="stylesheet" href="css/insertion.css">
+    <link rel="stylesheet" href="css/miseenpage.css">
 </head>
 <body>
 
@@ -73,6 +74,20 @@
     <symbol id="i-entete" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18"/><path d="M5 7h14M5 17h14M8 11h8M8 13.5h6"/></symbol>
     <symbol id="i-equation" viewBox="0 0 24 24"><path d="M4 13l3 5 4-13h9"/></symbol>
     <symbol id="i-symbole" viewBox="0 0 24 24"><path d="M4 19h5v-2.5A7 7 0 1 1 15 16.5V19h5"/></symbol>
+    <symbol id="i-marges" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18"/><rect class="a" x="8" y="6" width="8" height="12" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-orient" viewBox="0 0 24 24"><rect x="4" y="7" width="11" height="14"/><path class="a" d="M12 3.5h5a3 3 0 0 1 3 3v2M20 8.5l-2-2M20 8.5l2-2"/></symbol>
+    <symbol id="i-taille" viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="18"/><path class="a" d="M3.5 3v18M2 3h3M2 21h3"/></symbol>
+    <symbol id="i-zone" viewBox="0 0 24 24"><rect class="a" x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M4 10h16M10 4v16"/></symbol>
+    <symbol id="i-sauts" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M6 3v6M18 3v6M6 21v-6M18 21v-6"/><path class="a" d="M3 12h4M10 12h4M17 12h4"/></symbol>
+    <symbol id="i-echelle" viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10"/><path class="a" d="M10 10l9 9M14.5 19H19v-4.5"/></symbol>
+    <symbol id="i-titres" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 14h16M10 9v11"/><path class="a" d="M4 9h16"/></symbol>
+    <symbol id="i-rtl" viewBox="0 0 24 24"><path d="M20 4H9.5a3.5 3.5 0 0 0 0 7H11M14 4v14M18 4v14"/><path class="a" d="M9 21l-5-3 5-3"/></symbol>
+    <symbol id="i-avant" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12"/><rect class="a" x="9" y="9" width="12" height="12"/></symbol>
+    <symbol id="i-arriere" viewBox="0 0 24 24"><rect class="a" x="3" y="3" width="12" height="12"/><rect x="9" y="9" width="12" height="12"/></symbol>
+    <symbol id="i-aligner" viewBox="0 0 24 24"><path d="M4 3v18"/><rect class="a" x="7" y="6" width="12" height="4"/><rect class="a" x="7" y="14" width="7" height="4"/></symbol>
+    <symbol id="i-groupe" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><rect class="a" x="2" y="2" width="20" height="20" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-combiner" viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle class="a" cx="15" cy="14" r="5"/></symbol>
+    <symbol id="i-couleurs" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.1-1.1 1.5-2.3-.6-1.4.3-2.7 1.9-2.7H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle class="f" cx="8" cy="11" r="1.3"/><circle class="f" cx="12" cy="7.5" r="1.3"/><circle class="f" cx="16" cy="10" r="1.3"/></symbol>
   </defs>
 </svg>
 
@@ -95,6 +110,7 @@
         <button type="button" role="tab" class="rb-onglet" id="rbT-fichier" aria-controls="rbP-fichier" aria-selected="false" tabindex="-1">Fichier</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-accueil" aria-controls="rbP-accueil" aria-selected="true">Accueil</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-insertion" aria-controls="rbP-insertion" aria-selected="false" tabindex="-1">Insertion</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-miseenpage" aria-controls="rbP-miseenpage" aria-selected="false" tabindex="-1">Mise en page</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-formule" aria-controls="rbP-formule" aria-selected="false" tabindex="-1">Formule</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-collab" aria-controls="rbP-collab" aria-selected="false" tabindex="-1">Collaboration</button>
         <span class="rb-espace"></span>
@@ -182,6 +198,42 @@
                 <button type="button" class="rb-grand" id="btnEquation" title="Insérer une équation" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-equation"/></svg><span class="ins-liste">Équation</span></button>
                 <button type="button" class="rb-grand" id="btnSymbole" title="Insérer un symbole" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-symbole"/></svg><span class="ins-liste">Symbole</span></button>
             </div><div class="rb-legende">Symboles</div></div>
+        </section>
+
+        <section class="rb-panneau" id="rbP-miseenpage" role="tabpanel" aria-labelledby="rbT-miseenpage" hidden>
+            <div class="rb-groupe"><div class="rb-corps rb-grille2">
+                    <button type="button" class="rb-ico" id="mepRCopier" data-relais="btnCopier" title="Copier (Ctrl+C)" aria-label="Copier (Ctrl+C)"><svg class="rb-i" aria-hidden="true"><use href="#i-copy"/></svg></button>
+                    <button type="button" class="rb-ico" id="mepRCouper" data-relais="btnCouper" title="Couper (Ctrl+X)" aria-label="Couper (Ctrl+X)"><svg class="rb-i" aria-hidden="true"><use href="#i-cut"/></svg></button>
+                    <button type="button" class="rb-ico" id="mepRColler" data-relais="btnColler" title="Coller (Ctrl+V)" aria-label="Coller (Ctrl+V)"><svg class="rb-i" aria-hidden="true"><use href="#i-paste"/></svg></button>
+                    <button type="button" class="rb-ico" id="mepRPinceau" data-relais="btnPinceau" title="Copier la mise en forme" aria-label="Copier la mise en forme"><svg class="rb-i" aria-hidden="true"><use href="#i-brush"/></svg></button>
+            </div><div class="rb-legende">Presse-papiers</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="mepMarges" title="Marges de la page imprimée" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-marges"/></svg><span class="mep-liste">Marges</span></button>
+                <button type="button" class="rb-grand" id="mepOrientation" title="Portrait ou paysage" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-orient"/></svg><span class="mep-liste">Orientation</span></button>
+                <button type="button" class="rb-grand" id="mepTaille" title="Taille du papier" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-taille"/></svg><span class="mep-liste">Taille</span></button>
+                <button type="button" class="rb-grand" id="mepZone" title="Imprimer seulement les cellules sélectionnées" aria-haspopup="menu" aria-expanded="false" aria-pressed="false"><svg class="rb-i" aria-hidden="true"><use href="#i-zone"/></svg><span class="mep-liste">Zone d'impression</span></button>
+                <button type="button" class="rb-grand" id="mepSauts" title="Insérer ou supprimer un saut de page" aria-haspopup="menu" aria-expanded="false" aria-pressed="false"><svg class="rb-i" aria-hidden="true"><use href="#i-sauts"/></svg><span class="mep-liste">Sauts de page</span></button>
+                <button type="button" class="rb-grand" id="mepEntete" data-relais="btnEntete" title="En-tête et pied de page pour l'impression"><svg class="rb-i" aria-hidden="true"><use href="#i-entete"/></svg><span>En-tête/Pied<br>de page</span></button>
+                <button type="button" class="rb-grand" id="mepEchelle" title="Réduire ou agrandir l'impression" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-echelle"/></svg><span class="mep-liste">Mettre à<br>l'échelle</span></button>
+                <button type="button" class="rb-grand" id="mepTitres" title="Répéter les premières lignes sur chaque page" aria-pressed="false"><svg class="rb-i" aria-hidden="true"><use href="#i-titres"/></svg><span>Titres à<br>imprimer</span></button>
+            </div><div class="rb-legende">Page</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="mepRtl" title="Afficher la feuille de droite à gauche" aria-pressed="false"><svg class="rb-i" aria-hidden="true"><use href="#i-rtl"/></svg><span>Feuille de<br>droite à gauche</span></button>
+                <div class="rb-cases">
+                    <label class="rb-case"><input type="checkbox" id="mepQuadrillage" checked> Imprimer le quadrillage</label>
+                    <label class="rb-case"><input type="checkbox" id="mepEntetes" checked> Imprimer les en-têtes</label>
+                </div>
+            </div><div class="rb-legende">Feuille</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="mepAvant" title="Placer l'objet sélectionné devant les autres" aria-haspopup="menu" aria-expanded="false" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-avant"/></svg><span class="mep-liste">Déplacer vers<br>l'avant</span></button>
+                <button type="button" class="rb-grand" id="mepArriere" title="Placer l'objet sélectionné derrière les autres" aria-haspopup="menu" aria-expanded="false" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-arriere"/></svg><span class="mep-liste">Envoyer vers<br>l'arrière</span></button>
+                <button type="button" class="rb-grand" id="mepAligner" title="Aligner l'objet sélectionné sur la zone visible" aria-haspopup="menu" aria-expanded="false" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-aligner"/></svg><span class="mep-liste">Aligner</span></button>
+                <button type="button" class="rb-grand" id="mepGroupe" title="Grouper plusieurs objets (bientôt disponible : un seul objet peut être sélectionné)" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-groupe"/></svg><span>Groupe</span></button>
+                <button type="button" class="rb-grand" id="mepCombiner" title="Combiner des formes (bientôt disponible)" disabled><svg class="rb-i" aria-hidden="true"><use href="#i-combiner"/></svg><span>Combiner<br>les formes</span></button>
+            </div><div class="rb-legende">Objets</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="mepCouleurs" title="Couleurs des graphiques" aria-haspopup="menu" aria-expanded="false"><svg class="rb-i" aria-hidden="true"><use href="#i-couleurs"/></svg><span class="mep-liste">Couleurs</span></button>
+            </div><div class="rb-legende">Thème</div></div>
         </section>
 
         <section class="rb-panneau" id="rbP-formule" role="tabpanel" aria-labelledby="rbT-formule" hidden>
@@ -346,10 +398,8 @@
 <script src="js/collab.js"></script>
 <script src="js/ruban.js"></script>
 <script src="js/insertion.js"></script>
+<script src="js/miseenpage.js"></script>
 <script src="js/formules.js"></script>
 <script>window.Tableur.demarrer();</script>
-<script type="module" src="js/tableur-pdf.js"></script>
-<script>window.ANTI_TRICHE_CONFIG={effacer:["mermozlab-tableur"],cleSalle:"mermozlab-tableur-salle"};</script>
-<script src="../js/anti-triche.js" defer></script>
 </body>
 </html>
