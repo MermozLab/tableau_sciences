@@ -6,6 +6,7 @@
   var T = window.Tableur, U = T.util;
   var PALETTE = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#CC79A7', '#56B4E9', '#F0E442', '#6c757d'];
   var instances = [], timer = null, enEdition = null;
+  function pal() { return (T.palette && T.palette.length) ? T.palette : PALETTE; }   // modifiable par le bouton « Couleurs » (js/miseenpage.js)
 
   function $(id) { return document.getElementById(id); }
 
@@ -82,7 +83,7 @@
       series.push({
         nom: g.entetes && M[0][c] !== '' ? M[0][c] : 'Série ' + (k + 1),
         valeurs: lignes.map(function (r) { return U.enNombre(r[c]); }),
-        couleur: PALETTE[k % PALETTE.length]
+        couleur: pal()[k % pal().length]
       });
     }
     if (!series.some(function (s) { return s.valeurs.some(function (v) { return v !== null; }); })) { return null; }
@@ -95,7 +96,7 @@
       var s0 = series[0];
       cfg = { type: 'pie', data: { labels: etiquettes, datasets: [{
         label: s0.nom, data: s0.valeurs,
-        backgroundColor: etiquettes.map(function (_, i) { return PALETTE[i % PALETTE.length]; }),
+        backgroundColor: etiquettes.map(function (_, i) { return pal()[i % pal().length]; }),
         borderColor: '#fff', borderWidth: 2 }] },
         options: { plugins: { title: titre, legend: legende } } };
     } else if (g.type === 'nuage') {

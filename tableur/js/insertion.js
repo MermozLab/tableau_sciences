@@ -1926,6 +1926,46 @@
     if (Object.keys(liens).length) { ins.liens[fid] = liens; }
   };
 
+  /* ---------------- API pour l'onglet « Mise en page » (js/miseenpage.js) : ordre et alignement de l'objet sélectionné ---------------- */
+  T.objetsApi = {
+    selection: function () { var o = objetSel(); return o ? { id: o.id, type: o.type } : null; },
+    ordre: function (mode) {
+      var o = objetSel(), a = E.objets, i, j;
+      if (!o) { return false; }
+      i = a.indexOf(o);
+      a.splice(i, 1);
+      if (mode === 'premier') { a.push(o); }
+      else if (mode === 'arriere-plan') { a.unshift(o); }
+      else if (mode === 'avant') {
+        j = i;
+        while (j < a.length && a[j].feuille !== o.feuille) { j++; }
+        if (j < a.length) { a.splice(j + 1, 0, o); } else { a.push(o); }
+      } else {
+        j = i - 1;
+        while (j >= 0 && a[j].feuille !== o.feuille) { j--; }
+        if (j >= 0) { a.splice(j, 0, o); } else { a.unshift(o); }
+      }
+      changer(); rendre();
+      return true;
+    },
+    aligner: function (mode) {
+      var o = objetSel(), f = feuille(), c = f && f.couche, d = c && o && domObjet(c, o.id), ct = f && f.inst && f.inst.content, g = f && f.geo, w, h, x0, y0, x1, y1;
+      if (!o || !d || !ct) { return false; }
+      w = d.offsetWidth; h = d.offsetHeight;
+      x0 = ct.scrollLeft + (g ? g.x0 : 0); y0 = ct.scrollTop + (g ? g.y0 : 0);
+      x1 = ct.scrollLeft + ct.clientWidth; y1 = ct.scrollTop + ct.clientHeight;
+      if (mode === 'gauche') { o.x = x0; }
+      else if (mode === 'centre') { o.x = x0 + (x1 - x0 - w) / 2; }
+      else if (mode === 'droite') { o.x = x1 - w; }
+      else if (mode === 'haut') { o.y = y0; }
+      else if (mode === 'milieu') { o.y = y0 + (y1 - y0 - h) / 2; }
+      else if (mode === 'bas') { o.y = y1 - h; }
+      o.x = Math.max(0, Math.round(o.x)); o.y = Math.max(0, Math.round(o.y));
+      changer(); rendre();
+      return true;
+    }
+  };
+
   /* ---------------- évènements globaux ---------------- */
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && pinceau) { annulerPinceau(); return; }
@@ -1938,7 +1978,7 @@
   }, true);
   document.addEventListener('mousedown', function (e) {
     if (!selId) { return; }
-    if (e.target.closest && e.target.closest('.ob,.ins-barre,.ins-menu,.ins-dlg')) { return; }
+    if (e.target.closest && e.target.closest('.ob,.ins-barre,.ins-menu,.ins-dlg,.rb-haut')) { return; }
     selId = null;
     var f = feuille(), c = f && f.couche, b;
     if (c) {
