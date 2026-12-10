@@ -1,0 +1,43 @@
+/* Onglet « Mise en page » du tableur Mermoz Lab (thème clair).
+ * Chargé après insertion.css et formules.css. Tout est préfixé « mep- ».
+ */
+.rb-i .a { stroke: var(--rb-bleu, #446eca); }
+.rb-i .f { fill: var(--rb-bleu, #446eca); stroke: none; }
+
+/* cases à cocher du ruban (quadrillage, en-têtes) */
+.rb-cases { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.rb-case { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.rb-case input { width: 16px; height: 16px; margin: 0; accent-color: #3a8056; cursor: pointer; }
+
+.rb-grand[aria-pressed="true"] { background: var(--rb-actif); outline: 1px solid var(--rb-bleu); }
+.rb-grand:disabled { opacity: .45; cursor: default; }
+.rb-grand:disabled:hover { background: transparent; }
+.rb-haut .mep-liste::after {
+  content: ""; display: inline-block; width: 5px; height: 5px; margin: -3px 0 0 6px; vertical-align: middle;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+
+/* menus : coche de l'option active */
+.ins-menu-item .mep-coche { display: inline-block; width: 14px; flex: none; color: #3a8056; font-weight: 700; }
+
+/* sauts de page visibles à l'écran */
+@media screen {
+  tr.mep-saut > td { border-top: 2px dashed #3a8056 !important; }
+}
+
+/* feuille de droite à gauche */
+.mep-rtl table.jexcel { direction: rtl; margin-left: auto; }
+.mep-rtl table.jexcel > thead > tr > td:first-child,
+.mep-rtl table.jexcel > tbody > tr > td:first-child { left: auto; right: 0; }
+
+/* impression : options choisies dans l'onglet (classes posées par js/miseenpage.js pendant l'impression) */
+@media print {
+  html.mep-p-sans-quadrillage table.jexcel > tbody > tr > td:not(.jexcel_row) { border-color: transparent !important; }
+  html.mep-p-sans-entetes table.jexcel > thead > tr:not(.mep-titre),
+  html.mep-p-sans-entetes table.jexcel td.jexcel_row,
+  html.mep-p-sans-entetes table.jexcel td.jexcel_selectall { display: none !important; }
+  table.jexcel > thead { display: table-header-group; }
+  tr.mep-saut { page-break-before: always; break-before: page; }
+  tr.mep-titre-orig { display: none !important; }
+  .mep-menu { display: none !important; }
+}
