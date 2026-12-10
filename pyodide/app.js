@@ -829,6 +829,36 @@ json.dumps(_images)
             String(d.getDate()).padStart(2, "0");
     }
 
+    // Identité validée sur l'accueil (localStorage « mermoz_eleve ») :
+    // valeur par défaut des champs Nom / Prénom / Classe de la rubrique Identification.
+    function prerempliIdentiteAccueil() {
+        let e = null;
+        try { e = JSON.parse(localStorage.getItem("mermoz_eleve") || "null"); } catch (err) {}
+        if (!e || !e.nom || !e.prenom) return false;
+
+        const poser = (id, valeur) => {
+            const champ = document.getElementById(id);
+            if (!champ || !valeur) return;
+            champ.value = valeur;
+            if (e.verifie) {            // identité vérifiée dans Supabase : non modifiable
+                champ.readOnly = true;
+                champ.classList.add("identite-verrouillee");
+            }
+        };
+
+        poser("nom-eleve", e.nom);
+        poser("prenom-eleve", e.prenom);
+        if (e.classe && e.classe !== "Autre_classe") poser("classe-eleve", e.classe);
+        return true;
+    }
+
+    prerempliIdentiteAccueil();
+
+    // Identité changée dans un autre onglet (« Changer d'élève » sur l'accueil)
+    window.addEventListener("storage", ev => {
+        if (ev.key === "mermoz_eleve") prerempliIdentiteAccueil();
+    });
+
     async function printPdf() {
         if (!editor || !output) return;
 
