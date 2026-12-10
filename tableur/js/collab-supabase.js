@@ -40,6 +40,31 @@
     function envoyer(evenement, charge) {
       if (joint) { canal.send({ type: 'broadcast', event: evenement, payload: charge }); }
     }
+
+    // Économie de trafic : la position du curseur / de la sélection n'est diffusée qu'au plus
+    // 1 fois par seconde (le dernier état est toujours envoyé), au lieu d'à chaque clic ou flèche.
+    var etatTimer = null, etatDernier = 0;
+    function envoyerEtat() {
+      if (!joint) { return; }
+      var attente = 1000 - (Date.now() - etatDernier);
+      if (attente <= 0) {
+        etatDernier = Date.now();
+        envoyer('etat', { de: moi, etat: local });
+      } else if (!etatTimer) {
+        etatTimer = setTimeout(function () { etatTimer = null; envoyerEtat(); }, attente);
+      }
+    }
+
+    // Économie de trafic : les modifications du classeur sont regroupées sur 250 ms
+    // puis fusionnées en un seul message (Yjs mergeUpdates) au lieu d'un message par frappe.
+    var majFile = [], majTimer = null;
+    function viderMaj() {
+      majTimer = null;
+      if (!majFile.length) { return; }
+      var lot = majFile; majFile = [];
+      envoyerMaj(lot.length > 1 && typeof Y.mergeUpdates === 'function' ? Y.mergeUpdates(lot) : lot[0]);
+      if (lot.length > 1 && typeof Y.mergeUpdates !== 'function') { for (var k = 1; k < lot.length; k++) { envoyerMaj(lot[k]); } }
+    }
     function envoyerMaj(u8, pour) {
       var b = versB64(u8), n = Math.ceil(b.length / MORCEAU) || 1, id = moi + '-' + (++compteur);
       for (var i = 0; i < n; i++) {
@@ -51,15 +76,15 @@
     var awareness = {
       on: function (nom, f) { self.on('aw-' + nom, f); },
       getStates: function () { var m = new Map(etats); m.set(doc.clientID, local); return m; },
-      setLocalStateField: function (champ, valeur) { local[champ] = valeur; envoyer('etat', { de: moi, etat: local }); },
-      setLocalState: function (v) { local = v || {}; envoyer('etat', { de: moi, etat: v }); }
+      setLocalStateField: function (champ, valeur) { local[champ] = valeur; envoyerEtat(); },
+      setLocalState: function (v) { local = v || {}; if (v) { envoyerEtat(); } else { envoyer('etat', { de: moi, etat: null }); } }
     };
     this.awareness = awareness;
 
     function declarerPret() {
       if (pret || detruit) { return; }
       pret = true;
-      clearInterval(minuteur);
+      clearTimeout(minuteur);
       canal.track({ pret: true });
       emettre('sync', true);
     }
@@ -74,7 +99,11 @@
       if (autres.every(function (k) { return Number(moi) < Number(k); })) { declarerPret(); }
     }
 
-    function surMaj(u, origine) { if (origine !== self && pret) { envoyerMaj(u); } }
+    function surMaj(u, origine) {
+      if (origine === self || !pret) { return; }
+      majFile.push(u);
+      if (!majTimer) { majTimer = setTimeout(viderMaj, 250); }
+    }
     doc.on('update', surMaj);
 
     canal.on('broadcast', { event: 'maj' }, function (m) {
@@ -87,17 +116,21 @@
       Y.applyUpdate(doc, depuisB64(r.parts.join('')), self);
       if (c.pour) { declarerPret(); }
     });
+    var dejaServi = {};
     canal.on('broadcast', { event: 'demande' }, function (m) {
       if (!pret) { return; }
-      envoyerMaj(Y.encodeStateAsUpdate(doc, depuisB64(m.payload.sv)), m.payload.de);
-      envoyer('etat', { de: moi, etat: local });
+      var qui = m.payload.de, t = Date.now();
+      if (dejaServi[qui] && t - dejaServi[qui] < 3000) { return; }
+      dejaServi[qui] = t;
+      envoyerMaj(Y.encodeStateAsUpdate(doc, depuisB64(m.payload.sv)), qui);
+      envoyerEtat();
     });
     canal.on('broadcast', { event: 'etat' }, function (m) {
       var id = Number(m.payload.de);
       if (m.payload.etat) { etats.set(id, m.payload.etat); } else { etats.delete(id); }
       emettre('aw-change');
     });
-    canal.on('presence', { event: 'join' }, function () { envoyer('etat', { de: moi, etat: local }); });
+    canal.on('presence', { event: 'join' }, function () { envoyerEtat(); });
     canal.on('presence', { event: 'leave' }, function (e) { etats.delete(Number(e.key)); emettre('aw-change'); });
 
     canal.subscribe(function (statut) {
@@ -106,18 +139,24 @@
       if (!joint) { emettre('status', { status: 'disconnected' }); return; }
       emettre('status', { status: 'connected' });
       canal.track({ pret: pret });
-      envoyer('etat', { de: moi, etat: local });
+      envoyerEtat();
       if (pret) { // reconnexion : échanger ce qui a manqué
         demander(); envoyerMaj(Y.encodeStateAsUpdate(doc));
       } else {
-        clearInterval(minuteur);
-        minuteur = setInterval(essayer, 1500);
+        clearTimeout(minuteur);
+        var essais = 0;
+        (function boucle() {
+          if (detruit || pret) { return; }
+          essayer();
+          essais++;
+          minuteur = setTimeout(boucle, Math.min(8000, 1500 * Math.pow(2, Math.min(essais, 3))));
+        })();
       }
     });
 
     this.destroy = function () {
       detruit = true; joint = false;
-      clearInterval(minuteur);
+      clearTimeout(minuteur); clearTimeout(etatTimer); clearTimeout(majTimer);
       doc.off('update', surMaj);
       client.removeChannel(canal);
     };
