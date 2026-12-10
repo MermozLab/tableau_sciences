@@ -37,7 +37,7 @@
       wrap.appendChild(chip);
     });
   }
-  participantPollInterval = setInterval(refreshParticipants, 2000);
+  participantPollInterval = setInterval(() => { if (!document.hidden) refreshParticipants(); }, 5000);
   refreshParticipants();
 
   document.getElementById("btn-reset").addEventListener("click", async () => {
@@ -165,18 +165,19 @@
   // Interroge Supabase régulièrement pour afficher le compteur en direct pendant la manche en cours
   function startLivePolling(roundId) {
     clearInterval(pollInterval);
+    let total = 0, tick = 0;
     const update = async () => {
       const { good, bad } = await memoryGetCounts(roundId);
       document.getElementById("count-good").textContent = good;
       document.getElementById("count-bad").textContent = bad;
-      const participants = await memoryGetParticipants();
-      const total = participants.length;
+      // Le nombre de participants change peu : on le relit seulement 1 fois sur 5 (HEAD, sans contenu)
+      if (tick++ % 5 === 0) total = await memoryCountParticipants();
       const reponses = good + bad;
       document.getElementById("reponses-recues").textContent =
         total > 0 ? `${reponses} / ${total} participants ont répondu` : "";
     };
     update();
-    pollInterval = setInterval(update, 1500);
+    pollInterval = setInterval(() => { if (!document.hidden) update(); }, 3000);
   }
 
   function runTimer(seconds, onDone) {
@@ -234,7 +235,7 @@
 
   document.getElementById("btn-restart").addEventListener("click", () => {
     showScreen("accueil");
-    participantPollInterval = setInterval(refreshParticipants, 2000);
+    participantPollInterval = setInterval(() => { if (!document.hidden) refreshParticipants(); }, 5000);
     refreshParticipants();
   });
 })();

@@ -8,6 +8,22 @@ const MEMORY_HEADERS = {
   Authorization: `Bearer ${MEMORY_SUPABASE_KEY}`,
 };
 
+// --- Interrogation régulière économe (limite l'egress Supabase) ---
+// Appelle fn toutes les `ms` millisecondes, mais UNIQUEMENT quand l'onglet est visible.
+// Un téléphone en veille ou un onglet en arrière-plan n'envoie donc plus aucune requête.
+// Retourne une fonction stop().
+function memoryPoll(fn, ms) {
+  let timer = null;
+  const tick = () => { if (!document.hidden) fn(); };
+  const onVis = () => { if (!document.hidden) fn(); }; // rattrapage immédiat au retour
+  document.addEventListener("visibilitychange", onVis);
+  timer = setInterval(tick, ms);
+  return function stop() {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVis);
+  };
+}
+
 // --- Réponses ---
 
 async function memorySubmitAnswer(manche, correcte, pseudo) {
@@ -38,6 +54,18 @@ async function memoryGetCounts(manche) {
   }
 }
 
+// Toutes les réponses (page de suivi) — colonnes strictement nécessaires
+async function memoryGetAllReponses() {
+  try {
+    const res = await fetch(`${MEMORY_SUPABASE_URL}/rest/v1/memory_reponses?select=pseudo,manche,correcte&order=id.asc`, { headers: MEMORY_HEADERS });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    console.error("Lecture des réponses impossible", e);
+    return null;
+  }
+}
+
 async function memoryGetAllCounts() {
   try {
     const res = await fetch(`${MEMORY_SUPABASE_URL}/rest/v1/memory_reponses?select=manche,correcte`, { headers: MEMORY_HEADERS });
@@ -65,6 +93,16 @@ async function memoryJoin(pseudo) {
     });
   } catch (e) {
     console.error("Impossible de rejoindre la séance", e);
+  }
+}
+
+// Nombre de participants seulement (requête HEAD : aucun contenu téléchargé)
+async function memoryCountParticipants() {
+  try {
+    const res = await fetch(`${MEMORY_SUPABASE_URL}/rest/v1/memory_participants?select=id`, { method: "HEAD", headers: { ...MEMORY_HEADERS, Prefer: "count=exact" } });
+    return parseInt((res.headers.get("content-range") || "0/0").split("/")[1], 10) || 0;
+  } catch (e) {
+    return 0;
   }
 }
 

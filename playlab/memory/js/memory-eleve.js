@@ -60,14 +60,17 @@
   }
 
   // --- Étape 2 : synchronisation automatique avec l'écran de l'animateur ---
+  // Toutes les 3 s (au lieu de 1,5 s), uniquement onglet visible, arrêt à la fin de séance.
+  let stopPolling = null;
   function startPolling() {
-    clearInterval(pollInterval);
+    if (stopPolling) stopPolling();
     const check = async () => {
       const roundId = await memoryGetSessionRound();
       handleRoundChange(roundId);
+      if (roundId === 9999 && stopPolling) { stopPolling(); stopPolling = null; }
     };
     check();
-    pollInterval = setInterval(check, 1500);
+    stopPolling = memoryPoll(check, 3000);
   }
 
   function handleRoundChange(roundId) {
