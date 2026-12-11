@@ -1,0 +1,11 @@
+/* Onglet « Stats » : boîtes de dialogue et rappels. Les menus (.fm-menu) et le cadre des boîtes (.fm-dlg) viennent de formules.css. */
+.st-form { display: block; }
+.st-form > * { margin-left: 16px; margin-right: 16px; }
+.st-champ { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 13px; }
+.st-champ input[type="text"], .st-champ select { width: 100%; }
+.st-case { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 4px; }
+.st-case input { width: 16px; height: 16px; }
+.st-rappels { max-height: 60vh; overflow: auto; margin: 12px 16px 0; }
+.st-rappel { margin-bottom: 10px; }
+.st-rappel p { margin: 2px 0 0; color: #4a4a4a; font-size: 13px; }
+@media (max-width: 520px) { .st-form > * { margin-left: 10px; margin-right: 10px; } }
