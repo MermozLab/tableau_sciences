@@ -660,6 +660,9 @@
     else if (e.key === '`' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); basculerFormules(); }
   }, true);
 
+  // Outils d'interface réutilisés par l'onglet « Stats » (js/stats.js)
+  T.ui = { ouvrirMenu: ouvrirMenu, fermerMenu: fermerMenu, boite: boite, creerEl: creerEl, isoler: isoler, prevenir: prevenir };
+
   T.on('modif', function () { reappliquer(); });
   T.on('modif-distante', function () { reappliquer(); });
   T.on('actif', function () { fermerMenu(false); reappliquer(); });

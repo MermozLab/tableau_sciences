@@ -99,7 +99,9 @@
         backgroundColor: etiquettes.map(function (_, i) { return pal()[i % pal().length]; }),
         borderColor: '#fff', borderWidth: 2 }] },
         options: { plugins: { title: titre, legend: legende } } };
-    } else if (g.type === 'nuage') {
+    } else if (g.type === 'boite') {
+      cfg = configurerBoite(series, titre);
+    } else if (g.type === 'nuage' || g.type === 'nuagedroite') {
       cfg = { type: 'scatter', data: { datasets: series.map(function (s) {
         return { label: s.nom, backgroundColor: s.couleur, borderColor: s.couleur, pointRadius: 4,
           data: lignes.map(function (r, i) {
@@ -116,8 +118,60 @@
         options: { indexAxis: g.type === 'barresH' ? 'y' : 'x', plugins: { title: titre, legend: legende },
                    scales: { y: { beginAtZero: g.type !== 'lignes' } } } };
     }
+    if (!cfg) { return null; }
+    if (g.type === 'nuagedroite') { ajouterDroites(cfg); }
     cfg.options.maintainAspectRatio = false;
     return cfg;
+  }
+
+  /* ---------------- statistiques : droite d'ajustement et boîte à moustaches (onglet « Stats ») ---------------- */
+  function virg(n) { return String(Math.round(n * 1000) / 1000).replace('.', ','); }
+
+  function ajouterDroites(cfg) {         // droite des moindres carrés + point moyen pour chaque série du nuage
+    var ajout = [];
+    cfg.data.datasets.forEach(function (d) {
+      var pts = d.data, n = pts.length, mx = 0, my = 0, sxx = 0, sxy = 0, syy = 0, a, b, r, xs, x0, x1;
+      if (n < 2) { return; }
+      pts.forEach(function (p) { mx += p.x; my += p.y; });
+      mx /= n; my /= n;
+      pts.forEach(function (p) { sxx += (p.x - mx) * (p.x - mx); sxy += (p.x - mx) * (p.y - my); syy += (p.y - my) * (p.y - my); });
+      if (sxx === 0) { return; }
+      a = sxy / sxx; b = my - a * mx; r = syy === 0 ? 0 : sxy / Math.sqrt(sxx * syy);
+      xs = pts.map(function (p) { return p.x; }); x0 = Math.min.apply(null, xs); x1 = Math.max.apply(null, xs);
+      ajout.push({ label: 'Droite : y = ' + virg(a) + ' x ' + (b < 0 ? '- ' : '+ ') + virg(Math.abs(b)) + '  (r = ' + virg(r) + ')',
+        data: [{ x: x0, y: a * x0 + b }, { x: x1, y: a * x1 + b }], showLine: true, pointRadius: 0, borderWidth: 2,
+        borderColor: d.borderColor, backgroundColor: d.borderColor, fill: false });
+      ajout.push({ label: 'Point moyen G(' + virg(mx) + ' ; ' + virg(my) + ')', data: [{ x: mx, y: my }], pointStyle: 'rectRot', pointRadius: 7,
+        backgroundColor: '#ffffff', borderColor: d.borderColor, borderWidth: 2 });
+    });
+    cfg.data.datasets = cfg.data.datasets.concat(ajout);
+    cfg.options.plugins.legend.display = true;
+  }
+
+  function quartileProgramme(tri, p) {   // plus petite valeur dont au moins p % des valeurs sont inférieures ou égales
+    return tri[Math.max(0, Math.ceil(tri.length * p - 1e-9) - 1)];
+  }
+  function configurerBoite(series, titre) {
+    var etats = [];
+    series.forEach(function (s) {
+      var v = s.valeurs.filter(function (x) { return x !== null; }).sort(function (a, b) { return a - b; }), n = v.length, med;
+      if (!n) { return; }
+      med = n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+      etats.push({ nom: s.nom, couleur: s.couleur, min: v[0], q1: quartileProgramme(v, 0.25), med: med, q3: quartileProgramme(v, 0.75), max: v[n - 1] });
+    });
+    if (!etats.length) { return null; }
+    var tout = etats.reduce(function (a, e) { return a.concat([e.min, e.max]); }, []),
+        pas = (Math.max.apply(null, tout) - Math.min.apply(null, tout)) * 0.006 || 0.05;
+    return { type: 'bar',
+      data: { labels: etats.map(function (e) { return e.nom; }), datasets: [
+        { label: 'Minimum – maximum', data: etats.map(function (e) { return [e.min, e.max]; }), backgroundColor: '#6c757d', barPercentage: 0.08, categoryPercentage: 0.9, grouped: false, order: 2 },
+        { label: 'Q1 – Q3', data: etats.map(function (e) { return [e.q1, e.q3]; }), backgroundColor: etats.map(function (e) { return e.couleur + '99'; }),
+          borderColor: etats.map(function (e) { return e.couleur; }), borderWidth: 2, barPercentage: 0.5, categoryPercentage: 0.9, grouped: false, order: 1 },
+        { label: 'Médiane', data: etats.map(function (e) { return [e.med - pas, e.med + pas]; }), backgroundColor: '#111111', barPercentage: 0.5, categoryPercentage: 0.9, grouped: false, order: 0 }
+      ] },
+      options: { indexAxis: 'y', plugins: { title: titre, legend: { display: true, position: 'bottom' },
+        tooltip: { callbacks: { label: function (c) { var e = etats[c.dataIndex]; return c.dataset.label === 'Médiane' ? 'Médiane = ' + virg(e.med) : c.dataset.label === 'Q1 – Q3' ? 'Q1 = ' + virg(e.q1) + ' ; Q3 = ' + virg(e.q3) : 'min = ' + virg(e.min) + ' ; max = ' + virg(e.max); } } } },
+        scales: { x: { beginAtZero: false } } } };
   }
 
   T.graphiqueEnImage = function (g, largeur, hauteur) {
