@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="lib/katex/katex.min.css">
     <link rel="stylesheet" href="css/insertion.css">
     <link rel="stylesheet" href="css/miseenpage.css">
+    <link rel="stylesheet" href="css/stats.css">
 </head>
 <body>
 
@@ -88,6 +89,22 @@
     <symbol id="i-groupe" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><rect class="a" x="2" y="2" width="20" height="20" stroke-dasharray="2 2"/></symbol>
     <symbol id="i-combiner" viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle class="a" cx="15" cy="14" r="5"/></symbol>
     <symbol id="i-couleurs" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.1-1.1 1.5-2.3-.6-1.4.3-2.7 1.9-2.7H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle class="f" cx="8" cy="11" r="1.3"/><circle class="f" cx="12" cy="7.5" r="1.3"/><circle class="f" cx="16" cy="10" r="1.3"/></symbol>
+    <symbol id="i-st-resume" viewBox="0 0 24 24"><path d="M5 6h14M5 11h14M5 16h8"/><path d="M16 17h4M18 15v4"/></symbol>
+    <symbol id="i-st-position" viewBox="0 0 24 24"><path d="M8 7h8M10 20l4-9M14 20l-4-9"/><path d="M5 4v16M19 4v16" stroke-dasharray="2 3"/></symbol>
+    <symbol id="i-st-dispersion" viewBox="0 0 24 24"><path d="M4 12h16M4 8v8M20 8v8M12 9v6"/></symbol>
+    <symbol id="i-st-comptage" viewBox="0 0 24 24"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></symbol>
+    <symbol id="i-st-effectifs" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16"/><path d="M4 9h16M4 14h16M12 4v16"/><path d="M6.5 11.5h3M14.5 11.5h3M6.5 17h3"/></symbol>
+    <symbol id="i-st-classes" viewBox="0 0 24 24"><path d="M3 20h18M4 20v-6h4v6M8 20V9h4v11M12 20V5h4v15M16 20v-8h4v8"/></symbol>
+    <symbol id="i-st-regression" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M6 17 19 7"/><circle cx="8" cy="15" r="1.2"/><circle cx="12" cy="13" r="1.2"/><circle cx="14" cy="9.5" r="1.2"/><circle cx="18" cy="9" r="1.2"/></symbol>
+    <symbol id="i-st-deuxvar" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 14l3-3 3 2 4-5"/></symbol>
+    <symbol id="i-st-denombr" viewBox="0 0 24 24"><path d="M5 5h3v14H5zM11 5h3v14h-3zM17 8h3v11h-3z"/></symbol>
+    <symbol id="i-st-binom" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-st-normale" viewBox="0 0 24 24"><path d="M3 19c4 0 4-14 9-14s5 14 9 14"/><path d="M3 19h18"/></symbol>
+    <symbol id="i-st-interval" viewBox="0 0 24 24"><path d="M5 12h14M5 8v8M19 8v8"/><circle cx="12" cy="12" r="1.8"/></symbol>
+    <symbol id="i-st-simul" viewBox="0 0 24 24"><path d="M5 8l7-4 7 4v8l-7 4-7-4z"/><path d="M5 8l7 4 7-4M12 12v8"/></symbol>
+    <symbol id="i-st-secteurs" viewBox="0 0 24 24"><path d="M11 4a8 8 0 1 0 8 8h-8z"/><path d="M14 3a7 7 0 0 1 7 7h-7z"/></symbol>
+    <symbol id="i-st-boite" viewBox="0 0 24 24"><path d="M3 12h4M17 12h4M7 7h10v10H7zM12 7v10"/></symbol>
+    <symbol id="i-st-nuage" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M6 17 19 7"/><circle cx="9" cy="13" r="1.2"/><circle cx="13" cy="12" r="1.2"/><circle cx="17" cy="8" r="1.2"/></symbol>
   </defs>
 </svg>
 
@@ -112,6 +129,7 @@
         <button type="button" role="tab" class="rb-onglet" id="rbT-insertion" aria-controls="rbP-insertion" aria-selected="false" tabindex="-1">Insertion</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-miseenpage" aria-controls="rbP-miseenpage" aria-selected="false" tabindex="-1">Mise en page</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-formule" aria-controls="rbP-formule" aria-selected="false" tabindex="-1">Formule</button>
+        <button type="button" role="tab" class="rb-onglet" id="rbT-stats" aria-controls="rbP-stats" aria-selected="false" tabindex="-1">Stats</button>
         <button type="button" role="tab" class="rb-onglet" id="rbT-collab" aria-controls="rbP-collab" aria-selected="false" tabindex="-1">Collaboration</button>
         <span class="rb-espace"></span>
         <button type="button" class="rb-onglet rb-aide" id="btnAide" title="Formules disponibles et raccourcis">Aide</button>
@@ -268,6 +286,39 @@
             </div><div class="rb-legende">Calcul</div></div>
         </section>
 
+        <section class="rb-panneau" id="rbP-stats" role="tabpanel" aria-labelledby="rbT-stats" hidden>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStResume" title="Moyenne, médiane, quartiles, écart-type… d'une série"><svg class="rb-i" aria-hidden="true"><use href="#i-st-resume"/></svg><span>Résumé<br>statistique</span></button>
+                <button type="button" class="rb-grand" id="btnStPosition" title="Moyenne, médiane, mode, moyenne pondérée"><svg class="rb-i" aria-hidden="true"><use href="#i-st-position"/></svg><span class="rb-liste">Position</span></button>
+                <button type="button" class="rb-grand" id="btnStDispersion" title="Étendue, quartiles, écart-type, variance"><svg class="rb-i" aria-hidden="true"><use href="#i-st-dispersion"/></svg><span class="rb-liste">Dispersion</span></button>
+                <button type="button" class="rb-grand" id="btnStComptage" title="Effectifs, fréquences, rangs"><svg class="rb-i" aria-hidden="true"><use href="#i-st-comptage"/></svg><span class="rb-liste">Comptage</span></button>
+            </div><div class="rb-legende">Une variable</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStEffectifs" title="Tableau d'effectifs, fréquences et cumuls"><svg class="rb-i" aria-hidden="true"><use href="#i-st-effectifs"/></svg><span>Effectifs et<br>fréquences</span></button>
+                <button type="button" class="rb-grand" id="btnStClasses" title="Regroupement en classes [a ; b["><svg class="rb-i" aria-hidden="true"><use href="#i-st-classes"/></svg><span>Classes</span></button>
+            </div><div class="rb-legende">Tableaux</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStRegression" title="r, a, b, équation de la droite, estimation"><svg class="rb-i" aria-hidden="true"><use href="#i-st-regression"/></svg><span>Régression<br>linéaire</span></button>
+                <button type="button" class="rb-grand" id="btnStDeuxVar" title="Corrélation, pente, ordonnée à l'origine, prévision"><svg class="rb-i" aria-hidden="true"><use href="#i-st-deuxvar"/></svg><span class="rb-liste">Fonctions</span></button>
+            </div><div class="rb-legende">Deux variables</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStDenombr" title="n!, combinaisons, arrangements"><svg class="rb-i" aria-hidden="true"><use href="#i-st-denombr"/></svg><span class="rb-liste">Dénombrement</span></button>
+                <button type="button" class="rb-grand" id="btnStBinom" title="Loi binomiale, espérance, écart-type"><svg class="rb-i" aria-hidden="true"><use href="#i-st-binom"/></svg><span class="rb-liste">Binomiale</span></button>
+                <button type="button" class="rb-grand" id="btnStNormale" title="Loi normale"><svg class="rb-i" aria-hidden="true"><use href="#i-st-normale"/></svg><span class="rb-liste">Normale</span></button>
+                <button type="button" class="rb-grand" id="btnStInterval" title="Intervalles de fluctuation et de confiance à 95 %"><svg class="rb-i" aria-hidden="true"><use href="#i-st-interval"/></svg><span>Fluctuation<br>/ confiance</span></button>
+                <button type="button" class="rb-grand" id="btnStSimul" title="Simuler des lancers de pièce, de dé…"><svg class="rb-i" aria-hidden="true"><use href="#i-st-simul"/></svg><span>Simulation</span></button>
+            </div><div class="rb-legende">Probabilités</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStHisto" title="Diagramme en barres de la sélection"><svg class="rb-i" aria-hidden="true"><use href="#i-st-classes"/></svg><span>Histogramme</span></button>
+                <button type="button" class="rb-grand" id="btnStSecteurs" title="Diagramme circulaire"><svg class="rb-i" aria-hidden="true"><use href="#i-st-secteurs"/></svg><span>Circulaire</span></button>
+                <button type="button" class="rb-grand" id="btnStNuage" title="Nuage de points avec droite d'ajustement et point moyen"><svg class="rb-i" aria-hidden="true"><use href="#i-st-nuage"/></svg><span>Nuage +<br>droite</span></button>
+                <button type="button" class="rb-grand" id="btnStBoite" title="Diagramme en boîte (min, Q1, médiane, Q3, max)"><svg class="rb-i" aria-hidden="true"><use href="#i-st-boite"/></svg><span>Boîte à<br>moustaches</span></button>
+            </div><div class="rb-legende">Graphiques</div></div>
+            <div class="rb-groupe"><div class="rb-corps">
+                <button type="button" class="rb-grand" id="btnStRappels" title="Définitions utilisées par ces outils"><svg class="rb-i" aria-hidden="true"><use href="#i-logique"/></svg><span>Rappels<br>de cours</span></button>
+            </div><div class="rb-legende">Aide</div></div>
+        </section>
+
         <section class="rb-panneau" id="rbP-collab" role="tabpanel" aria-labelledby="rbT-collab" hidden>
             <div class="rb-groupe"><div class="rb-corps">
                 <button type="button" class="rb-grand" id="btnCollab" title="Travailler à plusieurs en temps réel"><svg class="rb-i" aria-hidden="true"><use href="#i-users"/></svg><span>Collaborer</span></button>
@@ -302,6 +353,8 @@
                 <option value="barresH">Barres horizontales</option>
                 <option value="lignes">Courbes</option>
                 <option value="nuage">Nuage de points</option>
+                <option value="nuagedroite">Nuage de points + droite d'ajustement</option>
+                <option value="boite">Boîte à moustaches</option>
                 <option value="secteurs">Secteurs (camembert)</option>
             </select>
         </label>
@@ -391,6 +444,7 @@
 <script src="lib/katex/mhchem.min.js"></script>
 <script src="lib/collab.bundle.js"></script>
 <script src="lib/supabase.js"></script>
+<script src="js/plages.js"></script>
 <script src="js/tableur.js"></script>
 <script src="js/xlsx-io.js"></script>
 <script src="js/graphiques.js"></script>
@@ -400,6 +454,7 @@
 <script src="js/insertion.js"></script>
 <script src="js/miseenpage.js"></script>
 <script src="js/formules.js"></script>
+<script src="js/stats.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
 </html>
