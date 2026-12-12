@@ -10,7 +10,8 @@
  *
  * Contenu du compte rendu (dans l'ordre) :
  *   1. contexte professionnel (filière choisie) ;
- *   2. travail réalisé dans les onglets de manipulation :
+ *   2. travail réalisé dans l'onglet de manipulation ACTIF uniquement
+ *      (les autres onglets ne sont jamais imprimés) :
  *        - sectionsSupplementaires() : voie utilisée par les 5 TP
  *          (TP01 : mesures + graphiques ; TP02 à TP05 : valeurs saisies,
  *          résultats calculés, tableaux et graphiques déclarés par id
@@ -96,6 +97,12 @@ function texteResultat(el) {
    ASSISTANTS POUR sectionsSupplementaires
    ========================================================== */
 
+// Identifiant du .tab-panel qui contient l'élément (undefined hors onglets) :
+// sert à n'imprimer que les sections de l'onglet actif.
+function ongletDe(id) {
+  return document.getElementById(id)?.closest('.tab-panel')?.id;
+}
+
 /** Nombre au format français (virgule décimale), pour les tableaux imprimés. */
 export function nombreFr(valeur, decimales = 1) {
   if (valeur === null || valeur === undefined || Number.isNaN(valeur)) return '—';
@@ -141,7 +148,7 @@ export function sectionValeurs(titre, champs) {
     if (champ[2] && !champ[2].test(v)) return null;
     return { label, valeur: v };
   }).filter(Boolean);
-  return items.length ? { titre, items } : null;
+  return items.length ? { titre, items, onglet: ongletDe(champs[0][1]) } : null;
 }
 
 /**
@@ -163,6 +170,7 @@ export function sectionTableau(titre, idTbody, { idGraphique, legende } = {}) {
   const table = tbody.closest('table');
   const section = {
     titre,
+    onglet: ongletDe(idTbody),
     tableau: {
       entetes: [...(table?.querySelectorAll('thead th') || [])].map(texte),
       lignes: [...tbody.rows].map(tr => [...tr.cells].map(td => {
@@ -261,13 +269,19 @@ function sectionsDepuisOnglet(panneau) {
   return sections;
 }
 
+// Panneau de l'onglet de manipulation actif (null si le TP n'a pas d'onglets).
+function panneauActif() {
+  const bouton = document.querySelector('[data-type="preparation"] .tabs-header .tab-btn.actif');
+  return bouton ? document.getElementById(bouton.dataset.tab) : null;
+}
+
 function construireSectionsManipulations() {
 
-  let panneaux = [...document.querySelectorAll('[data-type="preparation"] .tab-panel')];
-  if (!panneaux.length) panneaux = [...document.querySelectorAll('.tab-panel')];
+  const actif = panneauActif();
+  if (actif) return sectionsDepuisOnglet(actif);
 
-  return panneaux
-    .filter(p => !p.closest('.questions-bloc'))
+  // TP sans onglets : on reprend les panneaux présents.
+  return [...document.querySelectorAll('[data-type="preparation"] .tab-panel')]
     .flatMap(sectionsDepuisOnglet);
 }
 
@@ -416,9 +430,11 @@ function construireSectionAutoEvaluation() {
  * @param {() => Object[]} [params.sectionsSupplementaires]
  *        Fonction appelée au moment de l'impression ; retourne les sections
  *        propres au TP (sectionValeurs, sectionTableau, tableau de mesures + graphique…).
- *        Dès qu'elle renvoie au moins une section, la capture automatique de
- *        TOUS les onglets est abandonnée : il faut alors tout déclarer.
- *        Si elle ne renvoie rien, les onglets sont capturés automatiquement.
+ *        Chaque section porte l'id de son onglet (propriété « onglet », posée
+ *        par sectionValeurs et sectionTableau ; à écrire à la main pour une
+ *        section construite dans le TP) : seule celle de l'onglet actif est
+ *        imprimée. Dès que la fonction renvoie au moins une section, la capture
+ *        automatique est abandonnée. Sinon, l'onglet actif est capturé.
  */
 export function initImpressionCompteRendu({ titre, tp, sectionsSupplementaires }) {
 
@@ -432,12 +448,19 @@ export function initImpressionCompteRendu({ titre, tp, sectionsSupplementaires }
       ? (sectionsSupplementaires() || []).filter(Boolean)
       : [];
 
+    // Seules les sections de l'onglet actif sont conservées. Une section sans
+    // propriété « onglet » (hors onglets) est toujours imprimée.
+    const actif = panneauActif()?.id;
+    const manipulations = propres.length
+      ? propres.filter(s => !actif || !s.onglet || s.onglet === actif)
+      : construireSectionsManipulations();
+
     // Niveau et filière choisis par l'élève (contexte-pro.js)
     const filiere = await lireFiliere();
 
     const sections = [
       construireSectionContextePro(filiere),
-      ...(propres.length ? propres : construireSectionsManipulations()),
+      ...manipulations,
       ...construireSectionsQuestions(),
       construireSectionAutoEvaluation(),
     ].filter(Boolean);
