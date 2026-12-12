@@ -100,6 +100,11 @@ h1+#app{margin-top:1.5rem}
   grid-template-columns:repeat(2,1fr);
 }
 
+/* 5 boutons visibles (administrateur) : retour à 3 colonnes */
+.tp-category-group .tp-grid:has(.tp-card:nth-child(5):not([hidden])){
+  grid-template-columns:repeat(3,1fr);
+}
+
 /* Tuiles des outils */
 .tp-card{
   display:flex;
@@ -126,42 +131,27 @@ h1+#app{margin-top:1.5rem}
 .tp-card:hover{
   transform:translateY(-3px);
   box-shadow:0 6px 16px rgba(18,38,58,.2);
+  color:#fff;
 }
 
 .tp-card i{
   font-size:1.55rem;
 }
 
-/* Couleurs des tuiles : spectre visible, du violet (haute fréquence, côté ultraviolet)
-   au rouge (basse fréquence), dans l'ordre de lecture des 13 tuiles.
-   f = c / λ : de 750 THz (400 nm) à 430 THz (700 nm).
-   Texte foncé sur les teintes claires (cyan → orange) pour rester lisible. */
-/* ~400 nm  violet profond */
-.tp-card.chimie{background:linear-gradient(90deg,#5b0a91,#6a0dad)}
-/* ~415 nm  violet */
-.tp-card.physique{background:linear-gradient(90deg,#6a0dad,#5a14c4)}
-/* ~430 nm  indigo */
-.tp-card.notices{background:linear-gradient(90deg,#5a14c4,#3d22d6)}
-/* ~445 nm  indigo-bleu */
-.tp-card.son{background:linear-gradient(90deg,#3d22d6,#1f3fe0)}
-/* ~465 nm  bleu */
-.tp-card.timer{background:linear-gradient(90deg,#1f3fe0,#0a6ad8)}
-/* ~485 nm  cyan */
-.tp-card.roue{background:linear-gradient(90deg,#1a90e0,#00b4c4);color:#0b1a2a}
-/* ~510 nm  bleu-vert */
-.tp-card.suivi[href="../notation/index.html"]{background:linear-gradient(90deg,#00b4c4,#00c04b);color:#0b1a2a}
-/* ~535 nm  vert */
-.tp-card.suivi[href="suivi-pole-mlds.html"]{background:linear-gradient(90deg,#00c04b,#62cc12);color:#0b1a2a}
-/* ~560 nm  vert-jaune */
-.tp-card.ia-pdf{background:linear-gradient(90deg,#62cc12,#d6e000);color:#0b1a2a}
-/* ~590 nm  jaune */
-.tp-card.moyennes{background:linear-gradient(90deg,#d6e000,#ffa800);color:#0b1a2a}
-/* ~620 nm  orange */
-.tp-card.fractionne{background:linear-gradient(90deg,#ffa800,#ff6a00);color:#0b1a2a}
-/* ~655 nm  rouge */
-.tp-card.images{background:linear-gradient(90deg,#d81e05,#b80000)}
-/* ~700 nm  rouge profond */
-.tp-card.alertes{background:linear-gradient(90deg,#b80000,#8b0000)}
+/* Couleurs spécifiques de chaque tuile */
+.tp-card.chimie     {background:linear-gradient(135deg,#7c3aed,#5b21b6)}
+.tp-card.physique   {background:linear-gradient(135deg,#4f46e5,#3730a3)}
+.tp-card.notices    {background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+.tp-card.suivi      {background:linear-gradient(135deg,#0284c7,#0369a1)}
+.tp-card.ia-pdf     {background:linear-gradient(135deg,#6d28d9,#4c1d95)}
+.tp-card.moyennes   {background:linear-gradient(135deg,#4338ca,#1e1b4b)}
+.tp-card.suivi-playlab{background:linear-gradient(135deg,#0e7490,#164e63)}
+.tp-card.son        {background:linear-gradient(135deg,#059669,#065f46)}
+.tp-card.timer      {background:linear-gradient(135deg,#16a34a,#14532d)}
+.tp-card.roue       {background:linear-gradient(135deg,#65a30d,#365314)}
+.tp-card.images     {background:linear-gradient(135deg,#0d9488,#115e59)}
+.tp-card.alertes    {background:linear-gradient(135deg,#b45309,#78350f)}
+.tp-card.fractionne {background:linear-gradient(135deg,#ea580c,#9a3412)}
 
 #tp-home > p:last-child{text-align:center;margin-top:1.5rem}
 
