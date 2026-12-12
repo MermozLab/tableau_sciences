@@ -121,6 +121,8 @@ h1+#app{margin-top:1.5rem}
   transition:transform .18s ease,box-shadow .18s ease;
 }
 
+.tp-card[hidden]{display:none}
+
 .tp-card:hover{
   transform:translateY(-3px);
   box-shadow:0 6px 16px rgba(18,38,58,.2);
