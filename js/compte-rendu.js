@@ -210,11 +210,14 @@ function htmlItems(items) {
     `<tr><td>${e(it.label)}</td><td>${eMulti(it.valeur)}</td></tr>`).join('')}</tbody></table>`;
 }
 
-function htmlTableau({ entetes = [], lignes = [] }) {
+function htmlTableau({ entetes = [], lignes = [], reserveBas = false }) {
   const th = entetes.map(h => `<th style="${STYLE_CELLULE}background:#EAF1F8;">${e(h)}</th>`).join('');
   const tr = lignes.map(l =>
     `<tr>${l.map(c => `<td style="${STYLE_CELLULE}">${e(c)}</td>`).join('')}</tr>`).join('');
-  return `<table style="${STYLE_TABLEAU}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+  return `<table style="${STYLE_TABLEAU}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody>${reserveBas
+    // Pied vide répété à chaque page : la place de l'identifiant id=… (pas de chevauchement).
+    ? `<tfoot style="display:table-footer-group;"><tr><td colspan="${entetes.length}" style="border:none;height:8mm;padding:0;"></td></tr></tfoot>`
+    : ''}</table>`;
 }
 
 // echelle (0 à 1, facultatif) : largeur de l'image en proportion de la page,
