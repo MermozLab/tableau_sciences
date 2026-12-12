@@ -392,6 +392,84 @@
     }, 'Calculer');
   }
 
+  /* ---- ajustement non affine : changement de variable puis régression affine (Terminale) ---- */
+  var MODELES = {       // X, Y : changement de variable ; yx : y en fonction de a, b et x
+    carre: ['y = a·x² + b', '{x}^2', '{y}', '{a}*{x}^2+{b}'],
+    inverse: ['y = a/x + b', '1/{x}', '{y}', '{a}/{x}+{b}'],
+    racine: ['y = a·√x + b', 'SQRT({x})', '{y}', '{a}*SQRT({x})+{b}'],
+    expo: ['y = e^b × e^(a·x) (exponentiel)', '{x}', 'LN({y})', 'EXP({a}*{x}+{b})'],
+    puiss: ['y = e^b × x^a (puissance)', 'LN({x})', 'LN({y})', 'EXP({b})*{x}^{a}']
+  };
+  function dialogueAjustement() {
+    var f = T.feuilleActive(), p = plageActuelle();
+    if (!f) { return; }
+    var px = '', py = '', dest = p ? destinationPar(p) : { x: 0, y: 0 };
+    if (p && p.x2 - p.x1 === 1) {
+      var y1 = U.enNombre(affiche(f, p.x1, p.y1)) === null ? p.y1 + 1 : p.y1;
+      px = adrPlage({ x1: p.x1, y1: y1, x2: p.x1, y2: p.y2 }); py = adrPlage({ x1: p.x2, y1: y1, x2: p.x2, y2: p.y2 });
+    }
+    formulaire('Ajustement non affine', [
+      { id: 'x', label: 'Valeurs de x', valeur: px }, { id: 'y', label: 'Valeurs de y', valeur: py },
+      { id: 'm', label: 'Modèle', type: 'select', valeur: 'carre', options: Object.keys(MODELES).map(function (k) { return [k, MODELES[k][0]]; }) },
+      { id: 'dest', label: 'Écrire à partir de la cellule', valeur: adr(dest.x, dest.y) }
+    ], 'Écrit les variables transformées X et Y, les coefficients a et b, R² et les valeurs du modèle.', function (v) {
+      var X = plageValide(f, v.x), Y = plageValide(f, v.y), d = lirePlage(v.dest), m = MODELES[v.m], cel = [], n, i, l, x, y, rX, rY, ca, cb, vx, vy;
+      if (!X || !Y || X.x1 !== X.x2 || Y.x1 !== Y.x2 || X.y2 - X.y1 !== Y.y2 - Y.y1) { return 'x et y doivent être deux colonnes de même longueur.'; }
+      if (!d) { return 'Cellule de destination invalide.'; }
+      n = X.y2 - X.y1 + 1; vx = nombres(f, X); vy = nombres(f, Y);
+      if (n < 3 || vx.length !== n || vy.length !== n) { return 'Il faut au moins trois couples de nombres, sans cellule vide.'; }
+      if (v.m === 'inverse' && vx.indexOf(0) >= 0) { return 'x ne doit pas être nul pour ce modèle.'; }
+      if ((v.m === 'racine' && Math.min.apply(null, vx) < 0) || (v.m === 'puiss' && Math.min.apply(null, vx) <= 0)) { return 'Valeurs de x incompatibles avec ce modèle.'; }
+      if ((v.m === 'expo' || v.m === 'puiss') && Math.min.apply(null, vy) <= 0) { return 'y doit être strictement positif pour ce modèle.'; }
+      x = d.x1; y = d.y1; ca = adrAbs(x + 1, y + n + 2); cb = adrAbs(x + 1, y + n + 3);
+      function r(t, cx, cy) { return t.replace(/\{x\}/g, cx).replace(/\{y\}/g, cy).replace(/\{a\}/g, ca).replace(/\{b\}/g, cb); }
+      ['X', 'Y', 'y du modèle'].forEach(function (t, j) { cel.push({ x: x + j, y: y, v: t }); });
+      for (i = 0; i < n; i++) {
+        l = y + 1 + i;
+        cel.push({ x: x, y: l, v: '=' + r(m[1], adr(X.x1, X.y1 + i), '') });
+        cel.push({ x: x + 1, y: l, v: '=' + r(m[2], '', adr(Y.x1, Y.y1 + i)) });
+        cel.push({ x: x + 2, y: l, v: '=ROUND(' + r(m[3], adr(X.x1, X.y1 + i), '') + ',3)' });
+      }
+      rX = adr(x, y + 1) + ':' + adr(x, y + n); rY = adr(x + 1, y + 1) + ':' + adr(x + 1, y + n);
+      [['Modèle', m[0]], ['a', '=SLOPE(' + rY + ',' + rX + ')'], ['b', '=INTERCEPT(' + rY + ',' + rX + ')'], ['R²', '=ROUND(RSQ(' + rY + ',' + rX + '),4)']].forEach(function (c, k) {
+        cel.push({ x: x, y: y + n + 1 + k, v: c[0] }, { x: x + 1, y: y + n + 1 + k, v: c[1] });
+      });
+      if (!ecrire(f, cel)) { return 'Rien n\'a été écrit.'; }
+      selectionner(f, x, y, x + 2, y + n + 4);
+    }, 'Ajuster');
+  }
+
+  /* ---- tableau croisé 2 × 2 et probabilités conditionnelles ---- */
+  function dialogueCroise() {
+    var f = T.feuilleActive(), s = T.selection();
+    if (!f) { return; }
+    var d0 = s ? { x: s.x1, y: s.y1 } : { x: 0, y: 0 };
+    formulaire('Tableau croisé et probabilités conditionnelles', [
+      { id: 'ab', label: 'Effectif de A et B', valeur: '' }, { id: 'anb', label: 'Effectif de A et non B', valeur: '' },
+      { id: 'nab', label: 'Effectif de non A et B', valeur: '' }, { id: 'nanb', label: 'Effectif de non A et non B', valeur: '' },
+      { id: 'dest', label: 'Écrire à partir de la cellule', valeur: adr(d0.x, d0.y) }
+    ], 'Les effectifs restent modifiables dans la feuille : tout est recalculé.', function (v) {
+      var d = lirePlage(v.dest), n = [v.ab, v.anb, v.nab, v.nanb].map(nombreOuNull), cel = [], x, y;
+      if (!d) { return 'Cellule de destination invalide.'; }
+      if (n.some(function (k) { return k === null || k < 0 || Math.floor(k) !== k; })) { return 'Les quatre effectifs sont des entiers positifs ou nuls.'; }
+      if (n[0] + n[1] === 0 || n[2] + n[3] === 0 || n[0] + n[2] === 0) { return 'Les totaux de A, non A et B doivent être non nuls.'; }
+      x = d.x1; y = d.y1;
+      function c(i, j) { return adr(x + i, y + j); }
+      function ligne(j, vals) { vals.forEach(function (val, i) { cel.push({ x: x + i, y: y + j, v: String(val) }); }); }
+      ligne(0, ['', 'B', 'non B', 'Total']);
+      ligne(1, ['A', n[0], n[1], '=' + c(1, 1) + '+' + c(2, 1)]);
+      ligne(2, ['non A', n[2], n[3], '=' + c(1, 2) + '+' + c(2, 2)]);
+      ligne(3, ['Total', '=' + c(1, 1) + '+' + c(1, 2), '=' + c(2, 1) + '+' + c(2, 2), '=' + c(3, 1) + '+' + c(3, 2)]);
+      [['P(A)', c(3, 1) + '/' + c(3, 3)], ['P(B)', c(1, 3) + '/' + c(3, 3)], ['P(A ∩ B)', c(1, 1) + '/' + c(3, 3)],
+       ['P(A ∪ B)', '(' + c(3, 1) + '+' + c(1, 3) + '-' + c(1, 1) + ')/' + c(3, 3)],
+       ['P de B sachant A', c(1, 1) + '/' + c(3, 1)], ['P de B sachant non A', c(1, 2) + '/' + c(3, 2)], ['P de A sachant B', c(1, 1) + '/' + c(1, 3)]
+      ].forEach(function (p, k) { ligne(4 + k, [p[0], '=ROUND(' + p[1] + ',4)']); });
+      ligne(11, ['A et B indépendants ?', '=IF(' + c(1, 1) + '*' + c(3, 3) + '=' + c(3, 1) + '*' + c(1, 3) + ',"oui","non")']);
+      if (!ecrire(f, cel)) { return 'Rien n\'a été écrit.'; }
+      selectionner(f, x, y, x + 3, y + 11);
+    }, 'Créer le tableau');
+  }
+
   /* =====================================================================
    * 7. Fluctuation, confiance et simulation
    * ===================================================================== */
@@ -639,6 +717,8 @@
   cliquer('btnStNormale', function (b) { menu(b, 'normale'); });
   cliquer('btnStInterval', dialogueIntervalle);
   cliquer('btnStSimul', dialogueSimulation);
+  cliquer('btnStAjust', dialogueAjustement);
+  cliquer('btnStCroise', dialogueCroise);
   cliquer('btnStHisto', function () { graphique('barres', 'Histogramme'); });
   cliquer('btnStSecteurs', function () { graphique('secteurs', 'Diagramme circulaire'); });
   cliquer('btnStNuage', function () { graphique('nuagedroite', 'Nuage de points et droite d\'ajustement'); });
