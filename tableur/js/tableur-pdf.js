@@ -13,8 +13,7 @@
  *   - la liste des formules saisies (cellule, formule, résultat).
  *
  * Identification : nom, prénom, classe et date sont repris de l'accueil (identite-pdf.js).
- * Si le nom ou le prénom manque, la fenêtre d'identification s'ouvre au premier clic ;
- * le PDF est généré au clic suivant.
+ * Le premier clic ouvre la fenêtre d'identification pré-remplie ; le PDF est généré au clic suivant.
  *
  * Chargé par index.html : <script type="module" src="js/tableur-pdf.js"></script>
  */
@@ -308,14 +307,15 @@ function demarrer() {
   document.addEventListener('keydown', event => { if (event.key === 'Escape') fermer(); });
 
   bouton.addEventListener('click', async () => {
-    // Identification masquée tant qu'elle n'est pas nécessaire (nom ou prénom manquant).
-    const manque = ['nom-eleve', 'prenom-eleve'].find(id => {
-      const champ = document.getElementById(id);
-      return champ && !champ.value.trim();
-    });
-    if (manque && !barre.classList.contains('tab-pdf-ouverte')) {
+    // Premier clic : la zone d'identification s'ouvre, pré-remplie avec l'identité
+    // de l'élève ou de l'enseignant. Deuxième clic : impression.
+    const ouverte = barre.classList.contains('tab-pdf-ouverte');
+    window.MermozIdentite?.preremplir();
+    const manque = ['nom-eleve', 'prenom-eleve'].map(id => document.getElementById(id))
+      .find(champ => champ && !champ.value.trim());
+    if (barre.querySelector('.tab-pdf-champs') && (!ouverte || manque)) {
       barre.classList.add('tab-pdf-ouverte');
-      document.getElementById(manque).focus();
+      (manque || bouton).focus();
       return;
     }
 
