@@ -6,7 +6,7 @@
  * unique id=xxxxxxxx, nom de fichier NOM_Prenom_…), via js/compte-rendu.js.
  *
  * Contenu du PDF, pour CHAQUE feuille du classeur :
- *   - toutes les cellules renseignées (valeurs affichées, repères A, B, C… et 1, 2, 3…) ;
+ *   - uniquement les lignes et colonnes contenant des cellules complétées (repères d'origine) ;
  *   - les graphiques (rendus en image) ;
  *   - les objets insérés : images, zones de texte, formes, équations, SmartArt, Text Art ;
  *   - les commentaires de cellules ;
@@ -66,35 +66,48 @@ function imageDepuisUrl(url) {
    SECTIONS DU COMPTE RENDU
    ========================================================== */
 
-function sectionsTableau(feuille, snap, multiFeuilles) {
+// Seules les lignes et les colonnes contenant au moins une cellule complétée sont
+// imprimées (une cellule seulement mise en forme, mais vide, ne compte pas).
+// Les repères d'origine (A, B, C… et 1, 2, 3…) sont conservés.
+function sectionsTableau(feuille, snap) {
   const data = snap.data || [];
-  const nbLignes = Math.min(data.length, MAX_LIGNES);
-  const nbCols = data.reduce((m, l) => Math.max(m, l.length), 0);
-  if (!nbLignes || !nbCols) return [];
+  const nbColsTotal = data.reduce((m, l) => Math.max(m, l.length), 0);
+  const colonnesRemplies = new Set();
+  const remplies = [];
+
+  data.forEach((rangee, y) => {
+    const textes = [];
+    let vide = true;
+    for (let x = 0; x < nbColsTotal; x++) {
+      const texte = texteAffiche(feuille, y, x, rangee ? rangee[x] : '');
+      textes.push(texte);
+      if (texte.trim() !== '') { colonnesRemplies.add(x); vide = false; }
+    }
+    if (!vide) remplies.push({ y, textes });
+  });
+  if (!remplies.length) return [];
 
   const sections = [];
   const nomF = snap.nom || 'Feuille';
+  const colonnes = [...colonnesRemplies].sort((a, b) => a - b);
+  const imprimees = remplies.slice(0, MAX_LIGNES);
 
-  for (let c0 = 0, bloc = 0; c0 < nbCols; c0 += MAX_COLONNES_PAR_TABLEAU, bloc++) {
-    const c1 = Math.min(nbCols, c0 + MAX_COLONNES_PAR_TABLEAU);
-    const entetes = [''];
-    for (let x = c0; x < c1; x++) entetes.push(nomColonne(x));
-
-    const lignes = [];
-    for (let y = 0; y < nbLignes; y++) {
-      const ligne = [String(y + 1)];
-      for (let x = c0; x < c1; x++) ligne.push(texteAffiche(feuille, y, x, data[y] ? data[y][x] : ''));
-      lignes.push(ligne);
-    }
+  for (let c0 = 0; c0 < colonnes.length; c0 += MAX_COLONNES_PAR_TABLEAU) {
+    const bloc = colonnes.slice(c0, c0 + MAX_COLONNES_PAR_TABLEAU);
+    const entetes = ['', ...bloc.map(nomColonne)];
+    const lignes = imprimees
+      .filter(r => bloc.some(x => r.textes[x].trim() !== ''))
+      .map(r => [String(r.y + 1), ...bloc.map(x => r.textes[x])]);
+    if (!lignes.length) continue;
 
     let titre = 'Feuille « ' + nomF + ' »';
-    if (nbCols > MAX_COLONNES_PAR_TABLEAU) titre += ' — colonnes ' + nomColonne(c0) + ' à ' + nomColonne(c1 - 1);
+    if (colonnes.length > MAX_COLONNES_PAR_TABLEAU) titre += ' — colonnes ' + nomColonne(bloc[0]) + ' à ' + nomColonne(bloc[bloc.length - 1]);
 
-    sections.push({ titre: bloc === 0 || nbCols > MAX_COLONNES_PAR_TABLEAU ? titre : '', tableau: { entetes, lignes, reserveBas: true }, fluide: true });
+    sections.push({ titre, tableau: { entetes, lignes, reserveBas: true }, fluide: true });
   }
 
-  if (data.length > MAX_LIGNES) {
-    sections.push({ texte: '… ' + (data.length - MAX_LIGNES) + ' ligne(s) supplémentaire(s) de la feuille « ' + nomF + ' » non imprimée(s).' });
+  if (remplies.length > MAX_LIGNES) {
+    sections.push({ texte: '… ' + (remplies.length - MAX_LIGNES) + ' ligne(s) supplémentaire(s) de la feuille « ' + nomF + ' » non imprimée(s).' });
   }
   return sections;
 }
