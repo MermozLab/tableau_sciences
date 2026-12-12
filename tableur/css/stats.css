@@ -9,3 +9,4 @@
 .st-rappel { margin-bottom: 10px; }
 .st-rappel p { margin: 2px 0 0; color: #4a4a4a; font-size: 13px; }
 @media (max-width: 520px) { .st-form > * { margin-left: 10px; margin-right: 10px; } }
+#rbT-stats svg { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; }
