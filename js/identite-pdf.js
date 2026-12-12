@@ -23,7 +23,34 @@
   const CLASSE_DEFAUT = "Autre_classe";
   const AIDE = "Identité validée sur l'accueil de Mermoz Lab. Pour la changer, retourne à l'accueil (« Changer d'élève »).";
 
+  // Enseignant connecté à TechLab : nom et prénom du compte (métadonnées), à défaut
+  // tirés d'une adresse « prenom.nom@… ». Champs modifiables (non verrouillés).
+  function lireEnseignant() {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("techlab-auth") || "null");
+      const drapeau = JSON.parse(localStorage.getItem("mermoz_enseignant") || "null");
+      const session = !!(s && s.access_token && sessionStorage.getItem("mermoz_enseignant"));
+      // Sans session dans cet onglet : drapeau récent seulement (même règle que anti-triche.js).
+      if (!session && !(drapeau && drapeau.t && Date.now() - drapeau.t < 4 * 60 * 60 * 1000)) return null;
+
+      const meta = (session && s.user && s.user.user_metadata) || {};
+      let nom = meta.nom || meta.family_name || "";
+      let prenom = meta.prenom || meta.given_name || "";
+      if (!nom || !prenom) {
+        const email = (session && s.user && s.user.email) || (drapeau && drapeau.email) || "";
+        const parties = email.split("@")[0].replace(/\d+$/, "").split(".");
+        if (parties.length !== 2 || parties[0].length < 2 || !parties[1]) return null;
+        const majuscule = t => t.replace(/(^|[-' ])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+        prenom = prenom || majuscule(parties[0]);
+        nom = nom || parties[1].toUpperCase();
+      }
+      return { nom: nom, prenom: prenom, classe: "Enseignant", verifie: false };
+    } catch (err) { return null; }
+  }
+
   function lire() {
+    const prof = lireEnseignant(); // prioritaire sur un élève resté en mémoire sur le poste
+    if (prof) return prof;
     try {
       const e = JSON.parse(localStorage.getItem(CLE) || "null");
       if (e && e.nom && e.prenom) {
@@ -45,6 +72,8 @@
       champ.dispatchEvent(new Event("input", { bubbles: true }));
       champ.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    champ.dataset.identite = valeur;
+    if (!verrouiller && champ.classList.contains("identite-verrouillee")) liberer(champ);
     if (verrouiller) {
       champ.readOnly = true;
       champ.title = AIDE;
@@ -52,11 +81,28 @@
     }
   }
 
+  function liberer(champ) {
+    champ.readOnly = false;
+    champ.removeAttribute("title");
+    champ.classList.remove("identite-verrouillee");
+  }
+
+  // Plus personne d'identifié (« Changer d'élève ») : on vide ce qui avait été pré-rempli.
+  function oublier() {
+    ["nom-eleve", "prenom-eleve", "classe-eleve"].forEach(function (id) {
+      const champ = document.getElementById(id);
+      if (!champ || champ.dataset.identite === undefined) return;
+      if (champ.value === champ.dataset.identite) champ.value = "";
+      delete champ.dataset.identite;
+      liberer(champ);
+    });
+  }
+
   function preremplir() {
     const e = lire();
     const date = document.getElementById("date-eleve");
     if (date && !date.value) date.value = dateDuJour();
-    if (!e) return false;
+    if (!e) { oublier(); return false; }
 
     poser(document.getElementById("nom-eleve"), e.nom, e.verifie);
     poser(document.getElementById("prenom-eleve"), e.prenom, e.verifie);
