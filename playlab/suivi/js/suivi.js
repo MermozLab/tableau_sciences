@@ -42,8 +42,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   chargerEtAfficher();
   gererAutoRefresh();
+  adapterRetour();
 
 });
+
+// Administrateur venu de TechLab : le lien de retour ramène à TechLab
+async function adapterRetour() {
+  if (!(await suiviClientAdmin())) return;
+  const lien = document.querySelector(".back-link");
+  lien.href = "../../techlab/index.html";
+  lien.textContent = "← Retour à TechLab";
+}
 
 function formatDateInput(d) {
   const pad = n => String(n).padStart(2, "0");
