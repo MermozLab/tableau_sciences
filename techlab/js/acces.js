@@ -6,6 +6,13 @@
 import { sb } from "./supabase-client.js";
 import { signaler, effacer, deconnecter, compteEnseignant } from "./enseignant.js";
 
+// Cartes [data-admin] de l'accueil : visibles uniquement par l'administrateur du site.
+const ADMIN_EMAIL = "patrick.pruvost@ac-normandie.fr";
+const cartesAdmin = (session) => {
+  const admin = (session?.user?.email || "").trim().toLowerCase() === ADMIN_EMAIL;
+  document.querySelectorAll("[data-admin]").forEach((c) => { c.hidden = !admin; });
+};
+
 const $ = (s) => document.querySelector(s);
 const zone = $("#acces");
 const accueil = $("#tp-home");
@@ -70,6 +77,7 @@ async function demarrer() {
     return vueConnexion("Ce compte n’est pas un compte enseignant TechLab.");
   }
   signaler(session);   // déverrouille le menu de l'accueil + exempte l'enseignant de l'anti-triche
+  cartesAdmin(session);
   zone.replaceChildren();
   accueil.hidden = false;
 }
