@@ -363,6 +363,7 @@ function sectionMesuresCompteRendu() {
 
   const section = {
     titre: 'Mesures : tableau et graphique P = f(U×I)',
+    onglet: 'mesure-puissance',
     tableau: {
       entetes: ['N°', 'U (V)', 'I (A)', 'P = U×I (W)', 'P wattmètre (W)', 'Erreur absolue (W)', 'Erreur relative'],
       lignes: mesuresPuissance.map((m, idx) => {
@@ -659,6 +660,7 @@ function sectionEnergieCompteRendu() {
 
   const section = {
     titre: 'Énergie : tableau et graphique E = f(P×t)',
+    onglet: 'energie-consommee',
     tableau: {
       entetes: ['N°', 'P (W)', 't (s)', 'E = P×t (J)', 'E (Wh)', 'E joulemètre (J)', 'Erreur absolue (J)', 'Erreur relative'],
       lignes: mesuresEnergie.map((m, idx) => {
