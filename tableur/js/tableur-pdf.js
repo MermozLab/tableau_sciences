@@ -91,7 +91,7 @@ function sectionsTableau(feuille, snap, multiFeuilles) {
     let titre = 'Feuille « ' + nomF + ' »';
     if (nbCols > MAX_COLONNES_PAR_TABLEAU) titre += ' — colonnes ' + nomColonne(c0) + ' à ' + nomColonne(c1 - 1);
 
-    sections.push({ titre: bloc === 0 || nbCols > MAX_COLONNES_PAR_TABLEAU ? titre : '', tableau: { entetes, lignes }, fluide: true });
+    sections.push({ titre: bloc === 0 || nbCols > MAX_COLONNES_PAR_TABLEAU ? titre : '', tableau: { entetes, lignes, reserveBas: true }, fluide: true });
   }
 
   if (data.length > MAX_LIGNES) {
@@ -185,24 +185,24 @@ function sectionFormules(feuille, snap) {
   return sections;
 }
 
+// Ordre du document : tous les tableaux, puis tous les graphiques, puis les
+// objets insérés et commentaires, et enfin les formules saisies.
 function construireSections() {
   let ins = null;
   try { ins = (T.instantane() || {}).insertion || null; } catch (err) { ins = null; }
 
-  const sections = [];
+  const tableaux = [], graphiques = [], objets = [], formules = [];
   (T.feuilles || []).forEach(feuille => {
     let snap = null;
     try { snap = T.lireFeuille(feuille); } catch (err) { console.error('[tableur-pdf] lecture de la feuille impossible :', err); }
     if (!snap) return;
 
-    sections.push(
-      ...sectionsTableau(feuille, snap),
-      ...sectionsGraphiques(feuille, snap),
-      ...sectionsInsertion(feuille, snap, ins),
-      ...sectionFormules(feuille, snap)
-    );
+    tableaux.push(...sectionsTableau(feuille, snap));
+    graphiques.push(...sectionsGraphiques(feuille, snap));
+    objets.push(...sectionsInsertion(feuille, snap, ins));
+    formules.push(...sectionFormules(feuille, snap));
   });
-  return sections;
+  return [...tableaux, ...graphiques, ...objets, ...formules];
 }
 
 /* ==========================================================

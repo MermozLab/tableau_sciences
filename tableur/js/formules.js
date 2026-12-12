@@ -633,8 +633,9 @@
   cliquer('btnDate', function (b) { menuCategorie(b, 'dat'); });
   cliquer('btnRecherche', function (b) { menuCategorie(b, 'rec'); });
   cliquer('btnMaths', function (b) { menuCategorie(b, 'mat'); });
+  cliquer('btnStats', function (b) { menuCategorie(b, 'sta'); });
   cliquer('btnPlus', function (b) {
-    ouvrirMenu(b, ['sta', 'ing', 'inf'].map(function (c) {
+    ouvrirMenu(b, ['ing', 'inf'].map(function (c) {
       return { t: CAT[c][0], h: '›', garder: true, fn: function () { boutonMenu = null; menuCategorie(b, c); } };
     }));
   });
@@ -651,7 +652,7 @@
     ]);
   });
   ['btnAfficherFormules', 'btnEspions'].forEach(function (id) { if ($(id)) { $(id).setAttribute('aria-pressed', 'false'); } });
-  ['btnSomme', 'btnRecents', 'btnFinancier', 'btnLogique', 'btnTexte', 'btnDate', 'btnRecherche', 'btnMaths', 'btnPlus', 'btnNoms', 'btnCalcul'].forEach(function (id) {
+  ['btnSomme', 'btnRecents', 'btnFinancier', 'btnLogique', 'btnTexte', 'btnDate', 'btnRecherche', 'btnMaths', 'btnStats', 'btnPlus', 'btnNoms', 'btnCalcul'].forEach(function (id) {
     if ($(id)) { $(id).setAttribute('aria-haspopup', 'menu'); $(id).setAttribute('aria-expanded', 'false'); }
   });
 
@@ -659,9 +660,6 @@
     if (e.key === 'F9') { e.preventDefault(); recalculerTout(e.shiftKey); }
     else if (e.key === '`' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); basculerFormules(); }
   }, true);
-
-  // Outils d'interface réutilisés par l'onglet « Stats » (js/stats.js)
-  T.ui = { ouvrirMenu: ouvrirMenu, fermerMenu: fermerMenu, boite: boite, creerEl: creerEl, isoler: isoler, prevenir: prevenir };
 
   T.on('modif', function () { reappliquer(); });
   T.on('modif-distante', function () { reappliquer(); });
