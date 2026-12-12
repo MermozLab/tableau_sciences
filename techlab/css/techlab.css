@@ -95,6 +95,11 @@ h1+#app{margin-top:1.5rem}
   margin:0;
 }
 
+/* Grille 2x2 équilibrée lorsqu'une rubrique contient 4 boutons */
+.tp-category-group .tp-grid:has(.tp-card:nth-child(4)){
+  grid-template-columns:repeat(2,1fr);
+}
+
 /* Tuiles des outils */
 .tp-card{
   display:flex;
@@ -132,6 +137,7 @@ h1+#app{margin-top:1.5rem}
 .tp-card.notices    {background:linear-gradient(135deg,#2563eb,#1d4ed8)}
 .tp-card.suivi      {background:linear-gradient(135deg,#0284c7,#0369a1)}
 .tp-card.ia-pdf     {background:linear-gradient(135deg,#6d28d9,#4c1d95)}
+.tp-card.moyennes   {background:linear-gradient(135deg,#4338ca,#1e1b4b)}
 .tp-card.son        {background:linear-gradient(135deg,#059669,#065f46)}
 .tp-card.timer      {background:linear-gradient(135deg,#16a34a,#14532d)}
 .tp-card.roue       {background:linear-gradient(135deg,#65a30d,#365314)}
@@ -185,5 +191,3 @@ body.suivi .cadre{width:100%;height:calc(100vh - 240px);min-height:560px}
 table{width:100%;border-collapse:collapse;background:#fff}
 th,td{padding:.55rem .7rem;border-bottom:1px solid var(--bord);text-align:left;vertical-align:middle}
 th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
-.table-defil{overflow-x:auto;border:2px solid var(--bord);border-radius:var(--rayon)}
-.gain-ok{color:var(--ok);font-weight:700}.gain-nul{color:var(--texte-doux);font-weight:700}
