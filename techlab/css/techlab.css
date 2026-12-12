@@ -20,6 +20,10 @@ body{margin:0;font-family:var(--police);font-size:1.0625rem;line-height:1.55;col
 a{color:var(--domaine-accent-fonce)}
 :focus-visible{outline:3px solid var(--bleu-clair);outline-offset:3px;border-radius:6px}
 
+/* Conteneur principal */
+.container{max-width:1180px;margin:0 auto;padding:2rem clamp(1rem,4vw,2rem) 3rem}
+
+/* En-tête des pages internes */
 .entete{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:1rem clamp(1rem,4vw,2.5rem);background:#fff;border-bottom:2px solid var(--bord)}
 .logo{display:flex;align-items:center;gap:.7rem;text-decoration:none}
 .logo-icone{width:46px;height:46px;border-radius:12px;background:#1b6ca8;color:#fff;display:grid;place-items:center;font-size:1.35rem}
@@ -27,6 +31,15 @@ a{color:var(--domaine-accent-fonce)}
 .logo-texte .tech{color:#0d4f8a}.logo-texte .lab{color:#2e86e0}
 .entete .retour{margin-left:auto;display:inline-flex;gap:.45rem;align-items:center;padding:.5rem .9rem;border:2px solid var(--bord);border-radius:999px;text-decoration:none;font-weight:700;color:var(--domaine-accent-fonce);background:#fff}
 .entete .retour:hover{border-color:var(--domaine-accent)}
+
+/* Logo d'accueil TechLab (index.html) */
+.lab-welcome{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:2rem}
+.lab-welcome__icone{width:56px;height:56px;border-radius:50%;background:#2e86e0;color:#fff;display:grid;place-items:center;font-size:1.6rem;margin-bottom:.75rem;box-shadow:0 4px 12px rgba(46,134,224,.3)}
+.lab-welcome__texte{margin:0 0 .35rem;color:var(--texte-doux);font-weight:700;font-size:1rem}
+.lab-welcome__logo{margin:0;background:#111;color:#fff;font-family:var(--police);font-weight:700;font-size:clamp(1.8rem,4vw,2.3rem);padding:.35rem 1.4rem;border-radius:10px;letter-spacing:.5px}
+.lab-welcome__logo span{color:#e11d48}
+
+.tp-title{text-align:center;font-size:clamp(1.3rem,2.5vw,1.6rem);color:var(--texte);margin:0 0 1.5rem}
 
 main{max-width:1100px;margin:0 auto;padding:2rem clamp(1rem,4vw,2rem) 3rem}
 h1{font-size:clamp(1.6rem,3.5vw,2.2rem);line-height:1.2;margin:0 0 .4rem;color:var(--domaine-accent-fonce)}
@@ -41,6 +54,94 @@ h1+#app{margin-top:1.5rem}
 .alertes{--domaine-accent:#B91C1C;--domaine-accent-fonce:#7F1D1D}
 .outil{--domaine-accent:#1b6ca8;--domaine-accent-fonce:#0d4f8a}
 
+/* =========================================================
+   Organisation par rubriques sur l'accueil (#tp-home)
+   ========================================================= */
+.tp-categories{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(460px,1fr));
+  gap:1.5rem;
+  margin-block:1rem 2rem;
+}
+
+.tp-category-group{
+  background:var(--carte);
+  border:2px solid var(--bord);
+  border-radius:var(--rayon);
+  padding:1.25rem;
+}
+
+.tp-category-title{
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  font-size:1.15rem;
+  font-weight:700;
+  color:var(--domaine-accent-fonce);
+  margin:0 0 1rem 0;
+  padding-bottom:.65rem;
+  border-bottom:2px solid var(--bord);
+}
+
+.tp-category-title i{
+  color:var(--domaine-accent);
+}
+
+/* Grille de 3 boutons par rubrique */
+.tp-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:.75rem;
+  margin:0;
+}
+
+/* Tuiles des outils */
+.tp-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  gap:.65rem;
+  min-height:110px;
+  padding:.95rem .6rem;
+  border-radius:12px;
+  color:#fff;
+  text-decoration:none;
+  font-weight:700;
+  font-size:.92rem;
+  line-height:1.25;
+  background:linear-gradient(135deg,var(--domaine-accent),var(--domaine-accent-fonce));
+  box-shadow:0 3px 8px rgba(18,38,58,.12);
+  transition:transform .18s ease,box-shadow .18s ease;
+}
+
+.tp-card:hover{
+  transform:translateY(-3px);
+  box-shadow:0 6px 16px rgba(18,38,58,.2);
+  color:#fff;
+}
+
+.tp-card i{
+  font-size:1.55rem;
+}
+
+/* Couleurs spécifiques de chaque tuile */
+.tp-card.chimie     {background:linear-gradient(135deg,#7c3aed,#5b21b6)}
+.tp-card.physique   {background:linear-gradient(135deg,#4f46e5,#3730a3)}
+.tp-card.notices    {background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+.tp-card.suivi      {background:linear-gradient(135deg,#0284c7,#0369a1)}
+.tp-card.ia-pdf     {background:linear-gradient(135deg,#6d28d9,#4c1d95)}
+.tp-card.son        {background:linear-gradient(135deg,#059669,#065f46)}
+.tp-card.timer      {background:linear-gradient(135deg,#16a34a,#14532d)}
+.tp-card.roue       {background:linear-gradient(135deg,#65a30d,#365314)}
+.tp-card.images     {background:linear-gradient(135deg,#0d9488,#115e59)}
+.tp-card.alertes    {background:linear-gradient(135deg,#b45309,#78350f)}
+.tp-card.fractionne {background:linear-gradient(135deg,#ea580c,#9a3412)}
+
+#tp-home > p:last-child{text-align:center;margin-top:1.5rem}
+
+/* Formulaires & boutons génériques */
 .barre{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1.25rem}
 .barre input[type=search]{flex:1 1 240px}
 input,select,textarea{font:inherit;color:inherit;padding:.6rem .75rem;border:2px solid var(--bord);border-radius:10px;background:#fff;width:100%}
@@ -73,6 +174,7 @@ label{display:block;font-weight:700;margin:.9rem 0 .25rem}
 .onglets button{font:inherit;font-weight:700;padding:.6rem 1.1rem;border-radius:10px 10px 0 0;border:2px solid var(--bord);background:#fff;cursor:pointer;color:var(--domaine-accent-fonce)}
 .onglets button[aria-selected=true]{background:var(--domaine-accent);color:#fff;border-color:var(--domaine-accent)}
 .cadre{width:100%;height:75vh;min-height:480px;border:2px solid var(--bord);border-radius:var(--rayon);background:#fff}
+
 /* Suivi des Parcours : tableau PlayLab en pleine largeur */
 body.suivi main{max-width:none;width:100%;padding-inline:clamp(.75rem,2vw,1.5rem)}
 body.suivi .cadre{width:100%;height:calc(100vh - 240px);min-height:560px}
@@ -85,86 +187,3 @@ th,td{padding:.55rem .7rem;border-bottom:1px solid var(--bord);text-align:left;v
 th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
 .table-defil{overflow-x:auto;border:2px solid var(--bord);border-radius:var(--rayon)}
 .gain-ok{color:var(--ok);font-weight:700}.gain-nul{color:var(--texte-doux);font-weight:700}
-.apercu{width:56px;height:42px;object-fit:cover;border-radius:6px;border:1px solid var(--bord)}
-
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{
-  @page{size:A4;margin:14mm 15mm}
-  html,body{height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}
-  body{background:#fff;font-size:11pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  /* En-tête normalisé TechLab (logo) conservé à l'impression ; seul le lien de retour disparaît */
-  .entete{display:flex!important;padding:0 0 .6rem;margin:0 0 1rem;border-bottom:2px solid #1b6ca8;background:#fff}
-  .entete .retour,.barre,.actions,.panneau,.onglets,.message,.vide,.sous-titre,#zone-form{display:none!important}
-  .logo-icone{width:38px;height:38px;font-size:1.1rem;background:#1b6ca8!important;color:#fff!important}
-  .logo-texte{font-size:1.4rem}
-  main{max-width:none;margin:0;padding:0}
-  h1{font-size:1.4rem;margin:0 0 .8rem;break-after:avoid;page-break-after:avoid}
-  h1+#app{margin-top:0}
-  /* Seule la fiche imprimée occupe de la place : les autres sont retirées du flux (aucune page blanche) */
-  body.impression-unique .doc:not(.cible){display:none!important}
-  /* La fiche peut se couper entre deux pages ; aucune marge ni hauteur résiduelle après elle */
-  .doc{border:1px solid #000;border-left:6px solid var(--domaine-accent);break-inside:auto;page-break-inside:auto;padding:.8rem 1rem;margin:0;box-shadow:none}
-  .doc h3{break-after:avoid;page-break-after:avoid}
-  .doc details{display:block;margin:.4rem 0 0}.doc details>summary{display:none}
-  .doc pre{font-size:10.5pt;line-height:1.45;orphans:3;widows:3;margin:.4rem 0 0}
-}
-
-/* ===== Accueil : mêmes cartes que l'index de MathiLab (.tp-title, .tp-grid, .tp-card, outil rond) ===== */
-.tp-title{text-align:center;margin:30px 0;font-size:2.2rem;color:#1f2937}
-.tp-title.outils-title{margin-top:10px;font-size:1.4rem}
-.tp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:25px;padding:20px}
-.tp-card{height:180px;border-radius:20px;color:#fff;font-size:1.3rem;font-weight:700;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;cursor:pointer;transition:.25s;box-shadow:0 6px 15px rgba(0,0,0,.15);text-decoration:none;text-align:center}
-.tp-card i{font-size:3rem}
-.tp-card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 12px 22px rgba(0,0,0,.25);color:#fff}
-.tp-card:focus-visible{outline:3px solid #1f2937;outline-offset:4px}
-/* Couleurs des cartes : spectre visible, du violet (UV) au rouge, dans l'ordre d'affichage (12 cartes) */
-.tp-grid:not(.tp-grid-outils) .tp-card{background:linear-gradient(135deg,var(--spectre-1,#4B5563),var(--spectre-2,#1F2937))}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(1){--spectre-1:#8B5CF6;--spectre-2:#5B21B6}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(2){--spectre-1:#6366F1;--spectre-2:#3730A3}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(3){--spectre-1:#2563EB;--spectre-2:#1E3A8A}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(4){--spectre-1:#0284C7;--spectre-2:#075985}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(5){--spectre-1:#0891B2;--spectre-2:#155E75}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(6){--spectre-1:#0D9488;--spectre-2:#115E59}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(7){--spectre-1:#059669;--spectre-2:#065F46}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(8){--spectre-1:#15803D;--spectre-2:#14532D}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(9){--spectre-1:#4D7C0F;--spectre-2:#365314}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(10){--spectre-1:#A16207;--spectre-2:#713F12}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(11){--spectre-1:#EA580C;--spectre-2:#9A3412}
-.tp-grid:not(.tp-grid-outils) .tp-card:nth-child(12){--spectre-1:#DC2626;--spectre-2:#991B1B}
-.tp-grid-outils{grid-template-columns:none;display:flex;flex-wrap:wrap;justify-content:center;gap:25px}
-.tp-card-outil{width:180px;height:180px;border-radius:50%;flex:none}
-.tp-card-outil i{font-size:2.4rem}
-.tp-card-outil span{padding:0 20px;font-size:1.05rem}
-@media (max-width:768px){.tp-grid{grid-template-columns:1fr;gap:18px;padding:10px}.tp-card{height:140px;font-size:1.1rem}.tp-card i{font-size:2.2rem}.tp-card-outil{width:150px;height:150px}.tp-card-outil span{font-size:.9rem}}
-.container{width:100%;padding:20px}
-
-/* ===== Alertes anti-triche (alertes-triche.html) ===== */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.25rem}
-.panneau.stat{text-align:center;margin:0}
-.stat .num{font-size:2.2rem;font-weight:700;line-height:1.1;color:var(--domaine-accent-fonce)}
-.stat .lbl{color:var(--texte-doux);font-weight:700}
-.barre.cases{margin:.9rem 0 .4rem;gap:1.5rem}
-label.case{display:inline-flex;align-items:center;gap:.5rem;margin:0;font-weight:400;cursor:pointer}
-label.case input{width:auto}
-.maj{margin:0 0 0 auto;font-size:.95rem}
-.btn.petit{padding:.3rem .7rem;font-size:.92rem;white-space:nowrap}
-.badge.a-traiter{border-color:var(--erreur);color:var(--erreur);background:#fdeaea}
-.badge.vue{border-color:var(--ok);color:var(--ok);background:#e5f5ec}
-body.alertes td code{font-size:.92rem;word-break:break-all}
-body.alertes tr.nouvelle td{background:#fff6d6}
-body.alertes td.vide{border:0}
-
-/* ===== Accueil : pastille ronde + « Bienvenue dans » + logo sur plaque noire (même rendu que MathiLab) ===== */
-.lab-welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:24px auto 28px;text-align:center}
-.lab-welcome__icone{width:105px;height:105px;margin-bottom:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:52px;border-radius:50%;background:#4169e1;box-shadow:0 10px 25px rgba(65,105,225,.25)}
-.lab-welcome__texte{margin:0 0 18px;color:#405c78;font-size:clamp(1.35rem,2vw,1.7rem);font-weight:400}
-.lab-welcome__logo{display:inline-flex;align-items:center;justify-content:center;margin:10px auto 0;padding:16px 28px;background:#050505;border:3px solid #111;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.35),inset 0 0 12px rgba(255,255,255,.04);font-family:'Atkinson Hyperlegible',Verdana,'DejaVu Sans',Arial,sans-serif;font-size:clamp(2.5rem,7vw,5rem);font-weight:900;letter-spacing:-2px;line-height:1;user-select:none;color:#fff;text-shadow:1px 1px 0 #777,2px 2px 4px rgba(0,0,0,.7);transition:transform .25s ease,box-shadow .25s ease}
-.lab-welcome__logo:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 14px rgba(227,27,47,.18)}
-.lab-welcome__logo span{margin-left:7px;color:#e31b2f!important;text-shadow:1px 1px 0 #85000d,0 0 7px rgba(227,27,47,.35)}
-@media (max-width:768px){.lab-welcome__icone{width:90px;height:90px;font-size:44px}.lab-welcome__logo{padding:13px 20px;font-size:clamp(2.2rem,14vw,3.6rem);letter-spacing:-1px;border-width:2px}.lab-welcome__logo span{margin-left:5px}}
-@media print{.lab-welcome{display:none}}
-
-/* ===== Outils intégrés (Son dans la classe, Timer, Roue) ===== */
-.entete .titre-outil{display:inline-flex;align-items:center;gap:.5rem;font-weight:700;font-size:1.2rem;color:var(--domaine-accent-fonce)}
-body.outil main{max-width:none;width:100%;padding:1rem clamp(.5rem,2vw,1.5rem) 1.5rem}
-body.outil .cadre-outil{width:100%;height:calc(100vh - 130px);min-height:520px}
