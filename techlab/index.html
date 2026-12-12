@@ -12,7 +12,6 @@
     <!-- Logo d'accueil TechLab (même style que MathiLab) -->
     <header class="lab-welcome" aria-label="Bienvenue dans TechLab">
       <div class="lab-welcome__icone" aria-hidden="true">
-        <!-- Pictogramme : roue dentée (Font Awesome fa-gear) -->
         <i class="fas fa-gear"></i>
       </div>
       <p class="lab-welcome__texte">Bienvenue dans</p>
@@ -24,19 +23,51 @@
     <div id="tp-home" hidden>
       <h1 class="tp-title">Choisir une rubrique</h1>
 
-      <div class="tp-grid">
-        <a class="tp-card chimie" href="protocoles-chimie.html"><i class="fas fa-flask" aria-hidden="true"></i><span>Protocoles de Chimie</span></a>
-        <a class="tp-card physique" href="protocoles-physique.html"><i class="fas fa-bolt" aria-hidden="true"></i><span>Protocoles de Physique</span></a>
-        <a class="tp-card notices" href="notices-appareils.html"><i class="fas fa-book-open" aria-hidden="true"></i><span>Notices appareils</span></a>
-        <a class="tp-card suivi" href="suivi-parcours.html"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Suivi des Parcours</span></a>
-        <a class="tp-card suivi" href="suivi-pole-mlds.html"><i class="fas fa-route" aria-hidden="true"></i><span>Suivi du pôle (MLDS)</span></a>
-        <a class="tp-card images" href="images.html"><i class="fas fa-compress" aria-hidden="true"></i><span>Optimiser les images</span></a>
-        <a class="tp-card son" href="son-classe.html"><i class="fas fa-volume-high" aria-hidden="true"></i><span>Son dans la classe</span></a>
-        <a class="tp-card timer" href="timer.html"><i class="fas fa-stopwatch" aria-hidden="true"></i><span>Timer</span></a>
-        <a class="tp-card roue" href="roue.html"><i class="fas fa-arrows-spin" aria-hidden="true"></i><span>Roue</span></a>
-        <a class="tp-card alertes" href="alertes-triche.html"><i class="fas fa-user-shield" aria-hidden="true"></i><span>Alertes anti-triche</span></a>
-        <a class="tp-card fractionne" href="#" id="carte-ecran-fractionne"><i class="fas fa-table-columns" aria-hidden="true"></i><span>Écran fractionné</span></a>
+      <div class="tp-categories">
+        
+        <!-- 1. Ressources & TP -->
+        <section class="tp-category-group">
+          <h2 class="tp-category-title">Ressources &amp; TP</h2>
+          <div class="tp-grid">
+            <a class="tp-card chimie" href="protocoles-chimie.html"><i class="fas fa-flask" aria-hidden="true"></i><span>Protocoles de Chimie</span></a>
+            <a class="tp-card physique" href="protocoles-physique.html"><i class="fas fa-bolt" aria-hidden="true"></i><span>Protocoles de Physique</span></a>
+            <a class="tp-card notices" href="notices-appareils.html"><i class="fas fa-book-open" aria-hidden="true"></i><span>Notices appareils</span></a>
+          </div>
+        </section>
+
+        <!-- 2. Gestion de classe -->
+        <section class="tp-category-group">
+          <h2 class="tp-category-title">Gestion de classe</h2>
+          <div class="tp-grid">
+            <a class="tp-card son" href="son-classe.html"><i class="fas fa-volume-high" aria-hidden="true"></i><span>Son dans la classe</span></a>
+            <a class="tp-card timer" href="timer.html"><i class="fas fa-stopwatch" aria-hidden="true"></i><span>Timer</span></a>
+            <a class="tp-card roue" href="roue.html"><i class="fas fa-arrows-spin" aria-hidden="true"></i><span>Roue</span></a>
+          </div>
+        </section>
+
+        <!-- 3. Évaluation & Suivi -->
+        <section class="tp-category-group">
+          <h2 class="tp-category-title">Évaluation &amp; Suivi</h2>
+          <div class="tp-grid">
+            <a class="tp-card suivi" href="suivi-parcours.html"><i class="fas fa-chart-line" aria-hidden="true"></i><span>Suivi des Parcours</span></a>
+            <a class="tp-card suivi" href="suivi-pole-mlds.html"><i class="fas fa-route" aria-hidden="true"></i><span>Suivi du pôle (MLDS)</span></a>
+            <!-- Pensez à remplacer href="#" par le vrai nom de votre page HTML -->
+            <a class="tp-card ia-pdf" href="#"><i class="fas fa-file-pdf" aria-hidden="true"></i><span>Analyse IA des CR (PDF)</span></a>
+          </div>
+        </section>
+
+        <!-- 4. Outils numériques -->
+        <section class="tp-category-group">
+          <h2 class="tp-category-title">Outils numériques</h2>
+          <div class="tp-grid">
+            <a class="tp-card fractionne" href="#" id="carte-ecran-fractionne"><i class="fas fa-table-columns" aria-hidden="true"></i><span>Écran fractionné</span></a>
+            <a class="tp-card images" href="images.html"><i class="fas fa-compress" aria-hidden="true"></i><span>Optimiser les images</span></a>
+            <a class="tp-card alertes" href="alertes-triche.html"><i class="fas fa-user-shield" aria-hidden="true"></i><span>Alertes anti-triche</span></a>
+          </div>
+        </section>
+
       </div>
+
       <p><button id="btn-deconnexion" class="btn secondaire" type="button"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> Se déconnecter</button></p>
     </div>
   </div>
