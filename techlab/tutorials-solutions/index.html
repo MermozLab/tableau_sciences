@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechLab - Corrigés TP & TD | Mermoz Lab</title>
+    <!-- Lien vers votre CSS global si applicable -->
+    <link rel="stylesheet" href="../../style.css">
+    <link rel="stylesheet" href="solutions.css">
+    <!-- Font Awesome (déjà utilisé dans Mermoz Lab) -->
+    <link rel="stylesheet" href="https://cloudflare.com">
+</head>
+<body>
+    <div class="techlab-container">
+        <header class="techlab-header">
+            <div class="header-title">
+                <h1><i class="fa-solid fa-folder-open"></i> TechLab — Corrigés TP & TD</h1>
+                <p>Espace de consultation et d'indexation des corrigés (Maths & Sciences - Voie Pro)</p>
+            </div>
+            <div class="header-actions">
+                <button id="toggleAdminBtn" class="btn btn-secondary">
+                    <i class="fa-solid fa-lock"></i> Mode Enseignant (Ajout PDF)
+                </button>
+            </div>
+        </header>
+
+        <!-- PANNEAU ENSEIGNANT (Masqué par défaut pour les élèves) -->
+        <section id="adminPanel" class="admin-panel hidden">
+            <h2><i class="fa-solid fa-file-arrow-up"></i> Indexer un nouveau corrigé (PDF)</h2>
+            <form id="uploadForm" class="upload-grid">
+                <div class="form-group">
+                    <label for="inputNiveau">Niveau de classe *</label>
+                    <select id="inputNiveau" required>
+                        <option value="">-- Sélectionner --</option>
+                        <option value="2nde">2nde Bac Pro</option>
+                        <option value="1ere">1ère Bac Pro</option>
+                        <option value="Tle">Terminale Bac Pro</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputFiliere">Filière professionnelle *</label>
+                    <select id="inputFiliere" required>
+                        <option value="">-- Sélectionner --</option>
+                        <option value="Tronc Commun">Tronc Commun / Toutes filières</option>
+                        <option value="MELEC">MELEC (Métiers de l'Électricité)</option>
+                        <option value="MSP">MSP / Maintenance</option>
+                        <option value="SN / CIEL">SN / CIEL (Numérique)</option>
+                        <option value="TCI / Chaudronnerie">TCI / Chaudronnerie</option>
+                        <option value="Autre">Autre filière</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputDomaine">Domaine (Maths / Sciences) *</label>
+                    <select id="inputDomaine" required>
+                        <option value="">-- Sélectionner --</option>
+                        <optgroup label="Mathématiques">
+                            <option value="Maths - Algèbre & Analyse">Maths - Algèbre & Analyse</option>
+                            <option value="Maths - Géométrie">Maths - Géométrie</option>
+                            <option value="Maths - Statistiques & Probabilités">Maths - Statistiques & Probabilités</option>
+                            <option value="Maths - Algorithmique / Python">Maths - Algorithmique / Python</option>
+                        </optgroup>
+                        <optgroup label="Physique-Chimie">
+                            <option value="Sciences - Électricité">Sciences - Électricité</option>
+                            <option value="Sciences - Mécanique">Sciences - Mécanique</option>
+                            <option value="Sciences - Thermique">Sciences - Thermique</option>
+                            <option value="Sciences - Chimie">Sciences - Chimie</option>
+                            <option value="Sciences - Optique & Acoustique">Sciences - Optique & Acoustique</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputChapitre">Intitulé du chapitre *</label>
+                    <input type="text" id="inputChapitre" placeholder="Ex: Fonctions affines, Loi d'Ohm..." required>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputOnglet">Intitulé de l'onglet / Séance *</label>
+                    <input type="text" id="inputOnglet" placeholder="Ex: TP1 - Caractéristique d'un dipôle" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="inputFile">Fichier Corrigé (.pdf) *</label>
+                    <input type="file" id="inputFile" accept="application/pdf" required>
+                </div>
+
+                <div class="form-actions full-width">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-plus"></i> Ajouter le corrigé
+                    </button>
+                    <button type="button" id="exportDbBtn" class="btn btn-outline" title="Sauvegarder la base pour la transférer">
+                        <i class="fa-solid fa-download"></i> Exporter la base (.json)
+                    </button>
+                    <label class="btn btn-outline" title="Restaurer une sauvegarde">
+                        <i class="fa-solid fa-upload"></i> Importer (.json)
+                        <input type="file" id="importDbInput" accept=".json" hidden>
+                    </label>
+                </div>
+            </form>
+        </section>
+
+        <!-- BARRE DE FILTRES ÉLÈVES / ENSEIGNANTS -->
+        <section class="filters-bar">
+            <div class="filter-item">
+                <label for="filterNiveau">Classe</label>
+                <select id="filterNiveau">
+                    <option value="ALL">Toutes les classes</option>
+                    <option value="2nde">2nde Bac Pro</option>
+                    <option value="1ere">1ère Bac Pro</option>
+                    <option value="Tle">Terminale Bac Pro</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label for="filterFiliere">Filière</label>
+                <select id="filterFiliere">
+                    <option value="ALL">Toutes les filières</option>
+                    <option value="Tronc Commun">Tronc Commun</option>
+                    <option value="MELEC">MELEC</option>
+                    <option value="MSP">MSP / Maintenance</option>
+                    <option value="SN / CIEL">SN / CIEL</option>
+                    <option value="TCI / Chaudronnerie">TCI / Chaudronnerie</option>
+                    <option value="Autre">Autre filière</option>
+                </select>
+            </div>
+
+            <div class="filter-item">
+                <label for="filterDomaine">Domaine</label>
+                <select id="filterDomaine">
+                    <option value="ALL">Tous les domaines</option>
+                    <option value="Maths">Tous - Mathématiques</option>
+                    <option value="Sciences">Tous - Sciences</option>
+                    <option value="Maths - Algèbre & Analyse">Maths - Algèbre & Analyse</option>
+                    <option value="Maths - Géométrie">Maths - Géométrie</option>
+                    <option value="Maths - Statistiques & Probabilités">Maths - Statistiques & Probabilités</option>
+                    <option value="Maths - Algorithmique / Python">Maths - Algorithmique / Python</option>
+                    <option value="Sciences - Électricité">Sciences - Électricité</option>
+                    <option value="Sciences - Mécanique">Sciences - Mécanique</option>
+                    <option value="Sciences - Thermique">Sciences - Thermique</option>
+                    <option value="Sciences - Chimie">Sciences - Chimie</option>
+                    <option value="Sciences - Optique & Acoustique">Sciences - Optique & Acoustique</option>
+                </select>
+            </div>
+
+            <div class="filter-item search-box">
+                <label for="filterSearch">Recherche (Chapitre / Onglet)</label>
+                <input type="text" id="filterSearch" placeholder="Filtrer par mot-clé...">
+            </div>
+        </section>
+
+        <!-- ZONE D'AFFICHAGE DES RÉSULTATS & LECTEUR PDF -->
+        <main class="workspace-split">
+            <div class="documents-list" id="documentsList">
+                <!-- Généré dynamiquement par JS -->
+            </div>
+
+            <div class="pdf-viewer-container" id="pdfViewerContainer">
+                <div class="viewer-placeholder" id="viewerPlaceholder">
+                    <i class="fa-regular fa-file-pdf"></i>
+                    <p>Sélectionnez un TP ou TD dans la liste de gauche pour afficher son corrigé.</p>
+                </div>
+                <iframe id="pdfFrame" class="hidden" title="Lecteur PDF Corrigé"></iframe>
+            </div>
+        </main>
+    </div>
+
+    <script src="solutions.js"></script>
+</body>
+</html>
