@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP05()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignesDom } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
@@ -289,6 +290,7 @@ function initProprietesLaser() {
 // Tableau de comparaison des deux lampes : les cellules de saisie ne sont pas
 // dans un tbody[id], il est donc reconstruit ici à partir des champs.
 function sectionEfficaciteLampes() {
+  if (!estDansOngletActif('efficacite-energetique')) return null;
   const lire = (id, saisie) => {
     const el = $(id);
     const v = el ? (saisie ? el.value : el.textContent).trim() : '';
