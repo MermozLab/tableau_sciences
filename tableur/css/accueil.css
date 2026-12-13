@@ -47,3 +47,6 @@
 .jexcel > tbody > tr > td.acc-mfc-jaune { background-color: #ffeb9c !important; color: #9c5700 !important; }
 .jexcel > tbody > tr > td.acc-mfc-vert { background-color: #c6efce !important; color: #006100 !important; }
 .jexcel > tbody > tr > td.acc-entete-filtre { background-image: linear-gradient(315deg, #446eca 0 8px, transparent 8px); cursor: pointer; }
+.jexcel > tbody > tr > td[data-angle="45"]:not(.editor)::after { display: inline-block; transform: rotate(-45deg); }
+.jexcel > tbody > tr > td[data-angle="-45"]:not(.editor)::after { display: inline-block; transform: rotate(45deg); }
+.jexcel > tbody > tr > td[data-angle]:not(.editor) { text-align: center !important; vertical-align: middle; }
