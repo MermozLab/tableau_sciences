@@ -1,0 +1,59 @@
+/* Onglet « Affichage » – préfixe « aff- » */
+.rb-haut .aff-cases { display: grid; grid-auto-flow: column; grid-template-rows: 30px 30px; gap: 2px 14px; align-content: center; }
+.rb-haut .aff-cases label { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.rb-haut .aff-deux { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.rb-haut button:disabled { opacity: .4; cursor: default; }
+.rb-haut .rb-grand[aria-pressed="true"], .rb-haut .rb-moyen[aria-pressed="true"] { background: var(--rb-actif); }
+
+/* barre de formule, en-têtes, quadrillage, zéros */
+html.aff-sans-formule .rb-formule { display: none; }
+html.aff-sans-entetes #feuilles .jexcel > thead,
+html.aff-sans-entetes #feuilles .jexcel td.jexcel_row { display: none; }
+html.aff-sans-quadrillage #feuilles .jexcel > tbody > tr > td:not(.jexcel_row) { border-color: transparent; }
+html.aff-sans-zeros #feuilles td.aff-zero:not(.editor), html.aff-sans-zeros #feuilles td.aff-zero::after { color: transparent !important; }
+
+/* volets figés */
+#feuilles .jexcel > tbody > tr > td.aff-fl { position: sticky; top: var(--aff-haut); z-index: 2; }
+#feuilles .jexcel > tbody > tr > td.aff-fc { position: sticky; left: var(--aff-gauche); z-index: 2; }
+#feuilles .jexcel > tbody > tr > td.aff-fl.aff-fc, #feuilles .jexcel > tbody > tr > td.aff-fl:first-child { z-index: 3; }
+#feuilles .jexcel > tbody > tr > td.aff-fl:not([style*="background-color"]),
+#feuilles .jexcel > tbody > tr > td.aff-fc:not([style*="background-color"]) { background-color: #fff; }
+#feuilles .jexcel > tbody > tr > td.aff-fin-l { border-bottom: 2px solid #446eca; }
+#feuilles .jexcel > tbody > tr > td.aff-fin-c { border-right: 2px solid #446eca; }
+
+/* aperçu des sauts de page */
+#feuilles td.aff-pl { border-bottom: 2px dashed #1a56db !important; }
+#feuilles td.aff-pc { border-right: 2px dashed #1a56db !important; }
+
+/* barre d'outils repliée */
+html.aff-replie .rb-rubans { display: none; }
+html.aff-replie .rb-haut.aff-ouvert .rb-rubans { display: block; }
+
+/* barre des feuilles et barre d'état combinées */
+.aff-bas { display: flex; align-items: stretch; background: #f3f3f3; }
+.aff-bas .onglets { flex: 1 1 auto; min-width: 0; }
+.aff-bas .statut { align-self: center; margin: 0 8px; color: #6b6b6b; }
+
+/* panneaux */
+.aff-gauche { flex: 0 0 180px; overflow-y: auto; padding: 8px; background: #f3f3f3; border-right: 1px solid #dcdcdc; color: #383838; font-size: 13px; }
+.aff-gauche[hidden] { display: none; }
+.aff-gauche button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.aff-gauche button[aria-current="true"] { background: #fff; font-weight: 600; }
+html.aff-sans-droit #panneauGraphiques { display: none !important; }
+
+/* thème sombre */
+html.aff-sombre .rb-haut { --rb-fond: #262626; --rb-ruban: #333; --rb-champ: #404040; --rb-bord: #5a5a5a; --rb-texte: #e8e8e8; --rb-doux: #b5b5b5; --rb-survol: #454545; --rb-actif: #3d4f75; --rb-trait: #4a4a4a; }
+html.aff-sombre .rb-panneau { border-color: #4a4a4a; }
+html.aff-sombre .onglets, html.aff-sombre .aff-bas, html.aff-sombre .aff-gauche, html.aff-sombre .panneau { background: #262626; color: #e8e8e8; border-color: #4a4a4a; }
+html.aff-sombre .onglets .onglet:not(.actif), html.aff-sombre .onglets .onglet-action { color: #e8e8e8; }
+html.aff-sombre .aff-gauche button[aria-current="true"] { background: #404040; }
+html.aff-sombre.aff-doc-sombre #feuilles { filter: invert(.9) hue-rotate(180deg); }
+
+@media print {
+  .aff-gauche { display: none; }
+  #feuilles { filter: none !important; }
+  #feuilles .feuille { zoom: 1 !important; }
+  #feuilles td.aff-fl, #feuilles td.aff-fc { position: static !important; }
+  #feuilles td.aff-zero, #feuilles td.aff-zero::after { color: inherit !important; }
+  #feuilles td.aff-pl, #feuilles td.aff-pc { border-style: solid !important; border-width: 1px !important; }
+}
