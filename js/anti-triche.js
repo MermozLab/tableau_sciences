@@ -226,6 +226,12 @@
   // Fenêtre d'alerte
   // ---------------------------------------------------------------
   let fenetre = null;
+  // Déclarées ici : l'écouteur « storage » ci-dessous les utilise, y compris sur les pages
+  // « balise » qui s'arrêtent avant la détection des départs.
+  let departA = 0;          // horodatage du départ en cours (0 = présent)
+  let motifDepart = "";
+  let timerBlur = null;
+  let attente = null;
 
   function styleUneFois() {
     if (document.getElementById("at-style")) return;
@@ -337,14 +343,6 @@
       Object.keys(localStorage).forEach(function (k) {
         if (prefixes.some(function (p) { return k.indexOf(p) === 0; })) localStorage.removeItem(k);
       });
-      // Tableur : feuille remise à zéro, sauf dans une salle de collaboration (travail partagé)
-      if (!sessionStorage.getItem("mermozlab-tableur-salle")) {
-        // le tableur ouvert dans un cadre ne doit pas réenregistrer sa feuille en se fermant
-        document.querySelectorAll("iframe").forEach(function (f) {
-          try { f.contentWindow.__antiTricheDeconnexion = true; } catch (e) { /* cadre externe */ }
-        });
-        ["v2", "v2-secours", "noms", "mep", "source"].forEach(function (k) { localStorage.removeItem("mermozlab-tableur-" + k); });
-      }
       sessionStorage.clear();
     } catch (e) { /* ignore */ }
     ecrireNiveau(0);
@@ -387,12 +385,6 @@
   // ---------------------------------------------------------------
   // Détection des départs
   // ---------------------------------------------------------------
-  let departA = 0;          // horodatage du départ en cours (0 = présent)
-  let motifDepart = "";
-  let timerBlur = null;
-
-  let attente = null;
-
   function departConfirme(motif) {
     if (estEnseignant()) { fermerAlerte(); return; }
     if (departA || fenetre || attente) return;
