@@ -25,6 +25,7 @@
  */
 
 import { genererCompteRendu } from '../../../js/compte-rendu.js';
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 
 /* ==========================================================
    OUTILS
@@ -89,6 +90,7 @@ export function sectionValeurs(titre, champs) {
   const valeurs = [];
 
   champs.forEach(([libelle, id, filtre]) => {
+    if (!estDansOngletActif(id)) return;
     const texte = lireElement(document.getElementById(id));
     if (VALEURS_VIDES.has(texte)) return;
     if (filtre instanceof RegExp && !filtre.test(texte)) return;
@@ -102,28 +104,18 @@ export function sectionValeurs(titre, champs) {
    COLLECTE DES DONNÉES DE LA PAGE
    ========================================================== */
 
-function blocContientReponse(bloc) {
-  return [...bloc.querySelectorAll('textarea')].some(t => t.value.trim() !== '');
-}
-
-/**
- * Questions : bloc affiché + blocs des autres onglets s'ils contiennent des
- * réponses. Une section par question, au format attendu par compte-rendu.js.
- */
+// Questions : seul le bloc de l’onglet actif est imprimé.
 function construireSectionsQuestions() {
   const blocs = [...document.querySelectorAll('.questions-bloc')]
-    .filter(bloc => (!bloc.hidden && bloc.style.display !== 'none') || blocContientReponse(bloc));
+    .filter(bloc => !bloc.hidden && bloc.style.display !== 'none');
 
   return blocs.flatMap(bloc => {
-    const nomBloc = bloc.dataset.ongletNom || bloc.querySelector('h4')?.textContent.trim() || '';
-
     return [...bloc.querySelectorAll('.questions-tp > li')].map((li, index) => {
       // La numérotation de l'écran vient d'un compteur CSS : on la reprend ici.
       const enonce = nettoyer(li.querySelector('.question-entete strong')?.textContent);
-      const prefixe = blocs.length > 1 && nomBloc ? `${nomBloc} · ` : '';
 
       const question = {
-        titre: `${prefixe}Q${index + 1}. ${enonce}`,
+        titre: `Q${index + 1}. ${enonce}`,
         notation: true,
         competence: nettoyer(li.querySelector('.cartouche')?.textContent),
         texte: (li.querySelector('textarea')?.value || '').trim(),
