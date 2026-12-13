@@ -337,6 +337,14 @@
       Object.keys(localStorage).forEach(function (k) {
         if (prefixes.some(function (p) { return k.indexOf(p) === 0; })) localStorage.removeItem(k);
       });
+      // Tableur : feuille remise à zéro, sauf dans une salle de collaboration (travail partagé)
+      if (!sessionStorage.getItem("mermozlab-tableur-salle")) {
+        // le tableur ouvert dans un cadre ne doit pas réenregistrer sa feuille en se fermant
+        document.querySelectorAll("iframe").forEach(function (f) {
+          try { f.contentWindow.__antiTricheDeconnexion = true; } catch (e) { /* cadre externe */ }
+        });
+        ["v2", "v2-secours", "noms", "mep", "source"].forEach(function (k) { localStorage.removeItem("mermozlab-tableur-" + k); });
+      }
       sessionStorage.clear();
     } catch (e) { /* ignore */ }
     ecrireNiveau(0);
