@@ -59,7 +59,7 @@ h1+#app{margin-top:1.5rem}
    ========================================================= */
 .tp-categories{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(460px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));
   gap:1.5rem;
   margin-block:1rem 2rem;
 }
@@ -138,20 +138,22 @@ h1+#app{margin-top:1.5rem}
   font-size:1.55rem;
 }
 
-/* Couleurs spécifiques de chaque tuile */
-.tp-card.chimie     {background:linear-gradient(135deg,#7c3aed,#5b21b6)}
-.tp-card.physique   {background:linear-gradient(135deg,#4f46e5,#3730a3)}
-.tp-card.notices    {background:linear-gradient(135deg,#2563eb,#1d4ed8)}
-.tp-card.suivi      {background:linear-gradient(135deg,#0284c7,#0369a1)}
-.tp-card.ia-pdf     {background:linear-gradient(135deg,#6d28d9,#4c1d95)}
-.tp-card.moyennes   {background:linear-gradient(135deg,#4338ca,#1e1b4b)}
-.tp-card.suivi-playlab{background:linear-gradient(135deg,#0e7490,#164e63)}
-.tp-card.son        {background:linear-gradient(135deg,#059669,#065f46)}
-.tp-card.timer      {background:linear-gradient(135deg,#16a34a,#14532d)}
-.tp-card.roue       {background:linear-gradient(135deg,#65a30d,#365314)}
-.tp-card.images     {background:linear-gradient(135deg,#0d9488,#115e59)}
-.tp-card.alertes    {background:linear-gradient(135deg,#b45309,#78350f)}
-.tp-card.fractionne {background:linear-gradient(135deg,#ea580c,#9a3412)}
+/* Spectre des tuiles : de l'ultraviolet à l'infrarouge, dans l'ordre de lecture */
+.tp-card.chimie        {background:linear-gradient(135deg,#4a148c,#311065)}
+.tp-card.physique      {background:linear-gradient(135deg,#6b21a8,#581c87)}
+.tp-card.notices       {background:linear-gradient(135deg,#6d28d9,#5b21b6)}
+.tp-card.corriges      {background:linear-gradient(135deg,#4f46e5,#3730a3)}
+.tp-card.son           {background:linear-gradient(135deg,#1d4ed8,#1e3a8a)}
+.tp-card.timer         {background:linear-gradient(135deg,#0369a1,#075985)}
+.tp-card.roue          {background:linear-gradient(135deg,#0e7490,#155e75)}
+.tp-card.grille        {background:linear-gradient(135deg,#0f766e,#115e59)}
+.tp-card.pole          {background:linear-gradient(135deg,#047857,#065f46)}
+.tp-card.ia-pdf        {background:linear-gradient(135deg,#15803d,#166534)}
+.tp-card.moyennes      {background:linear-gradient(135deg,#4d7c0f,#3f6212)}
+.tp-card.suivi-playlab {background:linear-gradient(135deg,#a16207,#854d0e)}
+.tp-card.fractionne    {background:linear-gradient(135deg,#c2410c,#9a3412)}
+.tp-card.images        {background:linear-gradient(135deg,#b91c1c,#991b1b)}
+.tp-card.alertes       {background:linear-gradient(135deg,#7f1d1d,#450a0a)}
 
 #tp-home > p:last-child{text-align:center;margin-top:1.5rem}
 
