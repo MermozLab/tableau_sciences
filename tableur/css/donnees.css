@@ -1,0 +1,5 @@
+/* Onglet « Données » */
+.jexcel > tbody > tr.dn-replie { display: none; }
+.jexcel > tbody > tr.dn-groupe > td:first-child { box-shadow: inset 4px 0 #3a8056; }
+.jexcel > tbody > tr > td.dn-invalide { outline: 2px solid #c92a2a; outline-offset: -2px; }
+#rbP-donnees .rb-grille2 .rb-ico { width: 32px; }
