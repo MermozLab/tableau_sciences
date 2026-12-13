@@ -30,6 +30,7 @@
  */
 
 import { genererCompteRendu } from '../../../js/compte-rendu.js';
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 
 /* ==========================================================
    LECTURE DU DOM
@@ -125,7 +126,7 @@ export function sectionValeurs(titre, champs) {
   const items = champs.map(champ => {
     const [label, id] = champ;
     const el = document.getElementById(id);
-    if (!el) return null;
+    if (!el || !estDansOngletActif(el)) return null;
     let v;
     if (el.tagName === 'SELECT') {
       v = el.value ? (el.options[el.selectedIndex]?.text || '').trim() : '';
@@ -157,7 +158,7 @@ export const RESULTAT_CALCULE = /^(?!Saisir|Compléter|Régler|Sélectionner)/;
  */
 export function sectionTableau(titre, idTbody, { idGraphique, legende } = {}) {
   const tbody = document.getElementById(idTbody);
-  if (!tbody || !tbody.rows.length) return null;
+  if (!tbody || !tbody.rows.length || !estDansOngletActif(tbody)) return null;
 
   const table = tbody.closest('table');
   const section = {
@@ -266,7 +267,7 @@ function construireSectionsManipulations() {
   if (!panneaux.length) panneaux = [...document.querySelectorAll('.tab-panel')];
 
   return panneaux
-    .filter(p => !p.closest('.questions-bloc'))
+    .filter(p => !p.closest('.questions-bloc') && estDansOngletActif(p))
     .flatMap(sectionsDepuisOnglet);
 }
 
