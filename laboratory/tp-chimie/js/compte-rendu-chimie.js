@@ -27,6 +27,7 @@
  */
 
 import { genererCompteRendu } from '../../../js/compte-rendu.js';
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { listerQuestionsCR } from './questions-par-onglet.js';
 
 /* ==========================================================
@@ -183,7 +184,7 @@ function construireSectionsManipulations() {
   if (!panneaux.length) panneaux = [...document.querySelectorAll('.tab-panel')];
 
   return panneaux
-    .filter(p => !p.closest('.questions-bloc'))
+    .filter(p => !p.closest('.questions-bloc') && estDansOngletActif(p))
     .flatMap(sectionsDepuisOnglet);
 }
 
