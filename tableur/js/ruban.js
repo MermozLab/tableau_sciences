@@ -74,7 +74,7 @@
     if (forcer || document.activeElement !== saisie) {
       d = f.inst.options && f.inst.options.data;
       v = d && d[s.y1] ? d[s.y1][s.x1] : '';
-      saisie.value = (v === null || v === undefined) ? '' : String(v);
+      saisie.value = (v === null || v === undefined) ? '' : T.util.versLocal(String(v));
     }
   }
 

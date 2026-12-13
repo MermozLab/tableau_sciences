@@ -48,13 +48,43 @@
     if (typeof window[en] === 'function') { window[fr] = window[en]; }
   });
 
+  /* Francisation : le classeur garde la forme Excel interne (=SUM(A1,1.5)), l'élève lit et écrit =SOMME(A1;1,5) */
+  var FR = {}, EN = {};
+  T.ajouterNom = function (fr, en) { FR[fr] = en; EN[en] = fr; };
+  Object.keys(FR_EN).forEach(function (fr) { T.ajouterNom(fr, FR_EN[fr]); });
+  var NOM_FN = /[A-Za-zÀ-ÿ_][\wÀ-ÿ.]*(?=\s*\()/g;
+  function horsTexte(s, fn) { return s.split(/("[^"]*")/).map(function (p, i) { return i % 2 ? p : fn(p); }).join(''); }
+  function nomsFrancais(s) {
+    var trouve = false;
+    horsTexte(s, function (p) {
+      (p.match(NOM_FN) || []).forEach(function (n) { n = n.toUpperCase(); if (FR[n] && FR[n] !== n) { trouve = true; } });
+      return p;
+    });
+    return trouve;
+  }
+  function traduire(s) {
+    return horsTexte(s, function (p) {
+      return p.replace(NOM_FN, function (n) { return FR[n.toUpperCase()] || n; })
+        .replace(/\bVRAI\b(?!\s*\()/gi, 'TRUE()').replace(/\bFAUX\b(?!\s*\()/gi, 'FALSE()');
+    });
+  }
+  function versLocal(f) {
+    if (typeof f !== 'string' || f.charAt(0) !== '=') { return f; }
+    return horsTexte(f, function (p) {
+      return p.replace(/,/g, ';').replace(/(\d)\.(\d)/g, '$1,$2')
+        .replace(NOM_FN, function (n) { return EN[n.toUpperCase()] || n; })
+        .replace(/\b(TRUE|FALSE|VRAI|FAUX)\(\)/gi, '$1')
+        .replace(/\bTRUE\b(?!\s*\()/gi, 'VRAI').replace(/\bFALSE\b(?!\s*\()/gi, 'FAUX');
+    });
+  }
+
   // fonctions à un seul argument : une virgule entre deux nombres y est forcément décimale
   var UN_ARG = /^(RACINE|SQRT|ABS|ENT|INT|EXP|LN|LOG10|SIN|COS|TAN|ASIN|ACOS|ATAN|RADIANS|DEGREES|SIGNE|SIGN|FACT)$/i;
   function versMoteur(saisie) {
     // « ; » = séparateur d'arguments, « , » ou « . » = décimale
     // Sans « ; », la virgule reste un séparateur dans une fonction : =SUM(1,2)
     if (typeof saisie !== 'string' || saisie.charAt(0) !== '=') { return saisie; }
-    var francais = /;/.test(saisie.replace(/"[^"]*"/g, ''));
+    var francais = /;/.test(saisie.replace(/"[^"]*"/g, '')) || nomsFrancais(saisie);
     var sortie = '', dansTexte = false, pile = [], i, c, avant, fn;
     for (i = 0; i < saisie.length; i++) {
       c = saisie.charAt(i);
@@ -74,7 +104,7 @@
       }
       sortie += c;
     }
-    return sortie;
+    return traduire(sortie);
   }
 
   function versExcel(formule) {
@@ -366,6 +396,12 @@
           T.ajusterGraphiques(f, nom, a, b, c, d);
         }
         if (nom === 'onresizerow' && !silencieux) { hauteurTiree(f, +a, parseInt(b, 10), c); return; }
+        if (nom === 'oneditionstart') {   // éditeur de cellule : formule présentée en français
+          setTimeout(function () {
+            var champ = f.el.querySelector('td.editor input, td.editor textarea');
+            if (champ && champ.value.charAt(0) === '=') { champ.value = versLocal(champ.value); }
+          }, 0);
+        }
         if (REGEX_EVT.test(nom) && !silencieux) { T.emit('modif', f); }
       }
     });
@@ -551,7 +587,7 @@
       b.className = 'onglet' + (i === T.actif ? ' actif' : '');
       b.textContent = f.nom;
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', i === T.actif ? 'true' : 'false');
+      b.setAttribute('aria-selected', i === T.actif ? 'true' : 'FALSE()');
       b.title = 'Double-clic pour renommer';
       b.addEventListener('click', function () { activer(i); });
       b.addEventListener('dblclick', function () { renommerInteractif(f); });
@@ -806,7 +842,7 @@
   /* ------------------------------------------------------------------
    * Démarrage (appelé en fin de page, après chargement de tous les modules)
    * ---------------------------------------------------------------- */
-  T.util = { estFormule: estFormule, enNombre: enNombre, versExcel: versExcel, versMoteur: versMoteur,
+  T.util = { estFormule: estFormule, enNombre: enNombre, versExcel: versExcel, versMoteur: versMoteur, versLocal: versLocal,
              lireStyle: lireStyle, ecrireStyle: ecrireStyle, nouvelId: nouvelId, hex: hex,
              sansStructure: sansStructure, copierStyle: copierStyle };
 

@@ -163,6 +163,8 @@
   }
   function trouver(en) { var l = toutes(), i; for (i = 0; i < l.length; i++) { if (l[i].en === en) { return l[i]; } } return null; }
 
+  Object.keys(CAT).forEach(function (c) { CAT[c][1].forEach(function (l) { var p = l.split('|'); T.ajouterNom(p[1], p[0]); }); });
+
   /* ---------------- récemment utilisées ---------------- */
   function lireRec() { try { return JSON.parse(localStorage.getItem(CLE_REC)) || []; } catch (e) { return []; } }
   function noterRec(en) {
@@ -183,7 +185,7 @@
     s.focus();
     s.setSelectionRange(pos, pos);
   }
-  function insererFonction(en) { noterRec(en); inserer(en + '()', en.length + 1); }
+  function insererFonction(en) { var f = trouver(en), n = f ? f.fr : en; noterRec(en); inserer(n + '()', n.length + 1); }
 
   /* ---------------- menus déroulants ---------------- */
   var menu = null, boutonMenu = null;
@@ -238,7 +240,7 @@
 
   function menuCategorie(bouton, c) {
     ouvrirMenu(bouton, fonctions(c).length || toutes().length ? fonctions(c).map(function (f) {
-      return { t: f.en, h: f.fr, info: f.fr + '(' + f.args.replace(/;/g, '; ') + ') — ' + f.desc, fn: function () { insererFonction(f.en); } };
+      return { t: f.fr, info: f.fr + '(' + f.args.replace(/;/g, '; ') + ') — ' + f.desc, fn: function () { insererFonction(f.en); } };
     }) : []);
   }
 
@@ -298,9 +300,9 @@
       function montrer(f) {
         choix = f; aide.textContent = '';
         if (!f) { aide.textContent = 'Choisissez une fonction dans la liste.'; return; }
-        var c = creerEl('code', '', f.en + '(' + f.args.replace(/;/g, '; ') + ')');
+        var c = creerEl('code', '', f.fr + '(' + f.args.replace(/;/g, '; ') + ')');
         aide.appendChild(c);
-        aide.appendChild(creerEl('div', '', 'Nom français : ' + f.fr + ' — ' + f.desc));
+        aide.appendChild(creerEl('div', '', f.desc));
         Array.prototype.forEach.call(liste.children, function (el) { el.classList.toggle('sel', el.dataset.en === f.en); el.setAttribute('aria-selected', el.dataset.en === f.en ? 'true' : 'false'); });
       }
       function remplir() {
@@ -310,7 +312,7 @@
         src.forEach(function (f) {
           if (q && (f.en + ' ' + f.fr + ' ' + f.desc).toLowerCase().indexOf(q) < 0) { return; }
           var el = creerEl('div', 'fm-item'); el.setAttribute('role', 'option'); el.dataset.en = f.en;
-          el.appendChild(creerEl('span', '', f.en)); el.appendChild(creerEl('small', '', f.fr));
+          el.appendChild(creerEl('span', '', f.fr));
           el.addEventListener('click', function () { montrer(f); });
           el.addEventListener('dblclick', function () { montrer(f); valider(); });
           liste.appendChild(el); n++;
@@ -529,7 +531,7 @@
         if (!estF(d[y][x])) { continue; }
         td = tdDe(f, x, y);
         if (!td || td.classList.contains('editor') || td.querySelector('input,textarea')) { continue; }
-        if (td.textContent !== d[y][x]) { td.dataset.fmVal = td.textContent; td.textContent = d[y][x]; }
+        var loc = T.util.versLocal(d[y][x]); if (td.textContent !== loc) { td.dataset.fmVal = td.textContent; td.textContent = loc; }
       }
     }
   }
@@ -631,7 +633,7 @@
   });
   cliquer('btnRecents', function (b) {
     var l = lireRec().map(trouver).filter(Boolean);
-    ouvrirMenu(b, l.length ? l.map(function (f) { return { t: f.en, h: f.fr, info: f.desc, fn: function () { insererFonction(f.en); } }; })
+    ouvrirMenu(b, l.length ? l.map(function (f) { return { t: f.fr, info: f.desc, fn: function () { insererFonction(f.en); } }; })
       : [{ titre: 'Aucune fonction utilisée récemment' }]);
   });
   cliquer('btnFinancier', function (b) { menuCategorie(b, 'fin'); });

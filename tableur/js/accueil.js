@@ -662,6 +662,12 @@
 
   /* ---------------- dessin : formats, conditions, fusions ---------------- */
   var attente = false;
+  var MOTS = { 'true': 'VRAI', 'false': 'FAUX', '#VALUE!': '#VALEUR!', '#NAME?': '#NOM?', '#NUM!': '#NOMBRE!' };
+  function enFrancais(t) {
+    if (MOTS.hasOwnProperty(t)) { return MOTS[t]; }
+    if (!/^-?\d+\.\d+(e[+-]?\d+)?$/i.test(t)) { return null; }
+    return String(Number(Number(t).toPrecision(12))).replace('.', ',');
+  }
   function dessiner() {
     attente = false;
     T.feuilles.forEach(function (f) {
@@ -672,13 +678,18 @@
       });
       Array.prototype.forEach.call(f.el.querySelectorAll('td.acc-couvert'), function (c) { c.classList.remove('acc-couvert'); });
       Array.prototype.forEach.call(f.el.querySelectorAll('tbody td[colspan], tbody td[rowspan]'), function (c) { c.removeAttribute('colspan'); c.removeAttribute('rowspan'); });
-      Array.prototype.forEach.call(f.el.querySelectorAll('td[data-affiche], td[data-fmt], td[data-mfc], td[data-pos], td[data-angle], td[class*="acc-mfc-"]'), function (c) {
+      Array.prototype.forEach.call(f.el.querySelectorAll('tbody td[data-x]'), function (c) {
         var texte = c.textContent, fmt = c.getAttribute('data-fmt'), aff = null;
         var formuleVisible = texte.charAt(0) === '=';
         if (fmt && texte && !formuleVisible) { aff = formater(fmt, texte); }
         if (aff === null && (c.hasAttribute('data-pos') || c.hasAttribute('data-angle')) && texte) { aff = texte; }
         if (aff === null || c.querySelector('input,textarea')) { c.removeAttribute('data-affiche'); }
         else if (c.getAttribute('data-affiche') !== aff) { c.setAttribute('data-affiche', aff); }
+        // affichage français : virgule décimale, VRAI / FAUX, noms des erreurs
+        if (!formuleVisible && !c.querySelector('input,textarea')) {
+          var fr = aff === null ? enFrancais(texte) : null;
+          if (fr !== null) { aff = fr; if (c.getAttribute('data-affiche') !== aff) { c.setAttribute('data-affiche', aff); } }
+        }
         var couleur = c.hasAttribute('data-mfc') ? remplit(c.getAttribute('data-mfc'), texte) : '';
         ['rouge', 'jaune', 'vert'].forEach(function (k) { c.classList.toggle('acc-mfc-' + k, k === couleur); });
       });
