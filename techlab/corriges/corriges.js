@@ -1,4 +1,4 @@
-/ ===== À MODIFIER : Supabase > Project Settings > API =====
+// ===== À MODIFIER : Supabase > Project Settings > API =====
 const SUPABASE_URL = 'https://obsqakmhtvfuwnoxoksr.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ic3Fha21odHZmdXdub3hva3NyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MDMxOTIsImV4cCI6MjA5NTQ3OTE5Mn0.RAH1vUei0p4jm4awjJg4z4ZaVOuS39mAnbG-hNLyXuU';
 // ===========================================================
