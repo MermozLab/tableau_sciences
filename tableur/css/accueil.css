@@ -1,0 +1,49 @@
+/* Onglet « Accueil » façon OnlyOffice. Chargé après les autres feuilles de style ; préfixe « acc- ». */
+#rbP-accueil .rb-groupe.acc-g { justify-content: center; gap: 4px; padding: 0 8px; }
+.acc-l { display: flex; align-items: center; gap: 2px; height: 30px; }
+.acc-l .rb-ico, .acc-colonne .rb-ico { width: 30px; }
+.rb-haut .rb-ico.acc-menu { width: auto; min-width: 30px; padding: 0 3px; }
+.acc-menu::after { content: ""; width: 4px; height: 4px; margin: -2px 1px 0 3px; border: solid currentColor; border-width: 0 1.3px 1.3px 0; transform: rotate(45deg); }
+.rb-haut .rb-ico[aria-pressed="true"] { background: var(--rb-actif); outline: 0; }
+.rb-haut .rb-ico:disabled { opacity: .4; cursor: default; }
+.acc-t { fill: currentColor; stroke: none; font-family: "Segoe UI", Arial, sans-serif; }
+.rb-i .f { fill: #446eca; stroke: none; }
+.rb-haut select { height: 26px; border: 1px solid var(--rb-bord); border-radius: 3px; background: var(--rb-champ); color: var(--rb-texte); font: inherit; font-size: 13px; }
+.acc-police { width: 140px; }
+.acc-taille { width: 56px; }
+.acc-format { width: 164px; }
+#rbP-accueil .rb-groupe.acc-cellules { flex-direction: row; align-items: center; }
+.acc-colonne { display: flex; flex-direction: column; gap: 4px; }
+
+/* galerie des styles : 6 colonnes × 2 lignes */
+#rbP-accueil .acc-styles { display: grid; grid-template-columns: repeat(6, 100px); grid-template-rows: repeat(2, 25px); gap: 2px; align-content: center; justify-content: start; }
+.rb-haut .acc-style { border: 1px solid #ddd; border-radius: 2px; background: #fff; padding: 0 6px; font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; }
+.rb-haut .acc-style:hover { border-color: #446eca; box-shadow: 0 0 0 1px #446eca; }
+.rb-haut .acc-style[aria-pressed="true"] { border: 2px solid #446eca; }
+.rb-haut .acc-s-neutre { background: #ffeb9c; color: #9c5700; }
+.rb-haut .acc-s-incorrect { background: #ffc7ce; color: #9c0006; }
+.rb-haut .acc-s-correct { background: #c6efce; color: #006100; }
+.rb-haut .acc-s-entree { background: #ffcc99; color: #3f3f76; border-color: #7f7f7f; }
+.rb-haut .acc-s-sortie { background: #f2f2f2; color: #3f3f3f; border-color: #3f3f3f; font-weight: 700; }
+.rb-haut .acc-s-calcul { background: #f2f2f2; color: #fa7d00; border-color: #7f7f7f; font-weight: 700; }
+.rb-haut .acc-s-verif { background: #a5a5a5; color: #fff; border: 3px double #3f3f3f; font-weight: 700; }
+.rb-haut .acc-s-explic { color: #7f7f7f; font-style: italic; }
+.rb-haut .acc-s-remarque { background: #ffffcc; border-color: #b2b2b2; }
+.rb-haut .acc-s-liee { color: #fa7d00; border-bottom: 2px solid #ff8001; }
+.rb-haut .acc-s-avert { color: #ff0000; }
+
+/* rendu dans la grille */
+.jexcel > tbody > tr > td[data-bord] {
+  box-shadow: inset 0 var(--bt, 0px) 0 #222, inset 0 calc(-1 * var(--bb, 0px)) 0 #222,
+              inset var(--bg, 0px) 0 0 #222, inset calc(-1 * var(--bd, 0px)) 0 0 #222;
+}
+/* la valeur saisie reste dans la cellule (calculs, graphiques) ; seule la version formatée est montrée */
+.jexcel > tbody > tr > td[data-affiche]:not(.editor) { font-size: 0 !important; }
+.jexcel > tbody > tr > td[data-affiche]:not(.editor)::after { content: attr(data-affiche); font-size: var(--acc-taille, 13px); line-height: 1.2; }
+.jexcel > tbody > tr > td[data-affiche][data-pos="sub"]:not(.editor)::after { font-size: calc(var(--acc-taille, 13px) * .7); vertical-align: sub; }
+.jexcel > tbody > tr > td[data-affiche][data-pos="sup"]:not(.editor)::after { font-size: calc(var(--acc-taille, 13px) * .7); vertical-align: super; }
+.jexcel > tbody > tr > td.acc-couvert, .jexcel > tbody > tr.acc-filtre { display: none; }
+.jexcel > tbody > tr > td.acc-mfc-rouge { background-color: #ffc7ce !important; color: #9c0006 !important; }
+.jexcel > tbody > tr > td.acc-mfc-jaune { background-color: #ffeb9c !important; color: #9c5700 !important; }
+.jexcel > tbody > tr > td.acc-mfc-vert { background-color: #c6efce !important; color: #006100 !important; }
+.jexcel > tbody > tr > td.acc-entete-filtre { background-image: linear-gradient(315deg, #446eca 0 8px, transparent 8px); cursor: pointer; }
