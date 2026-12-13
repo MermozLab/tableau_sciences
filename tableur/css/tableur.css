@@ -1,3 +1,5 @@
+@import url("../../fonts/fonts.css");
+
 :root {
     --bleu: #3b4fd8;
     --bleu-fonce: #2a3aa8;
@@ -22,7 +24,8 @@
 html, body {
     height: 100%;
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 12px;
     color: var(--texte);
 }
 
@@ -42,7 +45,7 @@ body {
     padding: 6px 10px;
     background: var(--fond-barre);
     border-bottom: 1px solid var(--bord);
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .groupe {
@@ -155,14 +158,21 @@ main {
 
 .jexcel_content { border: 0; box-shadow: none !important; }
 
-.jexcel > tbody > tr > td { font-size: 13px; }
+.jexcel > tbody > tr > td {
+    font-family: "Atkinson Hyperlegible", sans-serif;
+    font-size: 12px;
+}
 
 /* Grille toujours claire (même en thème sombre du système) : texte noir */
 #feuilles .jexcel { color: #000; }
 
 /* En-têtes de colonnes (A, B, C…) et numéros de lignes (1, 2, 3…) en noir */
 #feuilles .jexcel > thead > tr > td,
-#feuilles .jexcel > tbody > tr > td:first-child { color: #000; }
+#feuilles .jexcel > tbody > tr > td:first-child {
+    font-family: "Atkinson Hyperlegible", sans-serif;
+    font-size: 12px;
+    color: #000;
+}
 
 /* ---------- Boîte d'aide ---------- */
 
@@ -174,17 +184,18 @@ dialog {
     background: var(--blanc);
     color: var(--texte);
     line-height: 1.5;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 dialog::backdrop { background: rgba(20, 28, 60, .45); }
-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+dialog h2 { margin: 0 0 8px; font-size: 17px; }
 dialog ul { padding-left: 20px; margin: 6px 0; }
 dialog code {
+    font-family: "Atkinson Hyperlegible Mono", monospace;
     background: rgba(59, 79, 216, .12);
     padding: 1px 5px;
     border-radius: 4px;
-    font-size: 12.5px;
+    font-size: 12px;
 }
 dialog button {
     font: inherit;
@@ -209,7 +220,7 @@ dialog button {
 
 .onglet, .onglet-action {
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     padding: 5px 14px;
     border: 1px solid var(--bord);
     border-bottom: 0;
@@ -227,7 +238,7 @@ dialog button {
     background: var(--orange);
     border-color: var(--orange);
     color: #1b2540;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .onglet-action { padding: 5px 10px; font-weight: 700; }
@@ -263,7 +274,7 @@ dialog button {
 .carte-graph h3 {
     flex: 1 1 auto;
     margin: 0;
-    font-size: 13px;
+    font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -280,7 +291,7 @@ dialog button {
 }
 .carte-graph header button:hover { border-color: var(--bleu); }
 .zone-graph { position: relative; height: 270px; padding: 6px; }
-.zone-graph.vide { display: flex; align-items: center; justify-content: center; font-size: 13px; opacity: .7; text-align: center; }
+.zone-graph.vide { display: flex; align-items: center; justify-content: center; font-size: 12px; opacity: .7; text-align: center; }
 
 /* ---------- Présence (collaboration) ---------- */
 
@@ -293,8 +304,8 @@ dialog button {
 .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
 .personnes { list-style: none; padding: 0; margin: 10px 0; }
 .personnes li { padding: 3px 0; }
-.etat.ok { color: #2b8a3e; font-weight: 600; }
-.etat.ko { color: #c92a2a; font-weight: 600; }
+.etat.ok { color: #2b8a3e; font-weight: 700; }
+.etat.ko { color: #c92a2a; font-weight: 700; }
 td[data-presence] { position: relative; }
 
 /* ---------- Formulaires des boîtes de dialogue ---------- */
@@ -302,8 +313,8 @@ td[data-presence] { position: relative; }
 dialog label {
     display: block;
     margin: 10px 0;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 700;
 }
 dialog label.case { font-weight: 400; display: flex; gap: 8px; align-items: flex-start; }
 dialog input[type="text"], dialog select {
@@ -321,8 +332,8 @@ dialog input:focus-visible, dialog select:focus-visible { outline: 3px solid var
 dialog .boutons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 dialog .ligne { display: flex; gap: 8px; align-items: center; }
 dialog .ligne input { margin-top: 0; }
-dialog .aide { font-size: 12.5px; opacity: .85; margin: 8px 0; }
-dialog .erreur { color: #c92a2a; font-weight: 600; margin: 8px 0; }
+dialog .aide { font-size: 12px; opacity: .85; margin: 8px 0; }
+dialog .erreur { color: #c92a2a; font-weight: 700; margin: 8px 0; }
 dialog .erreur[hidden] { display: none; }
 
 @media (max-width: 700px) {
