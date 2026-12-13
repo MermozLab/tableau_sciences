@@ -41,22 +41,33 @@ const chapitreParId = id => CATALOGUE.chapitres.find(c => c.id === id);
 const libelleChapitre = c => `${c.id} — ${c.titre}`;
 const estChoisi = v => v !== '' && v !== 'ALL';
 
-// Chapitres suivis par une classe et une filière (non précisé = toutes)
-function chapitresDe(niveau, filiere) {
-    const ids = new Set();
-    for (const [n, filieres] of Object.entries(CATALOGUE.classes)) {
-        if (estChoisi(niveau) && n !== niveau) continue;
-        for (const [f, liste] of Object.entries(filieres)) {
-            if (estChoisi(filiere) && filiere !== 'Toutes' && f !== filiere) continue;
-            liste.forEach(id => ids.add(id));
-        }
-    }
-    return CATALOGUE.chapitres.filter(c => ids.has(c.id));
+// Couples (classe, filière) correspondant aux choix (non précisé = tous)
+function couples(niveau, filiere) {
+    return Object.entries(CATALOGUE.classes)
+        .filter(([n]) => !estChoisi(niveau) || n === niveau)
+        .flatMap(([n, filieres]) => Object.keys(filieres)
+            .filter(f => !estChoisi(filiere) || filiere === 'Toutes' || f === filiere)
+            .map(f => [n, f]));
 }
 
-function ongletsDe(chapitre, niveau) {
+// Onglets visibles : ceux de la classe, moins ceux que le site masque pour la filière
+function ongletsDe(chapitre, niveau, filiere) {
     if (!chapitre) return [];
-    return chapitre.onglets.filter(o => !estChoisi(niveau) || !o.niveaux || o.niveaux.includes(niveau));
+    const visibles = new Set();
+    for (const [n, f] of couples(niveau, filiere)) {
+        if (!CATALOGUE.classes[n][f].includes(chapitre.id)) continue;
+        const masques = CATALOGUE.masques[`${n}-${f}`]?.[chapitre.id] || [];
+        if (masques === '*') continue;
+        chapitre.onglets
+            .filter(o => (!o.niveaux || o.niveaux.includes(n)) && !masques.includes(o.id))
+            .forEach(o => visibles.add(o.id));
+    }
+    return chapitre.onglets.filter(o => visibles.has(o.id));
+}
+
+// Chapitres ayant au moins un onglet visible
+function chapitresDe(niveau, filiere) {
+    return CATALOGUE.chapitres.filter(c => ongletsDe(c, niveau, filiere).length);
 }
 
 // Remplit une liste en conservant le choix courant s'il reste possible
@@ -93,7 +104,7 @@ function majListes(prefixe) {
         .map(c => [c.id, libelleChapitre(c)]));
 
     remplir(`${prefixe}Onglet`, vide('Tous les onglets'),
-        ongletsDe(chapitreParId(chapitreId), niveau).map(o => [o.id, o.libelle]));
+        ongletsDe(chapitreParId(chapitreId), niveau, filiere).map(o => [o.id, o.libelle]));
 
     // À la saisie, chaque liste attend la précédente
     if (saisie) {
@@ -173,7 +184,7 @@ async function renderDocuments() {
         // « Toutes » : limité aux filières qui suivent réellement le chapitre
         const matchFiliere = filiereFilter === 'ALL' || doc.filiere === filiereFilter ||
             (doc.filiere === 'Toutes' && (!doc.chapitreId ||
-             chapitresDe(doc.niveau, filiereFilter).some(c => c.id === doc.chapitreId)));
+             ongletsDe(chapitreParId(doc.chapitreId), doc.niveau, filiereFilter).some(o => o.id === doc.ongletId)));
         const matchDomaine = domaineFilter === 'ALL' || doc.domaine.startsWith(domaineFilter);
         const matchChapitre = chapitreFilter === 'ALL' || doc.chapitreId === chapitreFilter;
         const matchOnglet = ongletFilter === 'ALL' || doc.ongletId === ongletFilter;
@@ -348,12 +359,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const niveau = document.getElementById('inputNiveau').value;
         const chapitre = chapitreParId(document.getElementById('inputChapitre').value);
         const ongletId = document.getElementById('inputOnglet').value;
-        const onglet = ongletsDe(chapitre, niveau).find(o => o.id === ongletId);
+        const filiere = document.getElementById('inputFiliere').value;
+        const onglet = ongletsDe(chapitre, niveau, filiere).find(o => o.id === ongletId);
         if (!onglet) return;
 
         const newRecord = {
             niveau,
-            filiere: document.getElementById('inputFiliere').value,
+            filiere,
             domaine: chapitre.domaine,
             chapitreId: chapitre.id,
             chapitre: chapitre.titre,
