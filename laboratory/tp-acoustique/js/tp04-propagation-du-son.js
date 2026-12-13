@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP04()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
@@ -333,6 +334,7 @@ function sectionLongueurCompteRendu() {
 // Tableau des mesures de l'acquisition ExAO (exao01.js remplit #dataBody) :
 // colonnes à en-tête vide (boutons de suppression) ignorées.
 function sectionExaoCompteRendu() {
+  if (!estDansOngletActif('acquisition-exao')) return null;
   const tbody = $('dataBody');
   if (!tbody || !tbody.children.length) return null;
 

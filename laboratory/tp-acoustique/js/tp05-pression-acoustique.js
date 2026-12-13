@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP05()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
@@ -292,6 +293,7 @@ function sectionNiveauxCompteRendu() {
 }
 
 function sectionAttenuationCompteRendu() {
+  if (!estDansOngletActif('attenuation-distance')) return null;
   if (!pointsAttenuation.length) return null;
   const section = {
     titre: 'Mesures : atténuation du niveau sonore avec la distance',

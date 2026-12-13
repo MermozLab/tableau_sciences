@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP03()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
@@ -303,6 +304,7 @@ function initSchemaChaine() {
 // =================================================================
 
 function sectionEmetteurCompteRendu() {
+  if (!estDansOngletActif('emetteur-piezo')) return null;
   if (!mesuresEmetteur.length) return null;
   return {
     titre: 'Mesures : émetteur piézoélectrique',
@@ -314,6 +316,7 @@ function sectionEmetteurCompteRendu() {
 }
 
 function sectionRecepteurCompteRendu() {
+  if (!estDansOngletActif('recepteur-piezo')) return null;
   if (!pointsRecepteur.length) return null;
   const section = {
     titre: 'Mesures : récepteur piézoélectrique',

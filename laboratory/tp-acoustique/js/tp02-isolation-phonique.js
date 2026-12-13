@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP02()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
@@ -230,6 +231,7 @@ function sectionAttenuationCompteRendu() {
 }
 
 function sectionIsolantsCompteRendu() {
+  if (!estDansOngletActif('classement-isolants')) return null;
   if (!isolants.length) return null;
   return {
     titre: 'Classement des matériaux isolants (du plus au moins isolant)',

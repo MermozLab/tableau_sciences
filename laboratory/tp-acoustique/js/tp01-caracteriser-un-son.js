@@ -11,6 +11,7 @@
  *    d'entrée DOIT donc s'appeler init(), pas initTP01()
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { initZoomVisuels } from '../../../js/zoom-visuel.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires, brancherSuppressionLignes } from '../../../js/utils.js';
 import { initContextePro } from '../../../js/contexte-pro.js';
@@ -326,6 +327,7 @@ function sectionValeursCompteRendu() {
 }
 
 function sectionClassementCompteRendu() {
+  if (!estDansOngletActif('classement-sons')) return null;
   if (!sons.length) return null;
   return {
     titre: 'Classement des sons du plus grave au plus aigu',
