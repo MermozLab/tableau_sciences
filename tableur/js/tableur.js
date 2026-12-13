@@ -146,7 +146,7 @@
     'vertical-align': /^(top|middle|bottom)$/, 'white-space': /^pre-wrap$/, 'writing-mode': /^(vertical-rl|sideways-lr)$/,
     'text-orientation': /^upright$/, 'direction': /^(rtl|ltr)$/
   };
-  var ATTRIBUTS = { bordure: 'bord', position: 'pos', format: 'fmt', mfc: 'mfc', fusion: 'fusion' };
+  var ATTRIBUTS = { bordure: 'bord', position: 'pos', format: 'fmt', mfc: 'mfc', fusion: 'fusion', hauteur: 'haut', filtre: 'filtre', angle: 'angle' };
   var BORDS = { t: '--bt', b: '--bb', l: '--bg', r: '--bd' };
 
   function lireStyle(td) {
@@ -186,6 +186,104 @@
       else if (td.hasAttribute(a)) { td.removeAttribute(a); }
     });
     (voulu.bordure || '').split('').forEach(function (c) { if (BORDS[c]) { s.setProperty(BORDS[c], '1.5px'); } });
+  }
+
+  // Jetons qui décrivent la feuille (hauteur de ligne, filtre, fusion) : ils ne suivent pas une cellule copiée ou triée
+  var STRUCTURE = /^(hauteur|filtre|fusion):/;
+  function sansStructure(canon) { return (canon || '').split(';').filter(function (p) { return p && !STRUCTURE.test(p); }).join(';'); }
+  function copierStyle(td, canon) {   // colle la mise en forme sans toucher à la structure de la cellule d'arrivée
+    ecrireStyle(td, [sansStructure(canon)].concat(lireStyle(td).split(';').filter(function (p) { return STRUCTURE.test(p); })).filter(Boolean).join(';'));
+  }
+
+  /* ------------------------------------------------------------------
+   * Annuler / rétablir : une action = un seul pas dans l'historique de la grille
+   * ---------------------------------------------------------------- */
+  function sansFiltre(canon) { return canon.split(';').filter(function (p) { return p && p.indexOf('filtre:') !== 0; }).join(';'); }
+  function photo(f) {
+    var inst = f.inst;
+    return {
+      cellules: inst.options.data.map(function (l, y) {
+        return l.map(function (v, x) { var td = inst.records[y] && inst.records[y][x]; return [v, td ? sansFiltre(lireStyle(td)) : '']; });
+      }),
+      largeurs: inst.getWidth().map(function (w) { return parseInt(w, 10) || LARGEUR_COL; }),
+      graphiques: T.graphiques.filter(function (g) { return g.feuille === f.id; }).map(function (g) { return [g.id, g.plage]; }),
+      noms: T.lireNoms ? T.lireNoms() : ''
+    };
+  }
+  function restituer(f, pas, sens) {
+    var inst = f.inst, valeurs = [], ih = inst.ignoreHistory;
+    inst.ignoreHistory = true;
+    try {
+      pas.cellules.forEach(function (c) {
+        var etat = c[sens], td = inst.records[c.y] && inst.records[c.y][c.x];
+        if (!td) { return; }
+        if (inst.options.data[c.y][c.x] !== etat[0]) { valeurs.push({ x: c.x, y: c.y, newValue: etat[0] }); }
+        var filtre = lireStyle(td).split(';').filter(function (p) { return p.indexOf('filtre:') === 0; });
+        ecrireStyle(td, [etat[1]].concat(filtre).filter(Boolean).join(';'));
+      });
+      if (valeurs.length) { inst.setValue(valeurs); }
+    } finally { inst.ignoreHistory = ih; }
+    pas.largeurs.forEach(function (l) { T.definirLargeur(f, l.x, l[sens]); });
+    if (pas.graphiques) {
+      pas.graphiques[sens].forEach(function (p) { T.graphiques.forEach(function (g) { if (g.id === p[0]) { g.plage = p[1]; } }); });
+      T.emit('graphiques');
+    }
+    if (pas.noms && T.ecrireNoms) { T.ecrireNoms(pas.noms[sens]); }
+    recalculer(f);
+    T.emit('modif', f);
+  }
+  var actionEnCours = false;
+  T.action = function (fn) {
+    var f = T.feuilleActive();
+    if (actionEnCours || !f) { return fn(); }
+    var avant = photo(f), inst = f.inst, ih = inst.ignoreHistory, pas = { action: 'acc', cellules: [], largeurs: [] };
+    actionEnCours = true; inst.ignoreHistory = true;
+    try { return fn(); }
+    finally {
+      actionEnCours = false; inst.ignoreHistory = ih;
+      var apres = photo(f);
+      apres.cellules.forEach(function (l, y) {
+        l.forEach(function (c, x) {
+          var a = (avant.cellules[y] && avant.cellules[y][x]) || ['', ''];
+          if (a[0] !== c[0] || a[1] !== c[1]) { pas.cellules.push({ x: x, y: y, 0: a, 1: c }); }
+        });
+      });
+      apres.largeurs.forEach(function (w, x) { if (avant.largeurs[x] !== w) { pas.largeurs.push({ x: x, 0: avant.largeurs[x], 1: w }); } });
+      if (JSON.stringify(avant.graphiques) !== JSON.stringify(apres.graphiques)) { pas.graphiques = [avant.graphiques, apres.graphiques]; }
+      if (avant.noms !== apres.noms) { pas.noms = [avant.noms, apres.noms]; }
+      if (pas.cellules.length || pas.largeurs.length || pas.graphiques || pas.noms) { inst.setHistory(pas); }
+    }
+  };
+  function brancherHistorique(f) {
+    var inst = f.inst, annuler = inst.undo, retablir = inst.redo;
+    inst.undo = function () {
+      var pas = inst.history[inst.historyIndex];
+      if (inst.historyIndex >= 0 && pas.action === 'acc') { inst.historyIndex--; restituer(f, pas, 0); }
+      else { annuler.apply(inst, arguments); }
+    };
+    inst.redo = function () {
+      var pas = inst.history[inst.historyIndex + 1];
+      if (pas && pas.action === 'acc') { inst.historyIndex++; restituer(f, pas, 1); }
+      else { retablir.apply(inst, arguments); }
+    };
+  }
+  // hauteur de ligne : rangée dans le style d'une cellule de la ligne, donc enregistrée et partagée
+  T.definirHauteur = function (f, y, h) {
+    (f.inst.records[y] || []).forEach(function (td, x) {
+      var p = lireStyle(td).split(';').filter(function (j) { return j && j.indexOf('hauteur:') !== 0; });
+      if (x === 0 && h) { p.push('hauteur:' + Math.round(h)); }
+      ecrireStyle(td, p.join(';'));
+    });
+    var tr = f.inst.rows[y];
+    if (tr) { tr.style.height = h ? Math.round(h) + 'px' : ''; }
+  };
+  // ligne agrandie à la souris : remplacer le pas d'historique de la grille par le nôtre
+  function hauteurTiree(f, y, h, ancienne) {
+    var inst = f.inst, tr = inst.rows[y], dernier = inst.history[inst.historyIndex];
+    if (dernier && dernier.action === 'setHeight') { inst.historyIndex--; inst.history.length = inst.historyIndex + 1; }
+    T.action(function () { T.definirHauteur(f, y, h); });
+    if (tr) { tr.style.height = h + 'px'; }
+    T.emit('modif', f);
   }
 
   /* ------------------------------------------------------------------
@@ -261,9 +359,12 @@
         if (!silencieux && /^on(insertrow|deleterow|insertcolumn|deletecolumn)$/.test(nom) && T.ajusterGraphiques) {
           T.ajusterGraphiques(f, nom, a, b, c, d);
         }
+        if (nom === 'onresizerow' && !silencieux) { hauteurTiree(f, +a, parseInt(b, 10), c); return; }
         if (REGEX_EVT.test(nom) && !silencieux) { T.emit('modif', f); }
       }
     });
+
+    brancherHistorique(f);
 
     // La bibliothèque lit mal « 1,5 » en colonne A : conversion texte → nombre remplacée.
     f.inst.parseNumber = function (valeur) { return enNombre(valeur); };
@@ -580,15 +681,31 @@
   T.selection = selection;
 
   function style(propriete, valeur, forcer) {
-    var inst = T.feuilleActive().inst;
-    if (!inst.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
-    inst.setStyle(inst.highlighted, propriete, valeur, forcer ? 1 : 0);
+    var inst = T.feuilleActive().inst, cellules = inst.highlighted.slice();
+    if (!cellules.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
+    function props(td) {
+      var m = {};
+      lireStyle(td).split(';').forEach(function (p) { var i = p.indexOf(':'); if (i > 0) { m[p.slice(0, i)] = p.slice(i + 1); } });
+      return m;
+    }
+    var retirer = !forcer && props(cellules[0])[propriete] === valeur;
+    T.action(function () {
+      cellules.forEach(function (td) {
+        var m = props(td);
+        if (retirer) { delete m[propriete]; } else { m[propriete] = valeur; }
+        ecrireStyle(td, Object.keys(m).map(function (k) { return k + ':' + m[k]; }).join(';'));
+      });
+    });
+    T.emit('modif', T.feuilleActive());
+    T.emit('selection', T.feuilleActive());
   }
 
   function effacerStyle() {
     var inst = T.feuilleActive().inst;
     if (!inst.highlighted.length) { dire('Sélectionnez d\'abord des cellules', 3000); return; }
-    inst.highlighted.forEach(function (td) { ecrireStyle(td, ''); });
+    T.action(function () {
+      inst.highlighted.forEach(function (td) { copierStyle(td, ''); });
+    });
     T.emit('modif', T.feuilleActive());
   }
 
@@ -684,7 +801,8 @@
    * Démarrage (appelé en fin de page, après chargement de tous les modules)
    * ---------------------------------------------------------------- */
   T.util = { estFormule: estFormule, enNombre: enNombre, versExcel: versExcel, versMoteur: versMoteur,
-             lireStyle: lireStyle, ecrireStyle: ecrireStyle, nouvelId: nouvelId, hex: hex };
+             lireStyle: lireStyle, ecrireStyle: ecrireStyle, nouvelId: nouvelId, hex: hex,
+             sansStructure: sansStructure, copierStyle: copierStyle };
 
   T.demarrer = function () {
     zoneFeuilles = $('feuilles'); statut = $('statut'); onglets = $('onglets');

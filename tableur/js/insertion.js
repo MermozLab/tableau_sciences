@@ -372,7 +372,8 @@
       navigator.clipboard.readText().then(fin, function () { fin(null); });
     } else { fin(null); }
   }
-  function appliquerColle(f, s, txt) {
+  function appliquerColle(f, s, txt) { T.action(function () { collerDans(f, s, txt); }); }
+  function collerDans(f, s, txt) {
     var inst = f.inst, interneP = presse && (txt == null || txt === '' || txt === presse.sys), src, st = null, ligneY, X, Y, v, td, trop = false, mmFeuille;
     if (interneP) { src = presse.brut; st = presse.styles; }
     else if (txt) { src = parseTsv(txt); }
@@ -386,7 +387,7 @@
         if (interneP && mmFeuille && !presse.coupe && typeof v === 'string' && v.charAt(0) === '=') { v = decalerFormule(v, X - presse.x, Y - presse.y); }
         inst.setValueFromCoords(X, Y, v, true);
         td = cellule(f, X, Y);
-        if (st && td) { U.ecrireStyle(td, st[dy][dx]); }
+        if (st && td) { U.copierStyle(td, st[dy][dx]); }
       });
     });
     if (interneP && presse.coupe) {
@@ -417,9 +418,11 @@
     setTimeout(function () {
       var s = T.selection(), x, y, td;
       if (!pinceau || !s) { annulerPinceau(); return; }
-      for (y = s.y1; y <= s.y2; y++) {
-        for (x = s.x1; x <= s.x2; x++) { td = cellule(f, x, y); if (td) { U.ecrireStyle(td, pinceau.style); } }
-      }
+      T.action(function () {
+        for (y = s.y1; y <= s.y2; y++) {
+          for (x = s.x1; x <= s.x2; x++) { td = cellule(f, x, y); if (td) { U.copierStyle(td, pinceau.style); } }
+        }
+      });
       annulerPinceau();
       changer();
       dire('Mise en forme appliquée', 2000);
@@ -584,13 +587,13 @@
     });
     id = U.nouvelId();
     E.tableaux.push({ id: id, feuille: f.id, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, entetes: $('tabEntetes').checked, style: $('tabStyle').value });
-    for (y = p.y1; y <= p.y2; y++) {
+    T.action(function () { for (y = p.y1; y <= p.y2; y++) {
       for (x = p.x1; x <= p.x2; x++) {
         td = cellule(f, x, y); if (!td) { continue; }
         if ($('tabEntetes').checked && y === p.y1) { fusionnerStyle(td, { 'font-weight': 'bold', color: '#ffffff', 'background-color': st.tete }); }
         else { fusionnerStyle(td, { 'font-weight': null, color: null, 'background-color': ((y - p.y1) % 2 === ($('tabEntetes').checked ? 0 : 1)) ? st.bande : null }); }
       }
-    }
+    } });
     dTab.close(); changer(); rendre();
     dire('Tableau créé : sélectionnez une de ses cellules puis « Segment » pour le filtrer', 5000);
   }

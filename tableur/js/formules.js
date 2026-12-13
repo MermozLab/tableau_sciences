@@ -349,6 +349,13 @@
   }
   function debrancherNom(nom) { try { delete window[nom]; } catch (e) { /* ok */ } }
   noms.forEach(brancherNom);
+  // pour l'annulation et le décalage de cellules
+  T.lireNoms = function () { return JSON.stringify(noms); };
+  T.ecrireNoms = function (json) {
+    noms.forEach(function (n) { debrancherNom(n.nom); });
+    noms.length = 0; JSON.parse(json).forEach(function (n) { noms.push(n); brancherNom(n); });
+    sauverNoms();
+  };
   function nomOk(nom, ancien) {
     if (!/^[A-Za-z_][A-Za-z0-9_]{0,30}$/.test(nom)) { return 'Le nom doit commencer par une lettre ou « _ » et ne contenir que lettres, chiffres ou « _ » (31 caractères max.).'; }
     if (/^[A-Za-z]{1,3}\d+$/.test(nom) || /^[Rr]\d*[Cc]\d*$/.test(nom)) { return 'Ce nom ressemble à une référence de cellule.'; }

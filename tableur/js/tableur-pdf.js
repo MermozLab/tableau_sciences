@@ -67,9 +67,33 @@ function imageDepuisUrl(url) {
    SECTIONS DU COMPTE RENDU
    ========================================================== */
 
-// Seules les lignes et les colonnes contenant au moins une cellule complétée sont
-// imprimées (une cellule seulement mise en forme, mais vide, ne compte pas).
-// Les repères d'origine (A, B, C… et 1, 2, 3…) sont conservés.
+function jetons(canon) {
+  const m = {};
+  String(canon || '').split(';').forEach(j => { const i = j.indexOf(':'); if (i > 0) m[j.slice(0, i)] = j.slice(i + 1); });
+  return m;
+}
+
+// Mise en forme d'une cellule de la grille → style en ligne du document imprimé.
+function styleImprime(feuille, snap, y, x) {
+  const m = jetons(snap.styles[y + ',' + x]);
+  const td = feuille.inst?.records?.[y]?.[x];
+  const css = [];
+  ['font-weight', 'font-style', 'color', 'background-color', 'text-align', 'vertical-align', 'white-space',
+    'font-family', 'text-decoration-line', 'writing-mode', 'text-orientation', 'direction']
+    .forEach(k => { if (m[k]) css.push(k + ':' + m[k]); });
+  if (!m['text-align']) css.push('text-align:left');
+  if (m['font-size']) css.push('font-size:' + (parseInt(m['font-size'], 10) * 8 / 11).toFixed(1) + 'pt');
+  // mise en forme conditionnelle : prioritaire sur les couleurs choisies
+  const mfc = { 'acc-mfc-rouge': ['#ffc7ce', '#9c0006'], 'acc-mfc-jaune': ['#ffeb9c', '#9c5700'], 'acc-mfc-vert': ['#c6efce', '#006100'] };
+  Object.keys(mfc).forEach(k => { if (td?.classList.contains(k)) css.push('background-color:' + mfc[k][0], 'color:' + mfc[k][1]); });
+  const cotes = { t: 'top', b: 'bottom', l: 'left', r: 'right' };
+  String(m.bordure || '').split('').forEach(c => { if (cotes[c]) css.push('border-' + cotes[c] + ':1.6px solid #111'); });
+  if (m.hauteur) css.push('height:' + Math.round(+m.hauteur * 0.75) + 'pt');
+  return css.length ? css.join(';') + ';' : '';
+}
+
+// Lignes et colonnes contenant au moins une cellule complétée, colorée ou encadrée.
+// Les repères d'origine (A, B, C… et 1, 2, 3…) sont conservés ; les lignes filtrées ne sont pas imprimées.
 function sectionsTableau(feuille, snap) {
   const data = snap.data || [];
   const nbColsTotal = data.reduce((m, l) => Math.max(m, l.length), 0);
@@ -77,14 +101,16 @@ function sectionsTableau(feuille, snap) {
   const remplies = [];
 
   data.forEach((rangee, y) => {
-    const textes = [];
-    let vide = true;
+    if (feuille.inst?.rows?.[y]?.classList.contains('acc-filtre')) return;
+    const textes = [], utiles = [];
     for (let x = 0; x < nbColsTotal; x++) {
       const texte = texteAffiche(feuille, y, x, rangee ? rangee[x] : '');
       textes.push(texte);
-      if (texte.trim() !== '') { colonnesRemplies.add(x); vide = false; }
+      const utile = texte.trim() !== '' || /(^|;)(background-color|bordure):/.test(snap.styles[y + ',' + x] || '');
+      utiles.push(utile);
+      if (utile) colonnesRemplies.add(x);
     }
-    if (!vide) remplies.push({ y, textes });
+    if (utiles.some(Boolean)) remplies.push({ y, textes, utiles });
   });
   if (!remplies.length) return [];
 
@@ -96,15 +122,16 @@ function sectionsTableau(feuille, snap) {
   for (let c0 = 0; c0 < colonnes.length; c0 += MAX_COLONNES_PAR_TABLEAU) {
     const bloc = colonnes.slice(c0, c0 + MAX_COLONNES_PAR_TABLEAU);
     const entetes = ['', ...bloc.map(nomColonne)];
-    const lignes = imprimees
-      .filter(r => bloc.some(x => r.textes[x].trim() !== ''))
-      .map(r => [String(r.y + 1), ...bloc.map(x => r.textes[x])]);
-    if (!lignes.length) continue;
+    const retenues = imprimees.filter(r => bloc.some(x => r.utiles[x]));
+    if (!retenues.length) continue;
+    const lignes = retenues.map(r => [String(r.y + 1), ...bloc.map(x => r.textes[x])]);
+    const styles = retenues.map(r => ['', ...bloc.map(x => styleImprime(feuille, snap, r.y, x))]);
+    const angles = retenues.map(r => [0, ...bloc.map(x => +jetons(snap.styles[r.y + ',' + x]).angle || 0)]);
 
     let titre = 'Feuille « ' + nomF + ' »';
     if (colonnes.length > MAX_COLONNES_PAR_TABLEAU) titre += ' — colonnes ' + nomColonne(bloc[0]) + ' à ' + nomColonne(bloc[bloc.length - 1]);
 
-    sections.push({ titre, tableau: { entetes, lignes, reserveBas: true }, fluide: true });
+    sections.push({ titre, tableau: { entetes, lignes, styles, angles, reserveBas: true }, fluide: true });
   }
 
   if (remplies.length > MAX_LIGNES) {
