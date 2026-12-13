@@ -4,10 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MLDS Maths — Ateliers cuisine — MathiLab</title>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var hash = location.hash || "";
+    var resterSurAteliers =
+      params.get("accueil") === "1" ||
+      hash.indexOf("#atelier=") === 0 ||
+      hash === "#historique";
+    if (!resterSurAteliers) {
+      location.replace("parcours.html" + location.search + hash);
+    }
+  })();
+</script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/historique.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+<link rel="stylesheet" href="https://cloudflare.com">
 </head>
 <body>
 
