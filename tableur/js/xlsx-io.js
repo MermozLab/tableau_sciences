@@ -57,6 +57,7 @@
       else if (k === 'vertical-align') { al.vertical = v; }
       else if (k === 'white-space') { al.wrapText = true; }
       else if (k === 'writing-mode') { al.textRotation = v === 'sideways-lr' ? 90 : -90; }
+      else if (k === 'angle') { al.textRotation = parseInt(v, 10); }
       else if (k === 'text-orientation') { vertical = true; }
       else if (k === 'direction') { al.readingOrder = v; }
       else if (k === 'bordure') {
@@ -69,6 +70,103 @@
     if (vertical) { al.textRotation = 'vertical'; }
     if (Object.keys(al).length) { cell.alignment = al; }
     if (aFont) { cell.font = font; }
+  }
+
+  /* ---------------- fusions, hauteurs de ligne, filtre, mise en forme conditionnelle ---------------- */
+  var MFC = { rouge: ['FFFFC7CE', 'FF9C0006'], jaune: ['FFFFEB9C', 'FF9C5700'], vert: ['FFC6EFCE', 'FF006100'] };
+  var OPERATEURS = { sup: 'greaterThan', inf: 'lessThan', entre: 'between', egal: 'equal' };
+  function jeton(canon, nom) { var m = new RegExp('(?:^|;)' + nom + ':([^;]*)').exec(canon || ''); return m ? m[1] : ''; }
+  function colonneExcel(x) { var s = ''; for (x += 1; x > 0; x = Math.floor((x - 1) / 26)) { s = String.fromCharCode(65 + (x - 1) % 26) + s; } return s; }
+  function indexExcel(l) { return l.split('').reduce(function (n, c) { return n * 26 + c.charCodeAt(0) - 64; }, 0) - 1; }
+  function plageExcel(ref) {
+    var m = /^\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$/.exec(ref);
+    return m ? { x1: indexExcel(m[1]), y1: m[2] - 1, x2: indexExcel(m[3] || m[1]), y2: (m[4] || m[2]) - 1 } : null;
+  }
+
+  function exporterStructure(ws, f, snap) {
+    var regles = {}, priorite = 1;
+    Object.keys(snap.styles).forEach(function (k) {
+      var p = k.split(','), y = +p[0], x = +p[1], canon = snap.styles[k];
+      var fusion = /^(\d+)x(\d+)$/.exec(jeton(canon, 'fusion')), h = +jeton(canon, 'hauteur'), mfc = jeton(canon, 'mfc');
+      if (fusion) { try { ws.mergeCells(y + 1, x + 1, y + +fusion[2], x + +fusion[1]); } catch (e) { /* plage déjà fusionnée */ } }
+      if (h) { ws.getRow(y + 1).height = h * 0.75; }
+      if (mfc) { (regles[mfc] = regles[mfc] || []).push({ x: x, y: y }); }
+    });
+    Object.keys(regles).forEach(function (cle) {
+      var r = cle.split('|'), a = decodeURIComponent(r[1]), b = decodeURIComponent(r[2]), coul = MFC[r[3]] || MFC.jaune, plages = [];
+      // cellules voisines d'une même colonne regroupées ; les textes sont écartés des comparaisons de nombres (comme à l'écran)
+      regles[cle].filter(function (c) {
+        var v = snap.data[c.y] && snap.data[c.y][c.x];
+        return r[0] === 'contient' || r[0] === 'egal' || v === undefined || v === '' || U.estFormule(v) || U.enNombre(v) !== null;
+      }).sort(function (i, j) { return i.x - j.x || i.y - j.y; }).forEach(function (c) {
+        var d = plages[plages.length - 1];
+        if (d && d.x === c.x && d.y2 === c.y - 1) { d.y2 = c.y; } else { plages.push({ x: c.x, y1: c.y, y2: c.y }); }
+      });
+      var valeur = function (v) { var n = U.enNombre(v); return n !== null ? String(n) : '"' + v.replace(/"/g, '""') + '"'; };
+      plages.forEach(function (d) {
+        var col = colonneExcel(d.x), ref = col + (d.y1 + 1) + ':' + col + (d.y2 + 1);
+        var regle = { priority: priorite++, style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: coul[0] } }, font: { color: { argb: coul[1] } } } };
+        if (r[0] === 'contient') {
+          regle.type = 'containsText'; regle.operator = 'containsText'; regle.text = a;
+          regle.formulae = ['NOT(ISERROR(SEARCH("' + a.replace(/"/g, '""') + '",' + col + (d.y1 + 1) + ')))'];
+        } else {
+          regle.type = 'cellIs'; regle.operator = OPERATEURS[r[0]];
+          regle.formulae = r[0] === 'entre' ? [valeur(a), valeur(b)].sort(function (i, j) { return i - j; }) : [valeur(a)];
+        }
+        ws.addConditionalFormatting({ ref: ref, rules: [regle] });
+      });
+    });
+    var filtre = f.el.querySelector('td[data-filtre]');
+    if (filtre) {
+      var o = JSON.parse(decodeURIComponent(filtre.getAttribute('data-filtre'))), x1 = +filtre.getAttribute('data-x'), y1 = +filtre.getAttribute('data-y');
+      ws.autoFilter = { from: { row: y1 + 1, column: x1 + 1 }, to: { row: y1 + o.h, column: x1 + o.l } };
+      f.inst.rows.forEach(function (tr, y) { if (tr.classList.contains('acc-filtre')) { ws.getRow(y + 1).hidden = true; } });
+    }
+  }
+
+  function importerStructure(ws, data, styles) {
+    function ajouter(y, x, j) { var k = y + ',' + x; styles[k] = styles[k] ? styles[k] + ';' + j : j; }
+    ws.eachRow({ includeEmpty: true }, function (row, rn) {
+      if (rn <= T.MAX_LIGNES && row.height && Math.abs(row.height - 15) > 1) { ajouter(rn - 1, 0, 'hauteur:' + Math.round(row.height / 0.75)); }   // 15 pt = hauteur standard d’Excel
+    });
+    (ws.conditionalFormattings || []).forEach(function (cf) {
+      (cf.rules || []).slice().sort(function (i, j) { return i.priority - j.priority; }).forEach(function (r) {
+        var op = Object.keys(OPERATEURS).filter(function (k) { return r.type === 'cellIs' && OPERATEURS[k] === r.operator; })[0];
+        var formules = (r.formulae || []).map(function (v) { return String(v).replace(/^"(.*)"$/, '$1').replace(/""/g, '"'); });
+        var cherche = /SEARCH\("((?:[^"]|"")*)"/.exec(formules[0] || (r.formulae || [])[0] || '');
+        if (r.type === 'containsText') { op = 'contient'; formules = [r.text || (cherche ? cherche[1].replace(/""/g, '"') : '')]; }
+        if (!op || !formules[0]) { return; }
+        var fond = r.style && r.style.fill && (r.style.fill.bgColor || r.style.fill.fgColor), argb = (fond && fond.argb) || '';
+        var rouge = parseInt(argb.slice(-6, -4), 16), vert = parseInt(argb.slice(-4, -2), 16);
+        var couleur = vert > rouge + 10 ? 'vert' : rouge > vert + 30 ? 'rouge' : 'jaune';
+        var enc = function (v) { return encodeURIComponent(v || '').replace(/[!'()*~]/g, ''); };
+        var j = 'mfc:' + [op, enc(formules[0]), enc(formules[1]), couleur].join('|');
+        String(cf.ref).split(' ').forEach(function (ref) {
+          var p = plageExcel(ref), x, y;
+          if (!p) { return; }
+          for (y = p.y1; y <= Math.min(p.y2, T.MAX_LIGNES - 1); y++) {
+            for (x = p.x1; x <= Math.min(p.x2, T.MAX_COLS - 1); x++) {
+              if (!/(^|;)mfc:/.test(styles[y + ',' + x] || '')) { ajouter(y, x, j); }
+            }
+          }
+        });
+      });
+    });
+    var af = typeof ws.autoFilter === 'string' && plageExcel(ws.autoFilter);
+    if (af) {
+      // valeurs masquées : celles qu'on ne trouve que dans les lignes cachées d'une colonne
+      var e = {}, x, y;
+      for (x = af.x1; x <= af.x2; x++) {
+        var vues = {}, cachees = [];
+        for (y = af.y1 + 1; y <= af.y2; y++) {
+          var v = String((data[y] && data[y][x]) === undefined ? '' : data[y][x]) || '(vide)';
+          if (ws.getRow(y + 1).hidden) { if (cachees.indexOf(v) < 0) { cachees.push(v); } } else { vues['_' + v] = 1; }
+        }
+        cachees = cachees.filter(function (v) { return !vues['_' + v]; });
+        if (cachees.length) { e[x - af.x1] = cachees; break; }
+      }
+      ajouter(af.y1, af.x1, 'filtre:' + encodeURIComponent(JSON.stringify({ l: af.x2 - af.x1 + 1, h: af.y2 - af.y1 + 1, e: e })).replace(/[!'()*~]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); }));
+    }
   }
 
   T.exporterXlsx = function () {
@@ -98,21 +196,7 @@
           styleVersExcel(ws.getCell(parseInt(p[0], 10) + 1, parseInt(p[1], 10) + 1), snap.styles[k]);
           if (parseInt(p[1], 10) > maxC) { maxC = parseInt(p[1], 10); }
         });
-        // couleurs de la mise en forme conditionnelle (figées) puis cellules fusionnées (onglet Accueil)
-        var MFC = { rouge: ['FFFFC7CE', 'FF9C0006'], jaune: ['FFFFEB9C', 'FF9C5700'], vert: ['FFC6EFCE', 'FF006100'] };
-        Object.keys(snap.styles).forEach(function (k) {
-          var p = k.split(','), y = +p[0], x = +p[1], td = f.inst.records[y] && f.inst.records[y][x];
-          Object.keys(MFC).forEach(function (coul) {
-            if (!td || !td.classList.contains('acc-mfc-' + coul)) { return; }
-            var cell = ws.getCell(y + 1, x + 1);
-            cell.style = Object.assign({}, cell.style, {
-              fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: MFC[coul][0] } },
-              font: Object.assign({}, cell.font, { color: { argb: MFC[coul][1] } })
-            });
-          });
-          var m = /(?:^|;)fusion:(\d+)x(\d+)/.exec(snap.styles[k]);
-          if (m) { try { ws.mergeCells(y + 1, x + 1, y + +m[2], x + +m[1]); } catch (e) { /* plage déjà fusionnée */ } }
-        });
+        exporterStructure(ws, f, snap);   // fusions, hauteurs, filtre, mise en forme conditionnelle
         for (var c = 0; c <= maxC; c++) {
           ws.getColumn(c + 1).width = Math.max(2, ((snap.largeurs[c] || T.LARGEUR_COL) - 5) / 7);
         }
@@ -197,6 +281,7 @@
       if (al.wrapText) { p.push('white-space:pre-wrap'); }
       if (al.textRotation === 90) { p.push('writing-mode:sideways-lr'); }
       if (al.textRotation === -90) { p.push('writing-mode:vertical-rl'); }
+      if (al.textRotation === 45 || al.textRotation === -45) { p.push('angle:' + al.textRotation); }
     }
     var bd = cell.border;
     if (bd) {
@@ -310,6 +395,11 @@
           if (x2 >= T.MAX_COLS || y2 >= T.MAX_LIGNES) { notes.fusions++; return; }
           var cle = y1 + ',' + x1, jeton = 'fusion:' + (x2 - x1 + 1) + 'x' + (y2 - y1 + 1);
           styles[cle] = styles[cle] ? styles[cle] + ';' + jeton : jeton;
+        });
+        importerStructure(ws, data, styles);
+        Object.keys(styles).forEach(function (k) {
+          var p = k.split(',');
+          maxL = Math.max(maxL, +p[0]); maxC = Math.max(maxC, +p[1]);
         });
         while (data.length <= maxL) { data.push([]); }
         data = data.map(function (l) { var r = []; for (var i = 0; i <= maxC; i++) { r.push(l[i] === undefined ? '' : l[i]); } return r; });
