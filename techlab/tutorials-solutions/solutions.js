@@ -6,6 +6,104 @@ let db;
 let isAdminMode = false;
 let currentActiveId = null;
 
+// Libellés des filières (identifiants de js/filieres.js et de Supabase)
+const FILIERES_LIBELLES = {
+    remi: 'REMI — Réalisation d’ensembles mécaniques et industriels',
+    gatl: 'GATL — Gestion administrative, transport et logistique',
+    mcc: 'MCC — Métiers de la couture et de la confection',
+    tci: 'TCI — Chaudronnerie industrielle',
+    trpm: 'TRPM — Réalisation de produits mécaniques',
+    agora: 'AGOrA — Gestion des organisations',
+    log: 'LOG — Métiers de la logistique'
+};
+
+// Corrigés enregistrés avec les anciennes listes : conversion à la lecture
+const ANCIENNES_VALEURS = {
+    niveau: { '1ere': '1ère' },
+    filiere: { 'Tronc Commun': 'Toutes', 'TCI / Chaudronnerie': 'tci' },
+    domaine: {
+        'Maths - Algèbre & Analyse': 'Maths - Algèbre',
+        'Maths - Statistiques & Probabilités': 'Maths - Statistiques',
+        'Maths - Algorithmique / Python': 'Maths - Algorithme',
+        'Sciences - Optique & Acoustique': 'Sciences - Optique'
+    }
+};
+
+function normaliser(doc) {
+    const copie = { ...doc };
+    for (const [champ, table] of Object.entries(ANCIENNES_VALEURS)) {
+        copie[champ] = table[copie[champ]] || copie[champ];
+    }
+    return copie;
+}
+
+const chapitreParId = id => CATALOGUE.chapitres.find(c => c.id === id);
+const libelleChapitre = c => `${c.id} — ${c.titre}`;
+const estChoisi = v => v !== '' && v !== 'ALL';
+
+// Chapitres suivis par une classe et une filière (non précisé = toutes)
+function chapitresDe(niveau, filiere) {
+    const ids = new Set();
+    for (const [n, filieres] of Object.entries(CATALOGUE.classes)) {
+        if (estChoisi(niveau) && n !== niveau) continue;
+        for (const [f, liste] of Object.entries(filieres)) {
+            if (estChoisi(filiere) && filiere !== 'Toutes' && f !== filiere) continue;
+            liste.forEach(id => ids.add(id));
+        }
+    }
+    return CATALOGUE.chapitres.filter(c => ids.has(c.id));
+}
+
+function ongletsDe(chapitre, niveau) {
+    if (!chapitre) return [];
+    return chapitre.onglets.filter(o => !estChoisi(niveau) || !o.niveaux || o.niveaux.includes(niveau));
+}
+
+// Remplit une liste en conservant le choix courant s'il reste possible
+function remplir(id, entete, choix) {
+    const select = document.getElementById(id);
+    const actuel = select.value;
+    select.replaceChildren(...[...entete, ...choix].map(([valeur, texte]) => new Option(texte, valeur)));
+    if ([...select.options].some(o => o.value === actuel)) select.value = actuel;
+    return select.value;
+}
+
+// Listes en cascade : classe → filière → domaine → chapitre → onglet
+function majListes(prefixe) {
+    const saisie = prefixe === 'input';
+    const vide = texte => [saisie ? ['', '-- Sélectionner --'] : ['ALL', texte]];
+    const niveau = document.getElementById(`${prefixe}Niveau`).value;
+
+    const filieres = [...new Set(Object.entries(CATALOGUE.classes)
+        .filter(([n]) => !estChoisi(niveau) || n === niveau)
+        .flatMap(([, f]) => Object.keys(f)))];
+    const filiere = remplir(`${prefixe}Filiere`, vide('Toutes les filières'), [
+        ...filieres.map(f => [f, FILIERES_LIBELLES[f]]),
+        ...(saisie ? [['Toutes', 'Toutes les filières concernées']] : [])
+    ]);
+
+    const chapitres = chapitresDe(niveau, filiere);
+    const domaines = [...new Set(chapitres.map(c => c.domaine))];
+    const generaux = saisie ? [] : [['Maths', 'Tous - Mathématiques'], ['Sciences', 'Tous - Sciences']];
+    const domaine = remplir(`${prefixe}Domaine`, vide('Tous les domaines'),
+        [...generaux, ...domaines.map(d => [d, d])]);
+
+    const chapitreId = remplir(`${prefixe}Chapitre`, vide('Tous les chapitres'), chapitres
+        .filter(c => !estChoisi(domaine) || c.domaine.startsWith(domaine))
+        .map(c => [c.id, libelleChapitre(c)]));
+
+    remplir(`${prefixe}Onglet`, vide('Tous les onglets'),
+        ongletsDe(chapitreParId(chapitreId), niveau).map(o => [o.id, o.libelle]));
+
+    // À la saisie, chaque liste attend la précédente
+    if (saisie) {
+        const precedents = { Filiere: niveau, Domaine: filiere, Chapitre: domaine, Onglet: chapitreId };
+        for (const [champ, valeur] of Object.entries(precedents)) {
+            document.getElementById(`input${champ}`).disabled = !valeur;
+        }
+    }
+}
+
 // Initialisation IndexedDB
 function initDB() {
     return new Promise((resolve, reject) => {
@@ -63,21 +161,35 @@ async function renderDocuments() {
     const niveauFilter = document.getElementById('filterNiveau').value;
     const filiereFilter = document.getElementById('filterFiliere').value;
     const domaineFilter = document.getElementById('filterDomaine').value;
+    const chapitreFilter = document.getElementById('filterChapitre').value;
+    const ongletFilter = document.getElementById('filterOnglet').value;
     const searchFilter = document.getElementById('filterSearch').value.toLowerCase().trim();
 
-    const allDocs = await getAllSolutions();
+    const allDocs = (await getAllSolutions()).map(normaliser);
 
     const filtered = allDocs.filter(doc => {
-        const matchNiveau = niveauFilter === 'ALL' || doc.niveau === niveauFilter;
-        const matchFiliere = filiereFilter === 'ALL' || doc.filiere === filiereFilter;
-        const matchDomaine = domaineFilter === 'ALL' || 
-                             doc.domaine === domaineFilter || 
-                             doc.domaine.startsWith(domaineFilter);
-        const matchSearch = !searchFilter || 
-                            doc.chapitre.toLowerCase().includes(searchFilter) || 
+        const matchNiveau = niveauFilter === 'ALL' || doc.niveau === niveauFilter ||
+                            doc.niveau === 'Tous niveaux';
+        // « Toutes » : limité aux filières qui suivent réellement le chapitre
+        const matchFiliere = filiereFilter === 'ALL' || doc.filiere === filiereFilter ||
+            (doc.filiere === 'Toutes' && (!doc.chapitreId ||
+             chapitresDe(doc.niveau, filiereFilter).some(c => c.id === doc.chapitreId)));
+        const matchDomaine = domaineFilter === 'ALL' || doc.domaine.startsWith(domaineFilter);
+        const matchChapitre = chapitreFilter === 'ALL' || doc.chapitreId === chapitreFilter;
+        const matchOnglet = ongletFilter === 'ALL' || doc.ongletId === ongletFilter;
+        const matchSearch = !searchFilter ||
+                            doc.chapitre.toLowerCase().includes(searchFilter) ||
                             doc.onglet.toLowerCase().includes(searchFilter);
-        return matchNiveau && matchFiliere && matchDomaine && matchSearch;
+        return matchNiveau && matchFiliere && matchDomaine && matchChapitre && matchOnglet && matchSearch;
     });
+
+    // Ordre de « Moyenne par chapitre » : chapitre, puis onglet
+    const rang = doc => {
+        const i = CATALOGUE.chapitres.findIndex(c => c.id === doc.chapitreId);
+        if (i < 0) return Number.MAX_SAFE_INTEGER;
+        return i * 100 + CATALOGUE.chapitres[i].onglets.findIndex(o => o.id === doc.ongletId);
+    };
+    filtered.sort((x, y) => rang(x) - rang(y));
 
     listContainer.innerHTML = '';
 
@@ -97,11 +209,11 @@ async function renderDocuments() {
         card.className = `doc-card ${doc.id === currentActiveId ? 'active' : ''}`;
         card.innerHTML = `
             <div class="doc-badges">
-                <span class="badge">${doc.niveau}</span>
-                <span class="badge">${doc.filiere}</span>
-                <span class="badge ${badgeClass}">${doc.domaine}</span>
+                <span class="badge">${escapeHtml(doc.niveau)}</span>
+                <span class="badge">${escapeHtml(doc.filiere === 'Toutes' ? 'Toutes filières' : doc.filiere.toUpperCase())}</span>
+                <span class="badge ${badgeClass}">${escapeHtml(doc.domaine)}</span>
             </div>
-            <div class="doc-chapitre">${escapeHtml(doc.chapitre)}</div>
+            <div class="doc-chapitre">${escapeHtml(doc.chapitreId ? `${doc.chapitreId} — ${doc.chapitre}` : doc.chapitre)}</div>
             <div class="doc-onglet"><i class="fa-solid fa-file-pdf" style="color:#ef4444;"></i> ${escapeHtml(doc.onglet)}</div>
             ${isAdminMode ? `<button class="btn btn-danger delete-btn" data-id="${doc.id}" title="Supprimer"><i class="fa-solid fa-trash"></i></button>` : ''}
         `;
@@ -201,6 +313,8 @@ function base64ToArrayBuffer(base64) {
 
 // Événements DOM
 document.addEventListener('DOMContentLoaded', async () => {
+    majListes('filter');
+    majListes('input');
     await initDB();
     renderDocuments();
 
@@ -231,25 +345,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const arrayBuffer = await file.arrayBuffer();
 
+        const niveau = document.getElementById('inputNiveau').value;
+        const chapitre = chapitreParId(document.getElementById('inputChapitre').value);
+        const ongletId = document.getElementById('inputOnglet').value;
+        const onglet = ongletsDe(chapitre, niveau).find(o => o.id === ongletId);
+        if (!onglet) return;
+
         const newRecord = {
-            niveau: document.getElementById('inputNiveau').value,
+            niveau,
             filiere: document.getElementById('inputFiliere').value,
-            domaine: document.getElementById('inputDomaine').value,
-            chapitre: document.getElementById('inputChapitre').value.trim(),
-            onglet: document.getElementById('inputOnglet').value.trim(),
+            domaine: chapitre.domaine,
+            chapitreId: chapitre.id,
+            chapitre: chapitre.titre,
+            ongletId,
+            onglet: onglet.libelle,
             fileName: file.name,
             pdfData: arrayBuffer,
             createdAt: Date.now()
         };
 
+        // Un seul corrigé par classe, filière et onglet
+        const existant = (await getAllSolutions()).find(d =>
+            ['niveau', 'filiere', 'chapitreId', 'ongletId'].every(k => d[k] === newRecord[k]));
+        if (existant && !confirm(`Un corrigé existe déjà pour « ${onglet.libelle} ». Le remplacer ?`)) return;
+
         await addSolution(newRecord);
-        e.target.reset();
+        if (existant) await deleteSolution(existant.id);
+
+        // Classe, filière et chapitre restent choisis pour enchaîner les onglets
+        document.getElementById('inputOnglet').value = '';
+        fileInput.value = '';
         renderDocuments();
     });
 
-    // Écouteurs sur les filtres
-    ['filterNiveau', 'filterFiliere', 'filterDomaine'].forEach(id => {
-        document.getElementById(id).addEventListener('change', renderDocuments);
+    // Écouteurs sur les listes et les filtres
+    ['Niveau', 'Filiere', 'Domaine', 'Chapitre'].forEach(champ => {
+        document.getElementById(`input${champ}`).addEventListener('change', () => majListes('input'));
+    });
+    ['Niveau', 'Filiere', 'Domaine', 'Chapitre', 'Onglet'].forEach(champ => {
+        document.getElementById(`filter${champ}`).addEventListener('change', () => {
+            majListes('filter');
+            renderDocuments();
+        });
     });
     document.getElementById('filterSearch').addEventListener('input', renderDocuments);
 
