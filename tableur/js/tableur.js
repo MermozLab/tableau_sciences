@@ -48,25 +48,31 @@
     if (typeof window[en] === 'function') { window[fr] = window[en]; }
   });
 
+  // fonctions à un seul argument : une virgule entre deux nombres y est forcément décimale
+  var UN_ARG = /^(RACINE|SQRT|ABS|ENT|INT|EXP|LN|LOG10|SIN|COS|TAN|ASIN|ACOS|ATAN|RADIANS|DEGREES|SIGNE|SIGN|FACT)$/i;
   function versMoteur(saisie) {
-    // « ; » = séparateur d'arguments, « , » = décimale (convention française)
+    // « ; » = séparateur d'arguments, « , » ou « . » = décimale
+    // Sans « ; », la virgule reste un séparateur dans une fonction : =SUM(1,2)
     if (typeof saisie !== 'string' || saisie.charAt(0) !== '=') { return saisie; }
-    var dansTexte = false, aPointVirgule = false, i, c;
+    var francais = /;/.test(saisie.replace(/"[^"]*"/g, ''));
+    var sortie = '', dansTexte = false, pile = [], i, c, avant, fn;
     for (i = 0; i < saisie.length; i++) {
       c = saisie.charAt(i);
       if (c === '"') { dansTexte = !dansTexte; }
-      else if (c === ';' && !dansTexte) { aPointVirgule = true; break; }
-    }
-    if (!aPointVirgule) { return saisie; }
-    var sortie = '';
-    dansTexte = false;
-    for (i = 0; i < saisie.length; i++) {
-      c = saisie.charAt(i);
-      if (c === '"') { dansTexte = !dansTexte; sortie += c; }
-      else if (dansTexte) { sortie += c; }
-      else if (c === ';') { sortie += ','; }
-      else if (c === ',' && /\d/.test(saisie.charAt(i - 1)) && /\d/.test(saisie.charAt(i + 1))) { sortie += '.'; }
-      else { sortie += c; }
+      else if (!dansTexte) {
+        if (c === '(') {
+          fn = /[A-Za-zÀ-ÿ_][\wÀ-ÿ.]*\s*$/.exec(sortie);
+          // une parenthèse de calcul hérite du contexte ; une fonction le définit
+          pile.push(fn ? !UN_ARG.test(fn[0].trim()) : pile[pile.length - 1] === true);
+        } else if (c === ')') { pile.pop(); }
+        else if (c === ';') { c = ','; }
+        else if (c === ',' && /\d/.test(saisie.charAt(i + 1))) {
+          avant = /[A-Za-z_$.]*\d+$/.exec(sortie);
+          // entre deux nombres (pas après une référence comme A1, ni après 3.5)
+          if (avant && /^\d+$/.test(avant[0]) && (francais || !pile[pile.length - 1])) { c = '.'; }
+        }
+      }
+      sortie += c;
     }
     return sortie;
   }
