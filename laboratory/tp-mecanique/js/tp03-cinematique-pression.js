@@ -9,6 +9,7 @@
  * d'entrée doit s'appeler init().
  */
 
+import { estDansOngletActif } from '../../../js/onglet-actif.js';
 import { $, arrondir, initSections, initTabs, initModesOperatoires } from '../../../js/utils.js';
 import { initContextePro, getFiliereSelectionnee } from '../../../js/contexte-pro.js';
 import FILIERES_PRO from '../../data/filieres.js';
@@ -975,6 +976,7 @@ function dessinerCourbeBoyleMariotte(points) {
 // null si aucune mesure exploitable n'a été saisie, pour ne pas
 // polluer le compte-rendu des élèves qui n'ont pas utilisé cet onglet.
 function construireSectionMesuresPression() {
+  if (!estDansOngletActif('pression-force')) return null;
   const lignes = document.querySelectorAll('#bm-table-corps tr');
   if (!lignes.length) return null;
 
@@ -1008,6 +1010,7 @@ function construireSectionMesuresPression() {
 // été validée, pour ne pas polluer le compte-rendu des élèves qui
 // n'ont pas utilisé cet onglet.
 function construireSectionMesuresExao() {
+  if (!estDansOngletActif('acquisition-exao')) return null;
   const lignes = document.querySelectorAll('#exaop-table-corps tr');
   if (!lignes.length) return null;
 
