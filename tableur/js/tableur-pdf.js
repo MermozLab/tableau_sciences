@@ -46,7 +46,8 @@ function texteAffiche(feuille, y, x, brut) {
     const rec = feuille.inst && feuille.inst.records && feuille.inst.records[y] && feuille.inst.records[y][x];
     td = rec && rec.element ? rec.element : rec;
   } catch (err) { td = null; }
-  const affiche = td && td.textContent != null ? String(td.textContent).trim() : null;
+  // data-affiche : valeur mise au format (€, %, date…) par js/accueil.js
+  const affiche = td && td.textContent != null ? String(td.getAttribute('data-affiche') ?? td.textContent).trim() : null;
   if (affiche !== null && (affiche !== '' || brut === '' || brut == null)) return affiche;
   return brut == null || brut === false ? '' : String(brut);
 }

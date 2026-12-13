@@ -344,6 +344,7 @@
       });
     }).join('"');
   }
+  T.decalerFormule = decalerFormule;   // réutilisé par le tri et la recopie (js/accueil.js)
   function copier(couper) {
     var f = feuille(), s = T.selection(), d, brut = [], aff = [], st = [], x, y, rb, ra, rs, td, v;
     if (!f || !s) { dire('Sélectionnez d\'abord des cellules'); return; }

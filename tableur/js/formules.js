@@ -639,6 +639,7 @@
     }));
   });
   cliquer('btnNoms', menuNoms);
+  T.sommeAuto = sommeAuto; T.menuNoms = menuNoms;   // réutilisés par l'onglet Accueil (js/accueil.js)
   cliquer('btnPrecedents', tracerPrecedents);
   cliquer('btnDependants', tracerDependants);
   cliquer('btnSupFleches', supprimerFleches);
