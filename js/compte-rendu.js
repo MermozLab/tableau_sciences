@@ -210,10 +210,13 @@ function htmlItems(items) {
     `<tr><td>${e(it.label)}</td><td>${eMulti(it.valeur)}</td></tr>`).join('')}</tbody></table>`;
 }
 
-function htmlTableau({ entetes = [], lignes = [], reserveBas = false }) {
+// styles / angles (facultatifs) : tableaux parallèles à `lignes` (style CSS et inclinaison de chaque cellule).
+function htmlTableau({ entetes = [], lignes = [], reserveBas = false, styles, angles }) {
   const th = entetes.map(h => `<th style="${STYLE_CELLULE}background:#EAF1F8;">${e(h)}</th>`).join('');
-  const tr = lignes.map(l =>
-    `<tr>${l.map(c => `<td style="${STYLE_CELLULE}">${e(c)}</td>`).join('')}</tr>`).join('');
+  const contenu = (c, angle) => angle
+    ? `<span style="display:inline-block;transform:rotate(${-Number(angle)}deg);">${e(c)}</span>` : e(c);
+  const tr = lignes.map((l, i) =>
+    `<tr>${l.map((c, j) => `<td style="${STYLE_CELLULE}${e(styles?.[i]?.[j] || '')}">${contenu(c, angles?.[i]?.[j])}</td>`).join('')}</tr>`).join('');
   return `<table style="${STYLE_TABLEAU}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody>${reserveBas
     // Pied vide répété à chaque page : la place de l'identifiant id=… (pas de chevauchement).
     ? `<tfoot style="display:table-footer-group;"><tr><td colspan="${entetes.length}" style="border:none;height:8mm;padding:0;"></td></tr></tfoot>`
