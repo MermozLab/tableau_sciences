@@ -146,7 +146,7 @@
     'vertical-align': /^(top|middle|bottom)$/, 'white-space': /^pre-wrap$/, 'writing-mode': /^(vertical-rl|sideways-lr)$/,
     'text-orientation': /^upright$/, 'direction': /^(rtl|ltr)$/
   };
-  var ATTRIBUTS = { bordure: 'bord', position: 'pos', format: 'fmt', mfc: 'mfc', fusion: 'fusion', hauteur: 'haut', filtre: 'filtre', angle: 'angle' };
+  var ATTRIBUTS = { bordure: 'bord', position: 'pos', format: 'fmt', mfc: 'mfc', fusion: 'fusion', hauteur: 'haut', filtre: 'filtre', angle: 'angle', valid: 'valid', groupe: 'groupe' };
   var BORDS = { t: '--bt', b: '--bb', l: '--bg', r: '--bd' };
 
   function lireStyle(td) {
@@ -189,7 +189,7 @@
   }
 
   // Jetons qui décrivent la feuille (hauteur de ligne, filtre, fusion) : ils ne suivent pas une cellule copiée ou triée
-  var STRUCTURE = /^(hauteur|filtre|fusion):/;
+  var STRUCTURE = /^(hauteur|filtre|fusion|groupe):/;
   function sansStructure(canon) { return (canon || '').split(';').filter(function (p) { return p && !STRUCTURE.test(p); }).join(';'); }
   function copierStyle(td, canon) {   // colle la mise en forme sans toucher à la structure de la cellule d'arrivée
     ecrireStyle(td, [sansStructure(canon)].concat(lireStyle(td).split(';').filter(function (p) { return STRUCTURE.test(p); })).filter(Boolean).join(';'));
