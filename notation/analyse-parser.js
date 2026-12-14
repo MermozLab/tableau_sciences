@@ -14,8 +14,23 @@ export const COMPETENCES = {
   COM: "Communiquer"
 };
 
-const RE_BADGE = /\b(APP|ANA|REA|VAL|COM)\s+NOTE\s+0\s+1\s+2\b/;
-const RE_BADGE_G = /\b(APP|ANA|REA|VAL|COM)\s+NOTE\s+0\s+1\s+2\b/g;
+/* Certains PDF coupent les mots des intitulés (« AP P N OTE », « P RO B LÉM AT IQUE ») :
+   les repères du document sont donc cherchés en tolérant des espaces entre les lettres. */
+const espace = mot => [...mot.replace(/ /g, "")].join("\\s*");
+const compact = s => String(s ?? "").replace(/\s+/g, "");
+
+const BADGE = `\\b(${["APP", "ANA", "REA", "VAL", "COM"].map(espace).join("|")})\\s*${espace("NOTE012")}\\b`;
+const RE_BADGE = new RegExp(BADGE);
+const RE_BADGE_G = new RegExp(BADGE, "g");
+const RE_PROB = new RegExp(`^${espace("PROBL")}\\s*[ÉE]\\s*${espace("MATIQUE")}(?![A-ZÀ-Ý])\\s*(.*)$`);
+const RE_BAREME = new RegExp(`^(?:${espace("BAR")}\\s*[ÈE]\\s*${espace("ME")}(?![a-zà-ÿ])|0\\s*=\\s*${espace("nontraité")})`);
+const RE_AUTO = new RegExp(`^${espace("Auto")}\\s*-?\\s*[ée]\\s*${espace("valuation")}`, "i");
+const RE_CTX = new RegExp(`^${espace("Contexteprofessionnel")}`, "i");
+
+/* Libellés connus : on rétablit leur écriture quand le PDF les a coupés (« Mathém atiques »). */
+const LIBELLES = ["Mathématiques", "Physique-Chimie", "ALGÈBRE", "GÉOMÉTRIE", "STATISTIQUES"];
+const retablir = s => LIBELLES.find(x => x.toLowerCase() === compact(s).toLowerCase()) || s;
+
 const RE_PIED = [
   /^id=[0-9a-f]+\s*$/i,
   /^https?:\/\/\S+(\s+\d+\/\d+)?\s*$/i,
@@ -193,14 +208,14 @@ export function analyserLignes(lignes, nomFichier = "") {
   if (idTrouve) res.pdfId = idTrouve[1];
 
   // --- En-tête : matière, domaine, titre
-  const iNom = L.findIndex(l => /^NOM\b/.test(l.texte) && /PR[ÉE]NOM/.test(l.texte));
+  const iNom = L.findIndex(l => /^N\s*O\s*M\b/.test(l.texte) && /P\s*R\s*[ÉE]\s*N\s*O\s*M/.test(l.texte));
   const entete = L.slice(0, iNom >= 0 ? iNom : 8);
   for (let i = 0; i < entete.length; i++) {
     const t = entete[i].texte;
     let m;
-    if ((m = /Bac\s*Pro\s*[—–-]\s*(.+)$/i.exec(t))) res.matiere = nettoyer(m[1]);
-    else if ((m = /^(.+?)\s*[—–-]\s*(T[DP]\s?\d+[A-Z]?\.?\d*)\s*(.*)$/i.exec(t))) {
-      res.domaine = nettoyer(m[1]);
+    if ((m = /B\s*a\s*c\s*P\s*r\s*o\s*[—–-]\s*(.+)$/i.exec(t))) res.matiere = retablir(nettoyer(m[1]));
+    else if ((m = /^(.+?)\s*[—–-]\s*(T\s*[DP]\s*(?:0\s?\d|\d+)[A-Z]?\.?\d*)\s*(.*)$/i.exec(t))) {
+      res.domaine = retablir(nettoyer(m[1]));
       res.codeTd = nettoyer(m[2]).replace(/\s/g, "");
       res.niveau = niveauDepuis(m[3]);
       const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
@@ -227,7 +242,7 @@ export function analyserLignes(lignes, nomFichier = "") {
   if (!res.niveau) res.niveau = niveauDepuis(res.classe);
 
   // --- Contexte professionnel (jusqu'à « Manipulation » ou Q1)
-  const iCtx = L.findIndex(l => /^Contexte professionnel/i.test(l.texte));
+  const iCtx = L.findIndex(l => RE_CTX.test(l.texte));
   const iPremQ = L.findIndex(l => RE_QUESTION.test(l.texte.replace(RE_BADGE, "").trim()));
   const iManip = L.findIndex((l, i) => i > iCtx && /^(Manipulation|Activité|Expérience|Protocole)\b/i.test(l.texte));
   if (iCtx >= 0) {
@@ -253,7 +268,7 @@ export function analyserLignes(lignes, nomFichier = "") {
   }
 
   // --- Questions
-  const iAuto = L.findIndex(l => /^Auto-?[ée]valuation/i.test(l.texte));
+  const iAuto = L.findIndex(l => RE_AUTO.test(l.texte));
   const finQ = iAuto >= 0 ? iAuto : L.length;
   let badgeEnAttente = "";
   let q = null;
@@ -277,21 +292,28 @@ export function analyserLignes(lignes, nomFichier = "") {
       q = { code: `${m[1] ? m[1].replace(/\s+/g, "") + "-" : ""}Q${m[2]}`, numero: +m[2], sujet: m[1] || "",
             competence: "", enonce: m[3] || "", reponse: [] };
       phase = TERMINAISON.test(q.enonce) ? "reponse" : "enonce";
-      if (badge) q.competence = badge[1];
+      if (badge) q.competence = compact(badge[1]);
       else if (badgeEnAttente) q.competence = badgeEnAttente;
       badgeEnAttente = "";
       continue;
     }
-    if (!q) { if (badge) badgeEnAttente = badge[1]; continue; }
+    if (!q) { if (badge) badgeEnAttente = compact(badge[1]); continue; }
+    // le barème de fin de fiche clôt la question : il ne fait pas partie de la réponse
+    if (RE_BAREME.test(t)) { clore(); continue; }
     if (badge && t === "") {                      // ligne réduite au badge
-      if (!q.competence && q.reponse.length === 0) q.competence = badge[1];
-      else badgeEnAttente = badge[1];
+      if (!q.competence && q.reponse.length === 0) q.competence = compact(badge[1]);
+      else badgeEnAttente = compact(badge[1]);
       continue;
     }
-    if (badge && !q.competence && q.reponse.length === 0) q.competence = badge[1];
-    else if (badge) badgeEnAttente = badge[1];
+    if (badge && !q.competence && q.reponse.length === 0) q.competence = compact(badge[1]);
+    else if (badge) badgeEnAttente = compact(badge[1]);
     if (!t) continue;
-    if (/^PROBL[ÉE]MATIQUE$/i.test(t)) { phase = "problematique"; probLignes = []; continue; }
+    const prob = RE_PROB.exec(t);
+    if (prob) {                                    // titre seul, ou suivi du texte sur la même ligne
+      phase = "problematique"; probLignes = [];
+      t = prob[1];
+      if (!t) continue;
+    }
     if (phase === "problematique") {
       probLignes.push(t);
       if (/\?\s*$/.test(t)) { q.problematique = nettoyer(probLignes.join(" ")); phase = "reponse"; }
@@ -315,8 +337,8 @@ export function analyserLignes(lignes, nomFichier = "") {
     for (let i = iAuto + 1; i < L.length; i++) {
       if (/^Radar/i.test(L[i].texte)) break;
       const c = L[i].cellules;
-      if (c.length >= 4 && COMPETENCES[c[1]]) {
-        res.autoevaluation.push({ sigle: c[1], capacite: c[2], niveau: parseInt(c[c.length - 1], 10) });
+      if (c.length >= 4 && COMPETENCES[compact(c[1])]) {
+        res.autoevaluation.push({ sigle: compact(c[1]), capacite: c[2], niveau: parseInt(c[c.length - 1], 10) });
       }
     }
   }
