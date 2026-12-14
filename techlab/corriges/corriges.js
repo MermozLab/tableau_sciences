@@ -22,7 +22,7 @@ async function afficherEtat() {
   $('vueConnexion').hidden = connecte;
   $('vueApp').hidden = !connecte;
   $('btnSortie').hidden = !connecte;
-  if (connecte) { await chargerDomaines(); await rechercher(); }
+  if (connecte) await rechercher();
 }
 
 $('btnEntree').onclick = async () => {
@@ -44,43 +44,64 @@ function onglet(depot) {
 $('ongRech').onclick = () => onglet(false);
 $('ongDepot').onclick = () => onglet(true);
 
-/* ---------- Domaines ---------- */
-async function chargerDomaines() {
-  const { data } = await sb.from('corriges').select('domaine');
-  const liste = [...new Set((data || []).map(d => d.domaine))].sort((a, b) => a.localeCompare(b, 'fr'));
-  const courant = $('fDomaine').value;
-  $('fDomaine').innerHTML = '<option value="">Tous</option>' + liste.map(d => `<option>${esc(d)}</option>`).join('');
-  $('fDomaine').value = liste.includes(courant) ? courant : '';
-  $('domaines').innerHTML = liste.map(d => `<option value="${esc(d)}">`).join('');
+/* ---------- Chapitres (même liste que notation « Moyenne par chapitre ») ---------- */
+const CHAPITRES = window.CHAPITRES_CONFIG?.chapitres || [];
+const chapitreParId = new Map(CHAPITRES.map((c, i) => [c.id, { ...c, ordre: i }]));
+const libelle = c => `${c.id} — ${c.titre}`;
+
+function remplirChapitres() {
+  const groupes = [...new Set(CHAPITRES.map(c => c.groupe))];
+  const options = groupes.map(g => `<optgroup label="${esc(g)}">${CHAPITRES.filter(c => c.groupe === g)
+    .map(c => `<option value="${esc(c.id)}">${esc(libelle(c))}</option>`).join('')}</optgroup>`).join('');
+  $('fChapitre').insertAdjacentHTML('beforeend', options);
+  $('chapitre').insertAdjacentHTML('beforeend', options);
+  if (!CHAPITRES.length) dire('Liste des chapitres introuvable (notation/chapitres-config.js).', true);
 }
 
 /* ---------- Recherche ---------- */
+function carte(c) {
+  const chap = chapitreParId.get(c.chapitre_id);
+  const titre = chap ? libelle(chap) : c.chapitre;
+  return `
+    <div class="res">
+      <div>
+        <h3>${esc(c.nom_original || titre)}</h3>
+        <div class="meta">${[c.type, c.niveau, c.annee].filter(Boolean).map(esc).join(', ')}</div>
+      </div>
+      <div class="actions">
+        <button data-ouvrir="${esc(c.fichier)}">Ouvrir</button>
+        <button class="danger" data-suppr="${esc(c.id)}" data-fichier="${esc(c.fichier)}" aria-label="Supprimer ${esc(c.nom_original || titre)}">Supprimer</button>
+      </div>
+    </div>`;
+}
+
 async function rechercher() {
   let req = sb.from('corriges')
-    .select('id,domaine,chapitre,niveau,type,annee,fichier')
-    .order('domaine').order('chapitre');
-  if ($('fDomaine').value) req = req.eq('domaine', $('fDomaine').value);
+    .select('id,chapitre_id,domaine,chapitre,niveau,type,annee,fichier,nom_original')
+    .order('nom_original');
+  if ($('fChapitre').value) req = req.eq('chapitre_id', $('fChapitre').value);
   const txt = $('q').value.trim();
   if (txt) req = req.textSearch('recherche', txt, { config: 'french', type: 'websearch' });
   const { data, error } = await req;
   if (error) return dire('Recherche impossible : ' + error.message, true);
   $('compte').textContent = data.length + (data.length > 1 ? ' corrigés' : ' corrigé');
-  $('liste').innerHTML = data.length ? data.map(c => `
-    <div class="res">
-      <div>
-        <h3>${esc(c.chapitre)}</h3>
-        <div class="meta"><span class="badge">${esc(c.domaine)}</span>${[c.type, c.niveau, c.annee].filter(Boolean).map(esc).join(', ')}</div>
-      </div>
-      <div class="actions">
-        <button data-ouvrir="${esc(c.fichier)}">Ouvrir</button>
-        <button class="danger" data-suppr="${esc(c.id)}" data-fichier="${esc(c.fichier)}" aria-label="Supprimer ${esc(c.chapitre)}">Supprimer</button>
-      </div>
-    </div>`).join('') : '<p class="meta">Aucun corrigé. Dépose ton premier PDF dans l\'onglet « Déposer un corrigé ».</p>';
+
+  // Classement : un bloc par chapitre, dans l'ordre de la liste
+  const ordre = c => chapitreParId.get(c.chapitre_id)?.ordre ?? Infinity;
+  data.sort((a, b) => ordre(a) - ordre(b));
+  let precedent;
+  $('liste').innerHTML = data.length ? data.map(c => {
+    const chap = chapitreParId.get(c.chapitre_id);
+    const groupe = chap ? `${chap.groupe} › ${libelle(chap)}` : `${c.domaine} › ${c.chapitre}`;
+    const entete = groupe !== precedent ? `<h2 class="groupe">${esc(groupe)}</h2>` : '';
+    precedent = groupe;
+    return entete + carte(c);
+  }).join('') : '<p class="meta">Aucun corrigé pour cette recherche. Ajoutez un PDF dans l\'onglet « Déposer un corrigé ».</p>';
 }
 
 let delai;
 $('q').oninput = () => { clearTimeout(delai); delai = setTimeout(rechercher, 300); };
-$('fDomaine').onchange = rechercher;
+$('fChapitre').onchange = rechercher;
 
 $('liste').onclick = async e => {
   const b = e.target.closest('button');
@@ -96,7 +117,7 @@ $('liste').onclick = async e => {
     const { error } = await sb.from('corriges').delete().eq('id', b.dataset.suppr);
     if (error) return dire('Suppression impossible : ' + error.message, true);
     dire('Corrigé supprimé.');
-    await chargerDomaines(); rechercher();
+    rechercher();
   }
 };
 
@@ -117,10 +138,11 @@ const nomSur = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/
 
 $('btnDepot').onclick = async () => {
   const f = $('fichier').files[0];
-  const domaine = $('domaine').value.trim();
-  const chapitre = $('chapitre').value.trim();
+  const chap = chapitreParId.get($('chapitre').value);
   if (!f || f.type !== 'application/pdf') return dire('Choisis un fichier PDF.', true);
-  if (!domaine || !chapitre) return dire('Renseigne le domaine et le titre du chapitre.', true);
+  if (!chap) return dire('Choisis un chapitre dans la liste.', true);
+  const domaine = chap.groupe.split(' · ').pop();
+  const chapitre = libelle(chap);
 
   $('btnDepot').disabled = true;
   try {
@@ -129,12 +151,12 @@ $('btnDepot').onclick = async () => {
     try { contenu = await extraireTexte(f); } catch (_) { /* PDF scanné : pas de texte */ }
 
     dire('Envoi du fichier…');
-    const chemin = `${nomSur(domaine)}/${Date.now()}-${nomSur(f.name)}`;
+    const chemin = `${chap.id}/${Date.now()}-${nomSur(f.name)}`;
     const up = await sb.storage.from('corriges').upload(chemin, f, { contentType: 'application/pdf' });
     if (up.error) throw up.error;
 
     const ins = await sb.from('corriges').insert({
-      domaine, chapitre, contenu,
+      chapitre_id: chap.id, domaine, chapitre, contenu,
       niveau: $('niveau').value.trim() || null,
       type: $('type').value,
       annee: $('annee').value.trim() || null,
@@ -143,8 +165,8 @@ $('btnDepot').onclick = async () => {
     if (ins.error) { await sb.storage.from('corriges').remove([chemin]); throw ins.error; }
 
     dire('Corrigé enregistré' + (contenu.trim() ? '.' : ' (aucun texte lisible dans ce PDF : recherche par titre uniquement).'));
-    $('fichier').value = ''; $('chapitre').value = '';
-    await chargerDomaines(); rechercher();
+    $('fichier').value = '';   // le chapitre reste choisi pour le dépôt suivant
+    rechercher();
   } catch (e) {
     dire('Échec du dépôt : ' + e.message, true);
   } finally {
@@ -152,4 +174,5 @@ $('btnDepot').onclick = async () => {
   }
 };
 
+remplirChapitres();
 afficherEtat();

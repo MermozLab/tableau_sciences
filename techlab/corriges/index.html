@@ -29,11 +29,14 @@ button.danger{background:transparent;color:var(--alerte);padding:9px 6px}
 .onglets button[aria-selected="true"]{background:var(--accent);color:#fff}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(max-width:560px){.grille{grid-template-columns:1fr}}
-.filtres{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.large{grid-column:1/-1}
+.filtres{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.filtres{grid-template-columns:1fr}}
 .res{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--trait)}
 .res:first-child{border-top:0}
 .res h3{margin:0;font-size:1rem}
+.res>div:first-child{min-width:0;overflow-wrap:anywhere}
+.groupe{margin:18px 0 0;font-size:.95rem;color:var(--accent-f)}
 .meta{color:var(--doux);font-size:.88rem}
 .badge{display:inline-block;background:#dcecf2;color:var(--accent-f);border-radius:4px;padding:1px 8px;font-size:.82rem;font-weight:700;margin-right:6px}
 .actions{display:flex;gap:4px;flex-shrink:0}
@@ -68,7 +71,7 @@ button.danger{background:transparent;color:var(--alerte);padding:9px 6px}
     <section id="vueRech" class="carte">
       <div class="filtres">
         <div><label for="q">Mot-clé (titre ou contenu)</label><input id="q" type="search" placeholder="ex. puissance, titrage, vecteurs"></div>
-        <div><label for="fDomaine">Domaine</label><select id="fDomaine"><option value="">Tous</option></select></div>
+        <div><label for="fChapitre">Chapitre</label><select id="fChapitre"><option value="">Tous les chapitres</option></select></div>
       </div>
       <p class="meta" id="compte"></p>
       <div id="liste"></div>
@@ -78,8 +81,7 @@ button.danger{background:transparent;color:var(--alerte);padding:9px 6px}
       <label for="fichier">Fichier PDF</label>
       <input id="fichier" type="file" accept="application/pdf">
       <div class="grille">
-        <div><label for="domaine">Domaine</label><input id="domaine" list="domaines" placeholder="ex. Électricité"><datalist id="domaines"></datalist></div>
-        <div><label for="chapitre">Titre du chapitre</label><input id="chapitre" placeholder="ex. TP01 Puissance et énergie"></div>
+        <div class="large"><label for="chapitre">Chapitre</label><select id="chapitre"><option value="">Choisir un chapitre…</option></select></div>
         <div><label for="niveau">Niveau</label><input id="niveau" placeholder="ex. 1ère Bac Pro"></div>
         <div><label for="type">Type</label>
           <select id="type"><option>Corrigé de TP</option><option>Corrigé de TD</option><option>Corrigé d'évaluation</option><option>Corrigé de cours</option><option>Autre</option></select></div>
@@ -92,6 +94,7 @@ button.danger{background:transparent;color:var(--alerte);padding:9px 6px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="../../notation/chapitres-config.js"></script>
 <script src="corriges.js"></script>
 </body>
 </html>
