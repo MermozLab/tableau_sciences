@@ -188,3 +188,165 @@
     } catch (e) { return null; }
   };
 
+  /* ---------------- les plages suivent les insertions / suppressions ---------------- */
+  T.ajusterGraphiques = function (f, evenement, position, nombre, inutile, avant) {
+    var ligne = /row/.test(evenement), insertion = /insert/.test(evenement);
+    position = parseInt(position, 10); nombre = parseInt(nombre, 10) || 1;
+    if (isNaN(position)) { return; }
+    var idx = insertion ? (avant ? position : position + 1) : position, change = false, retirer = {};
+
+    T.graphiques.forEach(function (g) {
+      if (g.feuille !== f.id) { return; }
+      var p = analyserPlage(g.plage); if (!p) { return; }
+      var a = ligne ? p.y1 : p.x1, b = ligne ? p.y2 : p.x2;
+      if (insertion) {
+        if (idx <= a) { a += nombre; b += nombre; }
+        else if (idx <= b) { b += nombre; }
+      } else {
+        var avantRetires = function (v) { return Math.max(0, Math.min(nombre, v - position)); };
+        if (a >= position && b <= position + nombre - 1) { retirer[g.id] = true; change = true; return; }
+        var na = a - avantRetires(a), nb = b - avantRetires(b + 1);
+        a = na; b = nb;
+      }
+      if (ligne) { p.y1 = a; p.y2 = b; } else { p.x1 = a; p.x2 = b; }
+      var nouveau = nomPlage(p);
+      if (nouveau !== g.plage) { g.plage = nouveau; change = true; }
+    });
+    if (Object.keys(retirer).length) {
+      T.graphiques = T.graphiques.filter(function (g) { return !retirer[g.id]; });
+    }
+    if (change) { T.emit('graphiques'); }
+  };
+
+  /* ---------------- panneau latéral ---------------- */
+  function detruireInstances() {
+    instances.forEach(function (c) { try { c.destroy(); } catch (e) { /* ok */ } });
+    instances = [];
+  }
+
+  function rendre() {
+    var f = T.feuilleActive(), panneau = $('panneauGraphiques'), liste = $('listeGraphiques');
+    if (!f) { return; }
+    detruireInstances();
+    liste.innerHTML = '';
+    var mine = T.graphiques.filter(function (g) { return g.feuille === f.id; });
+    var etaitCache = panneau.hidden;
+    panneau.hidden = mine.length === 0;
+    if (etaitCache !== panneau.hidden) { requestAnimationFrame(T.ajusterTaille); }
+
+    mine.forEach(function (g) {
+      var carte = document.createElement('article');
+      carte.className = 'carte-graph';
+
+      var entete = document.createElement('header');
+      var h = document.createElement('h3');
+      h.textContent = g.titre || 'Graphique ' + g.plage;
+      entete.appendChild(h);
+      [['Modifier', function () { ouvrirDialogue(g); }],
+       ['PNG', function () { telechargerPng(g); }],
+       ['Supprimer', function () { supprimer(g); }]].forEach(function (b) {
+        var bt = document.createElement('button');
+        bt.type = 'button'; bt.textContent = b[0]; bt.addEventListener('click', b[1]);
+        entete.appendChild(bt);
+      });
+      carte.appendChild(entete);
+
+      var M = lireMatrice(f, g.plage), cfg = M && configurer(g, M), boite = document.createElement('div');
+      boite.className = 'zone-graph';
+      if (cfg) {
+        var cv = document.createElement('canvas');
+        cv.setAttribute('role', 'img');
+        cv.setAttribute('aria-label', 'Graphique : ' + (g.titre || g.plage));
+        boite.appendChild(cv);
+        carte.appendChild(boite);
+        liste.appendChild(carte);
+        cfg.options.animation = false;
+        cfg.options.responsive = true;
+        instances.push(new Chart(cv, cfg));
+      } else {
+        boite.className = 'zone-graph vide';
+        boite.textContent = 'Aucune valeur numérique dans ' + g.plage;
+        carte.appendChild(boite);
+        liste.appendChild(carte);
+      }
+    });
+  }
+
+  function planifier() { clearTimeout(timer); timer = setTimeout(rendre, 200); }
+
+  function telechargerPng(g) {
+    var url = T.graphiqueEnImage(g, 1000, 560);
+    if (!url) { T.dire('Graphique vide : rien à télécharger', 3000); return; }
+    var a = document.createElement('a');
+    a.href = url; a.download = 'graphique-' + (g.titre || g.plage).replace(/[^\w-]+/g, '_') + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function supprimer(g) {
+    if (!window.confirm('Supprimer ce graphique ?')) { return; }
+    T.graphiques = T.graphiques.filter(function (x) { return x.id !== g.id; });
+    T.emit('graphiques'); T.emit('modif');
+  }
+
+  /* ---------------- boîte de dialogue ---------------- */
+  function estTexte(v) { return v !== '' && v != null && U.enNombre(v) === null; }
+
+  function detecter(M) {
+    var ent = M.length > 1 && M[0].some(estTexte) && M[1].some(function (v) { return U.enNombre(v) !== null; });
+    var corps = M.slice(ent ? 1 : 0);
+    var etq = corps.length > 0 && corps.filter(function (r) { return estTexte(r[0]); }).length >= corps.length / 2;
+    return { entetes: ent, etiquettes: etq };
+  }
+
+  function ouvrirDialogue(g) {
+    var f = T.feuilleActive(), dlg = $('dlgGraph');
+    enEdition = g || null;
+    $('grErreur').hidden = true;
+    $('titreDlgGraph').textContent = g ? 'Modifier le graphique' : 'Nouveau graphique';
+    $('grValider').textContent = g ? 'Enregistrer' : 'Créer';
+    if (g) {
+      $('grType').value = g.type; $('grPlage').value = g.plage; $('grTitre').value = g.titre || '';
+      $('grEntetes').checked = !!g.entetes; $('grEtiquettes').checked = !!g.etiquettes;
+    } else {
+      var s = T.selection(), plage = '';
+      if (s) {
+        var p = (s.x1 === s.x2 && s.y1 === s.y2) ? regionCourante(f, s.x1, s.y1) : s;
+        plage = nomPlage(p);
+        var M = lireMatrice(f, plage), d = M ? detecter(M) : { entetes: true, etiquettes: true };
+        $('grEntetes').checked = d.entetes; $('grEtiquettes').checked = d.etiquettes;
+      } else { $('grEntetes').checked = true; $('grEtiquettes').checked = true; }
+      $('grType').value = 'barres'; $('grPlage').value = plage; $('grTitre').value = '';
+    }
+    T.ouvrirDialogue(dlg);
+    $('grPlage').focus();
+  }
+
+  function valider(e) {
+    e.preventDefault();
+    var f = T.feuilleActive(), plage = $('grPlage').value.trim().toUpperCase(), p = analyserPlage(plage), err = $('grErreur');
+    err.hidden = true;
+    if (!p) { err.textContent = 'Plage invalide : écrivez par exemple A1:C6.'; err.hidden = false; return; }
+    var g = { id: enEdition ? enEdition.id : U.nouvelId(), feuille: f.id, type: $('grType').value,
+              plage: nomPlage(p), titre: $('grTitre').value.trim().slice(0, 80),
+              entetes: $('grEntetes').checked, etiquettes: $('grEtiquettes').checked };
+    var M = lireMatrice(f, g.plage);
+    if (!configurer(g, M)) {
+      err.textContent = 'Aucune valeur numérique à tracer dans cette plage (vérifiez les cases « première ligne / première colonne »).';
+      err.hidden = false; return;
+    }
+    if (enEdition) {
+      T.graphiques = T.graphiques.map(function (x) { return x.id === g.id ? g : x; });
+    } else { T.graphiques.push(g); }
+    $('dlgGraph').close();
+    T.emit('graphiques'); T.emit('modif');
+  }
+
+  $('formGraph').addEventListener('submit', valider);
+  $('grAnnuler').addEventListener('click', function () { $('dlgGraph').close(); });
+  $('btnGraphique').addEventListener('click', function () { ouvrirDialogue(null); });
+
+  T.on('modif', planifier);
+  T.on('graphiques', planifier);
+  T.on('actif', planifier);
+  T.on('pret', rendre);
+})();
