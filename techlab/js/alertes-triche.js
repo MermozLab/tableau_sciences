@@ -168,6 +168,24 @@ async function actualiser() {
   }
 }
 
+/* ---------- Impression ---------- */
+// Rappelle sur la feuille la période, les filtres et la date d'édition.
+// « beforeprint » couvre aussi l'impression par Ctrl+P.
+function preparerImpression() {
+  const zone = $("#infos-impression");
+  if (!zone) return;
+  const periode = $("#f-periode").selectedOptions[0].textContent;
+  const recherche = $("#f-recherche").value.trim();
+  zone.textContent = [
+    "Période : " + periode,
+    $("#f-nonvues").checked ? "Alertes à traiter seulement" : "Toutes les alertes",
+    recherche ? "Recherche : « " + recherche + " »" : "",
+    "Nombre de lignes : " + filtrees().length,
+    "Édité le " + fmtDate(new Date())
+  ].filter(Boolean).join(" — ");
+}
+window.addEventListener("beforeprint", preparerImpression);
+
 /* ---------- Actualisation automatique ---------- */
 function arreterActualisation() { clearInterval(minuteur); minuteur = null; }
 function planifierActualisation() {
@@ -209,7 +227,13 @@ function vuePrincipale() {
           .map((t) => el("th", { scope: "col", textContent: t })))),
       el("tbody", { id: "corps" })));
 
+  const imprimer = el("button", {
+    className: "btn-imprimer", type: "button",
+    onclick: () => window.print()
+  }, icone("fa-print"), " Imprimer le tableau");
+
   racine.replaceChildren(
+    el("p", { id: "infos-impression", className: "infos-impression" }),
     el("div", { className: "stats" },
       stat("stat-traiter", "À traiter", "fa-triangle-exclamation"),
       stat("stat-jour", "Aujourd’hui", "fa-calendar-day"),
@@ -227,7 +251,8 @@ function vuePrincipale() {
         el("button", { className: "btn secondaire", type: "button", onclick: async () => { await deconnecter(); vueConnexion(); } }, icone("fa-right-from-bracket"), " Se déconnecter"),
         el("span", { id: "maj", className: "sous-titre maj" })),
       msg),
-    tableau);
+    tableau,
+    imprimer);
 
   actualiser();
   planifierActualisation();
