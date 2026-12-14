@@ -201,3 +201,27 @@ body.suivi .cadre{width:100%;height:calc(100vh - 240px);min-height:560px}
 table{width:100%;border-collapse:collapse;background:#fff}
 th,td{padding:.55rem .7rem;border-bottom:1px solid var(--bord);text-align:left;vertical-align:middle}
 th{background:#eaf3fb;color:var(--domaine-accent-fonce)}
+/* Alertes anti-triche : bouton d'impression et mise en page papier */
+.btn-imprimer{position:fixed;right:calc(1.25rem + env(safe-area-inset-right,0px));bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));z-index:50;display:inline-flex;align-items:center;gap:.55rem;padding:.85rem 1.25rem;border:0;border-radius:999px;background:#1b6ca8;color:#fff;font:700 1rem var(--police);box-shadow:0 4px 14px rgba(13,79,138,.35);cursor:pointer}
+.btn-imprimer:hover{background:#0d4f8a}
+body.alertes main{padding-bottom:6rem}
+.infos-impression{display:none}
+
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body.alertes{background:#fff;min-height:0;padding:0}
+  body.alertes .entete,body.alertes main>.sous-titre,body.alertes .stats,
+  body.alertes .panneau,body.alertes .btn-imprimer{display:none!important}
+  body.alertes main{max-width:none;width:100%;margin:0;padding:0}
+  body.alertes h1{font-size:15pt;margin:0 0 2mm}
+  body.alertes .infos-impression{display:block;margin:0 0 4mm;font-size:9pt}
+  body.alertes .table-defil{overflow:visible;border:0;box-shadow:none}
+  body.alertes table{width:100%;min-width:0;font-size:9pt}
+  body.alertes th,body.alertes td{padding:1.5mm 2mm;border:1px solid #999}
+  body.alertes th:last-child,body.alertes td:last-child:not(.vide){display:none}
+  body.alertes code{font-size:8pt;overflow-wrap:anywhere}
+  body.alertes thead{display:table-header-group}
+  body.alertes tr{break-inside:avoid}
+  body.alertes .badge{white-space:nowrap;font-size:8pt;border-width:1px;padding:0 1.5mm}
+  body.alertes th,body.alertes .badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
