@@ -542,7 +542,36 @@ a.action svg {
 .nw-pdf-bouton svg { width: 20px; height: 20px; flex: 0 0 auto; }
 @media print { .nw-pdf-barre { display: none !important; } }
 
-    </style>
+/* ── Commentaire libre de l'élève (à droite de l'écran) ── */
+.nw-commentaire {
+  position: fixed; top: 16px; right: 16px; bottom: 92px; z-index: 10000;
+  display: flex; flex-direction: column; gap: 8px;
+  width: 45vw; box-sizing: border-box;
+  padding: 12px 14px; text-align: left;
+  font-family: Arial, Helvetica, sans-serif; color: #243b73;
+  background: #f5f9fc; border: 1px solid #d5e2ec; border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(20, 40, 70, 0.25);
+}
+.nw-commentaire label { font-size: 1rem; font-weight: bold; }
+.nw-commentaire textarea {
+  flex: 1; min-height: 120px; width: 100%; box-sizing: border-box; resize: none;
+  padding: 10px 12px; font-family: inherit; font-size: 1rem; line-height: 1.5; color: #172033;
+  background: #fff; border: 1px solid #c3d3ec; border-radius: 6px;
+}
+.nw-commentaire textarea:focus { outline: 3px solid #1e90ff; outline-offset: 1px; }
+
+/* Calculatrice à gauche, « Imprimer en PDF » à droite sous le commentaire. */
+body:not(.fullscreen) .col-calculator { text-align: left; padding-left: 16px; }
+body:not(.fullscreen) .nw-pdf-barre { left: auto; right: 16px; }
+
+/* Écran étroit : commentaire sous la calculatrice, pour ne pas la recouvrir. */
+@media (max-width: 900px) {
+  .nw-commentaire { position: static; width: auto; margin: 12px 16px 90px; }
+}
+body.fullscreen .nw-commentaire { display: none; }
+@media print { .nw-commentaire { display: none !important; } }
+
+     </style>
   </head>
   <body>
     <div class="row">
@@ -801,6 +830,10 @@ document.getElementById("action-screenshot").addEventListener("click", function(
   ModuleAsync.takeScreenshot(e);
 });
     </script>
+    <div class="nw-commentaire" id="nw-commentaire">
+      <label for="commentaireEleve">Mon commentaire sur ma production</label>
+      <textarea id="commentaireEleve" maxlength="3000" placeholder="Explique ta démarche, ce que montre l’écran, ta conclusion…"></textarea>
+    </div>
     <div class="nw-pdf-barre" id="nw-pdf-barre" role="group" aria-label="Compte rendu PDF">
       <div class="nw-pdf-champs">
         <div class="nw-pdf-entete">
@@ -840,8 +873,11 @@ document.getElementById("action-screenshot").addEventListener("click", function(
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") fermer(); });
 
   // L'émulateur écoute le clavier de la page : on isole les champs de saisie.
+  var commentaire = document.getElementById("commentaireEleve");
   ["keydown", "keyup", "keypress"].forEach(function (type) {
-    barre.addEventListener(type, function (ev) { ev.stopPropagation(); });
+    [barre, document.getElementById("nw-commentaire")].forEach(function (zone) {
+      zone.addEventListener(type, function (ev) { ev.stopPropagation(); });
+    });
   });
 
   var d = new Date();
@@ -893,13 +929,16 @@ document.getElementById("action-screenshot").addEventListener("click", function(
     try {
       var module = await import("../js/compte-rendu.js");
       var ecran = agrandir(await capturer());
+      var sections = [{ titre: "Écran de la calculatrice", canvas: ecran, echelle: 0.85 }];
+      var texte = commentaire.value.trim();
+      if (texte) sections.push({ titre: "Commentaire de l’élève sur sa production", texte: texte, fluide: true });
       await module.genererCompteRendu({
         marque: "mathilab",
         titre: "Écran de la calculatrice NumWorks",
         domaine: "Calculatrice",
         tp: "NumWorks",
         prefixeFichier: "MermozLab",
-        sections: [{ titre: "Écran de la calculatrice", canvas: ecran, echelle: 0.85 }],
+        sections: sections,
         apresImpression: fermer
       });
     } catch (err) {
