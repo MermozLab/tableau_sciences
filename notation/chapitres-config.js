@@ -61,6 +61,13 @@ window.CHAPITRES_CONFIG = {
     E2: ['A 10']
   },
 
+  /* Productions des élèves (Tableur, PyLab, NumWorks, GéoGébra) : l'élève choisit son chapitre et explique sa
+     démarche et sa conclusion dans son compte rendu ; l'analyse (analyse.html) les cote (réalisation, démarche,
+     conclusion → note /10) et la page « Moyenne par chapitre » les affiche dans la colonne « Productions ».
+     mode : 'si_favorable' = la note compte seulement si elle relève la moyenne du chapitre (jamais de baisse) ;
+            'toujours'      = elle compte comme une composante facultative ordinaire. */
+  productions: { mode: 'si_favorable' },
+
   /* Programmes de la bibliothèque PyLab (/pyodide/programmes) rattachés aux chapitres d'après leur code
      (A03-1_… → A03). Composante « Programmes PyLab » : facultative, comptée dans la moyenne si une copie
      (PDF du programme) y est rattachée, jamais « à faire ». */

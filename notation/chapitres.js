@@ -45,6 +45,8 @@
       id: 'o:' + id, type: 'onglet', court: lib, libelle: lib, motifs: radicaux(lib + ' ' + id.replace(/-/g, ' ')),
       niveaux: o.niveaux || [], requis: !o.facultatif
     }));
+    /* Productions des élèves (Tableur, PyLab, NumWorks…) : valorisation, jamais « à faire » (voir valorisation.js) */
+    comps.push({ id: 'o:productions', type: 'onglet', court: 'Productions', libelle: 'Productions des élèves (Tableur, PyLab, NumWorks) — valorisation', motifs: [], niveaux: [], requis: false, valorisation: true });
     if (chap.puzzle) comps.push({ id: 'puzzle', type: 'puzzle', court: 'Puzzle', libelle: 'Activités Puzzle (sujets ' + chap.puzzle.sujets.join(', ') + ')', sujets: chap.puzzle.sujets, sujetsRequis: chap.puzzle.requis, niveaux: [], requis: true });
     if (chap.quiz) {
       const nomQuiz = chap.quiz.categorie === 'playmaths' ? 'PlayMaths' : 'PlaySciences';
@@ -180,7 +182,7 @@
     }
     const pl = chap.composantes.find(x => x.pylab);
     if (pl && /pylab|programme python|\.py\b/.test(pb + ' ' + fichier + ' ' + texteRep.slice(0, 400))) return pl.id;
-    const onglets = chap.composantes.filter(x => x.type === 'onglet' && !x.pylab);
+    const onglets = chap.composantes.filter(x => x.type === 'onglet' && !x.pylab && !x.valorisation);
     if (onglets.length === 1) return onglets[0].id;
     const autres = norm(texteRep + ' ' + fichier);
     let meilleur = null, best = 0;
@@ -286,7 +288,7 @@
     const comps = chap.composantes.map(def => {
       let r;
       if (def.type === 'onglet') {
-        const l = e.slots[def.id] || []; const note = noteListe(l, agg);
+        const l = e.slots[def.id] || []; const note = noteListe(l, def.valorisation ? 'best' : agg);
         r = { note, complet: note != null, reste: def.court, detail: detailCopies(l) };
       } else if (def.type === 'puzzle') {
         const lettres = [...new Set([...def.sujets, ...Object.keys(e.slots).filter(k => k.startsWith('puzzle:')).map(k => k.slice(7))])];
@@ -320,15 +322,18 @@
       if (!r.compte) { r.complet = true; r.reste = ''; }
       return r;
     });
+    (window.MermozValorisation || { appliquer() {} }).appliquer(comps, (CFG.productions || {}).mode);
     const comptes = comps.filter(c => c.compte);
-    const avecNote = comps.filter(c => c.note != null);
+    const avecNote = comps.filter(c => c.note != null && (!c.def.valorisation || c.valorisee));
     const prov = avecNote.length ? moy(avecNote.map(c => c.note)) * 2 : null;
     const sansReste = comptes.length ? comptes.reduce((s, c) => s + (c.note || 0), 0) / comptes.length * 2 : null;
     const nbFait = comptes.filter(c => c.complet).length;
 
     /* compétences : moyenne des cotations (prof, sinon IA) sur les copies retenues */
     const vals = Object.fromEntries(CFG.competences.map(c => [c.code, []]));
-    for (const liste of Object.values(e.slots)) {
+    const prodNonRetenue = comps.some(r => r.def.valorisation && r.note != null && !r.valorisee);
+    for (const [slot, liste] of Object.entries(e.slots)) {
+      if (slot === 'o:productions' && prodNonRetenue) continue;     // production non valorisée : ne pèse pas sur les compétences
       for (const c of retenues(liste, agg)) for (const r of c.notation_reponses || []) {
         const v = r.cotation_prof ?? r.cotation_ia;
         if (v != null && vals[r.competence]) vals[r.competence].push(Number(v));
@@ -376,8 +381,11 @@
       const val = c.note != null ? `<br>${noteBtn(valeur, 'btn-note btn-valeur' + (c.saisie ? ' saisie' : ''), 'Cliquer pour modifier la note')}` : '';
       return `<td>${chips}${val}${etat}</td>`;
     }
+    const marque = !c.def.valorisation || c.note == null ? '' : (c.valorisee
+      ? ' <span class="stylo" title="Valorisation retenue dans la moyenne" aria-label="valorisation retenue">★</span>'
+      : ' <span class="petit" title="Cette production ne dépasse pas la moyenne du chapitre : elle ne la fait pas baisser">non retenue</span>');
     return c.note != null
-      ? `<td>${noteBtn(valeur, 'btn-note btn-valeur' + (c.saisie ? ' saisie' : ''), c.saisie ? 'Note saisie à la main — cliquer pour modifier ou supprimer' : 'Cliquer pour remplacer par une note saisie à la main')}</td>`
+      ? `<td>${noteBtn(valeur, 'btn-note btn-valeur' + (c.saisie ? ' saisie' : ''), c.saisie ? 'Note saisie à la main — cliquer pour modifier ou supprimer' : 'Cliquer pour remplacer par une note saisie à la main')}${marque}</td>`
       : `<td>${noteBtn('À faire', 'afaire btn-note', 'Cliquer pour saisir la note à la main')}</td>`;
   }
 
@@ -388,7 +396,11 @@
   }
 
   function rendreMoyennes(liste) {
-    const comps = state.chap.composantes;
+    /* La colonne « Productions » n'apparaît que si une production (ou une note saisie) existe dans ce chapitre */
+    const tous = state.chap.composantes;
+    const aProd = state.eleves.some(e => (e.slots['o:productions'] || []).length || state.notesMan.has(`${e.cle}|o:productions`));
+    const vis = tous.map((d, i) => i).filter(i => !tous[i].valorisation || aProd);
+    const comps = vis.map(i => tous[i]);
     const colspan = comps.length + 5;
     const lignes = liste.map(e => {
       const r = e.res, ouvert = state.ouverts.has(e.cle);
@@ -398,15 +410,15 @@
       return `<tr>
         <td><button type="button" class="nom" data-detail="${esc(e.cle)}" aria-expanded="${ouvert}">${esc(e.nom)}</button></td>
         <td>${esc(e.classe) || '–'}</td>
-        ${r.comps.map(c => cellule(c, e)).join('')}
+        ${vis.map(i => cellule(r.comps[i], e)).join('')}
         <td>${r.total ? `<span class="barre-prog" aria-hidden="true"><i style="width:${r.nbFait / r.total * 100}%"></i></span>${r.nbFait}/${r.total}` : '–'}</td>
         <td>${note}${sous}</td>
         <td class="gauche">${r.reste.length ? r.reste.map(esc).join(', ') : '<span class="badge ok">Rien — complet</span>'}</td>
       </tr>${ouvert ? ligneDetail(e, colspan) : ''}`;
     }).join('');
 
-    const pied = comps.map((d, i) => {
-      const notes = liste.map(e => e.res.comps[i].note).filter(n => n != null);
+    const pied = vis.map(i => {
+      const notes = liste.map(e => e.res.comps[i]).filter(r => r.note != null && (!r.def.valorisation || r.valorisee)).map(r => r.note);
       return `<td>${notes.length ? fmt(moy(notes), 1) + '<small>/10</small><br><span class="petit">' + notes.length + '/' + liste.length + ' élèves</span>' : '–'}</td>`;
     }).join('');
     const provs = liste.map(e => e.res.prov).filter(n => n != null);
@@ -505,7 +517,7 @@
 
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
-      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
+      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la production de l’élève (Tableur, PyLab, NumWorks : réalisation, démarche, conclusion) valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
       : `<p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
@@ -649,7 +661,7 @@
     const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
     const nb = v => v == null ? '' : String(Math.round(v * 100) / 100).replace('.', ',');
     const tete = ['Élève', 'Classe', ...chap.composantes.map(d => `${d.libelle} /10`), 'Activités faites', 'Moyenne provisoire /20', 'Note /20 (reste = 0)', 'Reste à faire', ...CFG.competences.map(c => `${c.nom} (niveau)`)];
-    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => c.absent ? 'A' : nb(c.note)), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
+    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => c.absent ? 'A' : (c.def.valorisation && c.note != null && !c.valorisee ? nb(c.note) + ' (non retenue)' : nb(c.note))), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
     const csv = '\ufeff' + [tete, ...lignes].map(l => l.map(cell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
