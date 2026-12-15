@@ -553,6 +553,26 @@ a.action svg {
   box-shadow: 0 6px 20px rgba(20, 40, 70, 0.25);
 }
 .nw-commentaire label { font-size: 1rem; font-weight: bold; }
+.nw-commentaire .choix-chapitre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nw-commentaire .choix-chapitre select {
+  flex: 1;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: #172033;
+  background: #fff;
+  border: 1px solid #c3d3ec;
+  border-radius: 6px;
+}
 .nw-commentaire textarea {
   flex: 1; min-height: 120px; width: 100%; box-sizing: border-box; resize: none;
   padding: 10px 12px; font-family: inherit; font-size: 1rem; line-height: 1.5; color: #172033;
@@ -831,6 +851,10 @@ document.getElementById("action-screenshot").addEventListener("click", function(
 });
     </script>
     <div class="nw-commentaire" id="nw-commentaire">
+      <div class="choix-chapitre">
+          <label for="chapitre-eleve">Chapitre</label>
+          <select id="chapitre-eleve"><option value="">— choisir le chapitre —</option></select>
+      </div>
       <label for="commentaireEleve">Mon commentaire sur ma production</label>
       <textarea id="commentaireEleve" maxlength="3000" placeholder="Explique ta démarche, ce que montre l’écran, ta conclusion…"></textarea>
     </div>
@@ -857,6 +881,7 @@ document.getElementById("action-screenshot").addEventListener("click", function(
         Imprimer en PDF
       </button>
     </div>
+    <script src="../js/choix-chapitre.js"></script>
     <script>
 /* ── Imprimer en PDF : compte rendu de l'écran de la calculatrice ──
    Même principe que le bouton GéoGébra : identification (nom, prénom,
@@ -932,6 +957,8 @@ document.getElementById("action-screenshot").addEventListener("click", function(
       var sections = [{ titre: "Écran de la calculatrice", canvas: ecran, echelle: 0.85 }];
       var texte = commentaire.value.trim();
       if (texte) sections.push({ titre: "Commentaire de l’élève sur sa production", texte: texte, fluide: true });
+      var chapitre = window.MermozChapitre && window.MermozChapitre.section();
+      if (chapitre) sections.unshift(chapitre);
       await module.genererCompteRendu({
         marque: "mathilab",
         titre: "Écran de la calculatrice NumWorks",
