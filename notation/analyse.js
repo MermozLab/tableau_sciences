@@ -142,7 +142,7 @@ function nouvelleCopie(r, nomFichier, emp) {
     if (choisi) { c.chapitre = choisi; c.onglet = ONGLET_PRODUCTIONS; appliquerRattachement(c); }   // rattachement direct : l'élève a choisi son chapitre
     else {
       c.suggestion = suggererRattachement(c);
-      if (c.outil !== "geogebra") c.avertissements.push(c.chapitreEleve
+      c.avertissements.push(c.chapitreEleve
         ? `Chapitre « ${c.chapitreEleve} » choisi par l’élève : introuvable dans la configuration, à choisir ci-dessous.`
         : "L’élève n’a pas choisi de chapitre dans son compte rendu : à choisir ci-dessous.");
     }
