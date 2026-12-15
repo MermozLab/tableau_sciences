@@ -144,6 +144,44 @@ main {
     display: flex;
 }
 
+/* ---------- Commentaire de l'élève ---------- */
+
+.commentaire-eleve {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 220px 8px 10px;   /* place du bouton « Imprimer en PDF » */
+    background: var(--fond-barre);
+    border-top: 1px solid var(--bord);
+}
+
+.commentaire-eleve label { font-size: 13px; font-weight: bold; }
+
+.commentaire-eleve textarea {
+    width: 100%;
+    min-height: 56px;
+    max-height: 30vh;
+    resize: vertical;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--texte);
+    background: var(--blanc);
+    border: 1px solid var(--bord);
+    border-radius: 6px;
+}
+
+.commentaire-eleve textarea:focus { outline: 3px solid var(--bleu); outline-offset: 1px; }
+
+@media (max-width: 700px) {
+    .commentaire-eleve { padding: 6px 10px 100px; }
+}
+
+@media print {
+    .commentaire-eleve { display: none; }
+}
+
 .zone {
     flex: 1 1 auto;
     min-width: 0;
