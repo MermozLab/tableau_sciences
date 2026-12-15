@@ -1652,6 +1652,27 @@ body {
   font-weight: bold;
 }
 
+.choix-chapitre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.choix-chapitre select {
+  flex: 1;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: #172033;
+  background: #ffffff;
+  border: 1px solid #c3d3ec;
+  border-radius: 8px;
+}
+
 .commentaire-eleve textarea {
   width: 100%;
   min-height: 96px;

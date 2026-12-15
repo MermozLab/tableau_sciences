@@ -121,6 +121,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const commentaire = document.getElementById("commentaireEleve");
         if (commentaire) commentaire.value = "";
+        window.MermozChapitre?.effacer();
     }
 
     if (clearButton) {
@@ -919,6 +920,9 @@ json.dumps(_images)
                     fluide: true
                 });
             }
+
+            const chapitre = window.MermozChapitre?.section();
+            if (chapitre) sections.unshift(chapitre);
 
             await genererCompteRendu({
                 marque: "pylab",
