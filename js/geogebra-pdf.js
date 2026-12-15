@@ -247,6 +247,18 @@ const STYLE = `
 .ggb-pdf-bouton:focus-visible { outline: 3px solid #1e90ff; outline-offset: 3px; }
 .ggb-pdf-bouton:disabled { cursor: wait; opacity: 0.55; }
 .ggb-pdf-bouton svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.ggb-pdf-production { flex: 1 1 100%; min-width: 260px; box-sizing: border-box; }
+.ggb-pdf-production summary { cursor: pointer; font-weight: bold; color: #243b73; }
+.ggb-pdf-production[open] summary { margin-bottom: 8px; }
+.ggb-pdf-production .choix-chapitre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ggb-pdf-production label { font-size: 0.85rem; font-weight: bold; color: #243b73; }
+.ggb-pdf-production select, .ggb-pdf-production textarea {
+  width: 100%; box-sizing: border-box; padding: 6px 8px;
+  color: #172033; font-size: 0.95rem; font-family: inherit;
+  border: 1px solid #c3d3ec; border-radius: 6px; background: #ffffff;
+}
+.ggb-pdf-production textarea { min-height: 90px; resize: vertical; margin-top: 4px; }
+.ggb-pdf-production select:focus, .ggb-pdf-production textarea:focus { outline: 3px solid #1e90ff; outline-offset: 1px; background: #f8fcff; }
 @media print { .ggb-pdf-barre { display: none !important; } }
 `;
 
@@ -288,7 +300,19 @@ function creerBarre() {
   // Champs d’identification : seulement si la page ne les a pas déjà.
   const identiteDansLaPage = Boolean(document.getElementById('nom-eleve'));
 
+  // Chapitre (menu déroulant) et commentaire libre : seulement si la page ne les a pas déjà.
+  const productionDansLaPage = Boolean(document.getElementById('chapitre-eleve') || document.getElementById('commentaireEleve'));
+
   barre.innerHTML = `
+    ${productionDansLaPage ? '' : `<details class="ggb-pdf-production">
+      <summary>Chapitre et commentaire</summary>
+      <div class="choix-chapitre">
+        <label for="chapitre-eleve">Chapitre</label>
+        <select id="chapitre-eleve"><option value="">— choisir le chapitre —</option></select>
+      </div>
+      <label for="commentaireEleve">Mon commentaire sur ma production</label>
+      <textarea id="commentaireEleve" maxlength="3000" placeholder="Explique ta démarche, ce que tu as construit, ce que montre la figure, ta conclusion…"></textarea>
+    </details>`}
     ${identiteDansLaPage ? '' : `<div class="ggb-pdf-champs">
       <div class="ggb-pdf-entete">
         <span>Identification</span>
@@ -347,6 +371,14 @@ export function initBoutonPdfGeoGebra(options = {}) {
     document.body.appendChild(barre);
   }
 
+  // Menu « Chapitre » : remplit #chapitre-eleve avec la liste de « Moyenne par chapitre » (script classique commun
+  // au Tableur, à PyLab et à NumWorks ; il lit lui-même notation/chapitres-config.js).
+  if (document.getElementById('chapitre-eleve') && !window.MermozChapitre) {
+    const script = document.createElement('script');
+    script.src = new URL('./choix-chapitre.js', import.meta.url).href;
+    document.head.appendChild(script);
+  }
+
   // Date du jour par défaut (champ ajouté par la barre, ou déjà présent et vide).
   const date = document.getElementById('date-eleve');
   if (date && !date.value) date.value = dateDuJour();
@@ -382,6 +414,14 @@ export function initBoutonPdfGeoGebra(options = {}) {
         window.alert('Rien à imprimer : la construction GéoGébra est vide.');
         return;
       }
+
+      // Commentaire libre (démarche, conclusion) puis chapitre choisi : lus par notation/analyse.html.
+      const commentaire = (document.getElementById('commentaireEleve')?.value || '').trim();
+      if (commentaire) {
+        sections.push({ titre: 'Commentaire de l’élève sur sa production', texte: commentaire, fluide: true });
+      }
+      const chapitre = window.MermozChapitre?.section();
+      if (chapitre) sections.unshift(chapitre);
 
       await genererCompteRendu({
         marque,
