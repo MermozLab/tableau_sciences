@@ -63,6 +63,15 @@ ok("Sans chapitre ni commentaire : pas d'invention", () => {
   assert.equal(r.questions[1].reponse, "");
 });
 
+ok("GéoGébra avec chapitre et commentaire : 3 questions, construction non polluée", () => {
+  const r = analyserLignes([...entete("Réalisation sous GéoGébra"), ...L("Chapitre", ["Mathématiques · Géométrie", "G01 — Solides, aires, volumes, Pythagore et Thalès"]),
+    ...L("Figure"), ...L("Construction"), ...L(["Objet", "Type", "Définition", "Valeur"], ["A", "Point", "(1,2)", "A = (1, 2)"]),
+    ...L("Commentaire de l’élève sur sa production", "J’ai construit le triangle puis mesuré les côtés. Donc le triangle est rectangle.")]);
+  assert.equal(r.outil, "geogebra"); assert.equal(r.chapitreEleve, "G01");
+  assert.equal(r.outilDonnees.objets.length, 1);
+  assert.equal(r.questions.length, 3);
+});
+
 ok("GéoGébra sans zone de commentaire : une seule question (comportement inchangé)", () => {
   const r = analyserLignes([...entete("Réalisation sous GéoGébra"), ...L("Figure"), ...L("Construction"), ...L(["Objet", "Type", "Définition"], ["A", "Point", "(1,2)"])]);
   assert.equal(r.outil, "geogebra");
