@@ -779,6 +779,7 @@
       if (T.classeurVide() || confirm('Créer un nouveau classeur ? Le contenu actuel sera effacé (pensez à le télécharger).')) {
         T.chargerClasseur(null);
         sauvegarder();
+        T.emit('nouveau');
         try { localStorage.removeItem(CLE_SECOURS); } catch (e) { /* ok */ }
       }
     });

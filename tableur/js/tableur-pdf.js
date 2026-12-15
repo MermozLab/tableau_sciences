@@ -10,6 +10,7 @@
  *   - les graphiques (rendus en image) ;
  *   - les objets insérés : images, zones de texte, formes, équations, SmartArt, Text Art ;
  *   - les commentaires de cellules ;
+ *   - le commentaire rédigé par l'élève sur sa production (zone sous le tableur) ;
  *   - la liste des formules saisies (cellule, formule, résultat).
  *
  * Identification : nom, prénom, classe et date sont repris de l'accueil (identite-pdf.js).
@@ -26,6 +27,7 @@ const MAX_COLONNES_PAR_TABLEAU = 9;   // au-delà, le tableau est découpé en b
 const MAX_LIGNES = 400;               // lignes imprimées par feuille (avec mention si tronqué)
 const MAX_FORMULES = 250;
 const MAX_COMMENTAIRES = 100;
+const CLE_COMMENTAIRE = 'mermoz_tableur_commentaire';
 
 /* ==========================================================
    LECTURE DU CLASSEUR
@@ -225,8 +227,25 @@ function sectionFormules(feuille, snap) {
   return sections;
 }
 
+function sectionCommentaireEleve() {
+  const texte = (document.getElementById('commentaireEleve')?.value || '').trim();
+  return texte ? [{ titre: 'Commentaire de l’élève sur sa production', texte, fluide: true }] : [];
+}
+
+// Le commentaire est conservé dans le navigateur, comme le classeur ; « Nouveau » l'efface.
+function suivreCommentaire() {
+  const zone = document.getElementById('commentaireEleve');
+  if (!zone) return;
+  try { zone.value = localStorage.getItem(CLE_COMMENTAIRE) || ''; } catch (err) { /* stockage indisponible */ }
+  const enregistrer = () => {
+    try { localStorage.setItem(CLE_COMMENTAIRE, zone.value); } catch (err) { /* stockage indisponible */ }
+  };
+  zone.addEventListener('input', enregistrer);
+  T.on('nouveau', () => { zone.value = ''; enregistrer(); });
+}
+
 // Ordre du document : tous les tableaux, puis tous les graphiques, puis les
-// objets insérés et commentaires, et enfin les formules saisies.
+// objets insérés et commentaires, les formules saisies et le commentaire de l'élève.
 function construireSections() {
   let ins = null;
   try { ins = (T.instantane() || {}).insertion || null; } catch (err) { ins = null; }
@@ -242,7 +261,7 @@ function construireSections() {
     objets.push(...sectionsInsertion(feuille, snap, ins));
     formules.push(...sectionFormules(feuille, snap));
   });
-  return [...tableaux, ...graphiques, ...objets, ...formules];
+  return [...tableaux, ...graphiques, ...objets, ...formules, ...sectionCommentaireEleve()];
 }
 
 /* ==========================================================
@@ -333,6 +352,7 @@ function creerBarre() {
 function demarrer() {
   if (!T) { console.warn('[tableur-pdf] window.Tableur introuvable'); return; }
   if (document.getElementById('btnImprimerPdf')) return;
+  suivreCommentaire();
 
   const style = document.createElement('style');
   style.id = 'tab-pdf-style';
