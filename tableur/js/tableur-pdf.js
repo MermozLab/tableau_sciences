@@ -10,7 +10,7 @@
  *   - les graphiques (rendus en image) ;
  *   - les objets insérés : images, zones de texte, formes, équations, SmartArt, Text Art ;
  *   - les commentaires de cellules ;
- *   - le commentaire rédigé par l'élève sur sa production (zone sous le tableur) ;
+ *   - le chapitre choisi et le commentaire rédigé par l'élève (zone sous le tableur) ;
  *   - la liste des formules saisies (cellule, formule, résultat).
  *
  * Identification : nom, prénom, classe et date sont repris de l'accueil (identite-pdf.js).
@@ -241,7 +241,7 @@ function suivreCommentaire() {
     try { localStorage.setItem(CLE_COMMENTAIRE, zone.value); } catch (err) { /* stockage indisponible */ }
   };
   zone.addEventListener('input', enregistrer);
-  T.on('nouveau', () => { zone.value = ''; enregistrer(); });
+  T.on('nouveau', () => { zone.value = ''; enregistrer(); window.MermozChapitre?.effacer(); });
 }
 
 // Ordre du document : tous les tableaux, puis tous les graphiques, puis les
@@ -392,6 +392,8 @@ function demarrer() {
         window.alert('Rien à imprimer : le classeur est vide.');
         return;
       }
+      const chapitre = window.MermozChapitre?.section();
+      if (chapitre) sections.unshift(chapitre);
 
       await genererCompteRendu({
         marque: 'mathilab',
