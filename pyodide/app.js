@@ -119,6 +119,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (output) {
             output.textContent = "Console effacée.";
         }
+        const commentaire = document.getElementById("commentaireEleve");
+        if (commentaire) commentaire.value = "";
     }
 
     if (clearButton) {
@@ -908,6 +910,15 @@ json.dumps(_images)
                     echelle: 0.8
                 });
             });
+
+            const commentaire = (document.getElementById("commentaireEleve")?.value || "").trim();
+            if (commentaire) {
+                sections.push({
+                    titre: "Commentaire de l’élève sur sa production",
+                    texte: commentaire,
+                    fluide: true
+                });
+            }
 
             await genererCompteRendu({
                 marque: "pylab",

@@ -1636,6 +1636,48 @@ body {
   background: #f8fcff;
 }
 
+/* Commentaire libre de l'élève */
+.commentaire-eleve {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-top: 18px;
+}
+
+.commentaire-eleve label {
+  color: #243b73;
+
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+.commentaire-eleve textarea {
+  width: 100%;
+  min-height: 96px;
+
+  padding: 10px 12px;
+
+  resize: vertical;
+
+  color: #172033;
+
+  font: inherit;
+  font-size: 0.95rem;
+
+  border: 1px solid #c3d3ec;
+  border-radius: 8px;
+
+  background: #ffffff;
+}
+
+.commentaire-eleve textarea:focus {
+  outline: 3px solid #1e90ff;
+  outline-offset: 1px;
+
+  background: #f8fcff;
+}
+
 /* Bouton « Valider l'impression » sous les champs d'identification */
 .identity-actions {
   display: flex;
