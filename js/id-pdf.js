@@ -15,6 +15,27 @@ export function datePourNomFichier(date = new Date()) {
 }
 
 /**
+ * Assemble les éléments d'un nom de fichier PDF avec « _ » (ex. MermozLab_DUPONT_Jean).
+ * Import historique de js/compte-rendu.js, js/impression-identifiee.js et
+ * techlab/js/progression-pole-mlds.js : s'il manque, ces modules ne se chargent
+ * plus et, avec eux, tous les contrôleurs de TP (menu « filière » inactif).
+ * @param {Array<string>} elements  morceaux du nom (les vides sont ignorés)
+ * @returns {string} nom sans accents, espaces ni caractères interdits
+ */
+export function nomFichierPdf(elements = []) {
+  const nettoyer = (t) => String(t)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .trim().replace(/\s+/g, '_');
+  const nom = (Array.isArray(elements) ? elements : [elements])
+    .filter((e) => e !== null && e !== undefined && String(e).trim() !== '')
+    .map(nettoyer)
+    .filter(Boolean)
+    .join('_');
+  return nom || 'MermozLab';
+}
+
+/**
  * Marque le contenu qui va être imprimé en PDF.
  * @param {Document}    doc     document imprimé (document, ou iframe.contentDocument)
  * @param {string}      titre   titre du compte rendu (conservé pour compatibilité ;
