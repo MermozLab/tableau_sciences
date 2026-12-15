@@ -7,6 +7,10 @@
    ========================================================================== */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { lignesDepuisPdf, analyserLignes, retirerIdPdf, OUTILS } from "./analyse-parser.js";
+import {
+  ONGLET_PRODUCTIONS, LIBELLE_PRODUCTIONS, evaluerRealisation, evaluerCommentaireLocal, chargeProduction,
+  appliquerCotationsProduction, commentaireProduction, chapitreValide
+} from "./analyse-productions.js";
 import { ajouterRubriques, appliquerControles, recalculerAuto, evaluerRubriquesPhysique, questionsReelles, estRubrique } from "./analyse-rubriques.js";
 
 const SUPABASE_URL = "https://obsqakmhtvfuwnoxoksr.supabase.co";
@@ -132,8 +136,17 @@ function nouvelleCopie(r, nomFichier, emp) {
     questions: r.questions.map(q => ({ ...q, cotation: null, cotationIA: null, signal: false, justification: "" })),
     commentaireProf: "", commentaireNote: "", analysePar: "", valide: false, etat: "lue", occupe: false
   };
-  if (c.outil) c.suggestion = suggererRattachement(c);   // PyLab / GéoGébra / NumWorks : une seule réalisation à coter
-  else ajouterRubriques(c);   // matériel, valeurs de la manipulation (physique) et auto-évaluation (toutes matières)
+  if (c.outil) {          // Tableur / PyLab / NumWorks / GéoGébra : une production à valoriser dans le chapitre
+    c.chapitreEleve = r.chapitreEleve || "";
+    const choisi = chapitreValide(c.chapitreEleve, CHAPITRES());
+    if (choisi) { c.chapitre = choisi; c.onglet = ONGLET_PRODUCTIONS; appliquerRattachement(c); }   // rattachement direct : l'élève a choisi son chapitre
+    else {
+      c.suggestion = suggererRattachement(c);
+      if (c.outil !== "geogebra") c.avertissements.push(c.chapitreEleve
+        ? `Chapitre « ${c.chapitreEleve} » choisi par l’élève : introuvable dans la configuration, à choisir ci-dessous.`
+        : "L’élève n’a pas choisi de chapitre dans son compte rendu : à choisir ci-dessous.");
+    }
+  } else ajouterRubriques(c);   // matériel, valeurs de la manipulation (physique) et auto-évaluation (toutes matières)
   return c;
 }
 
@@ -150,10 +163,11 @@ const libelleOutil = c => OUTILS[c.outil] || "Réalisation";
 function appliquerRattachement(c) {
   const chap = chapitreDe(c);
   if (!chap) { c.domaine = ""; c.codeTd = ""; c.titre = libelleOutil(c); return; }
-  const o = chap.onglets.find(x => x[0] === c.onglet);
+  const prod = c.onglet === ONGLET_PRODUCTIONS;
+  const o = prod ? null : chap.onglets.find(x => x[0] === c.onglet);
   c.domaine = domaineAffiche(chap);
   c.codeTd = chap.filtre.code_td;
-  c.titre = `${c.codeTd} — ${libelleOutil(c)}${o ? " · " + o[1] : ""}`;
+  c.titre = `${c.codeTd} — ${libelleOutil(c)}${prod ? " · Valorisation" : o ? " · " + o[1] : ""}`;
 }
 
 /* Suggestions prudentes (jamais appliquées sans clic) : mots-clés du programme ou types d'objets GéoGébra. */
@@ -168,7 +182,8 @@ const SUGGESTIONS = {
     [/vecteur/i, "G03", "construire-vecteurs", "vecteurs"],
     [/pyramide|cube|prisme|cylindre|c[ôo]ne|sph[èe]re|plan/i, "G02", "representer-solide", "solide"]
   ],
-  numworks: []
+  numworks: [],
+  tableur: []
 };
 function suggererRattachement(c) {
   const d = c.outilDonnees || {};
@@ -180,28 +195,66 @@ function suggererRattachement(c) {
   return null;
 }
 
-/** Cotation automatique prudente (modifiable) : programme exécuté / figure construite ; la capture NumWorks reste à coter à la main. */
-function analyserOutil(c) {
-  const q = c.questions[0], d = c.outilDonnees;
-  if (!d) { message($("#msg-depot"), "Cette copie a été rouverte depuis la base : redéposez le PDF pour relancer l’analyse, ou cotez-la à la main.", "info"); return "locale"; }
-  let cot = null, j = "";
-  if (c.outil === "pylab") {
-    if (!String(d.programme || "").trim()) { cot = 0; j = "Programme vide."; }
-    else if (String(d.console || "").trim() || d.graphique) { cot = 2; j = "Programme exécuté : un résultat s’affiche dans la console ou un graphique est produit. À vérifier avec la consigne."; }
-    else { cot = 1; j = "Programme saisi, mais aucun résultat visible (console vide, pas de graphique)."; }
-  } else if (c.outil === "geogebra") {
-    const n = (d.objets || []).length;
-    if (!n) { cot = 0; j = "Aucun objet construit."; }
-    else if (d.figure) { cot = 2; j = `Figure et construction présentes (${n} objet${n > 1 ? "s" : ""}). À vérifier avec la consigne.`; }
-    else { cot = 1; j = "Construction listée mais figure absente."; }
-  } else {
-    j = "Capture d’écran : à coter par l’enseignant (l’image n’est pas lue automatiquement).";
+/** Analyse d'une production (Tableur, PyLab, NumWorks, GéoGébra) :
+ *  Q1 réalisation = lecture du PDF (contrôle local) ; Q2 démarche et Q3 conclusion = IA d'après le commentaire libre
+ *  de l'élève, avec pré-analyse locale en secours. Tout reste modifiable. */
+async function analyserOutil(c, { lot = false, attenteQuota = false } = {}) {
+  const msg = $("#msg-depot");
+  const q1 = c.questions.find(q => q.code === "Q1");
+  const q2 = c.questions.find(q => q.code === "Q2"), q3 = c.questions.find(q => q.code === "Q3");
+
+  // Q1 : réalisation (impossible si la copie a été rouverte depuis la base : le PDF n'est plus là)
+  if (c.outilDonnees && q1) {
+    const r = evaluerRealisation(c.outil, c.outilDonnees);
+    q1.cotation = q1.cotationIA = r.cotation; q1.justification = r.justification; q1.signal = false;
+    q1.facultatif = r.cotation === null;           // capture NumWorks : ne compte que si l'enseignant la cote
+  } else if (!c.outilDonnees) {
+    message(msg, "Copie rouverte depuis la base : la réalisation n’est plus lisible (redéposez le PDF pour la recoter) ; la démarche et la conclusion sont recotées.", "info");
   }
-  q.cotation = q.cotationIA = cot; q.justification = j; q.signal = false;
-  c.analysePar = "contrôle automatique (réalisation)";
+
+  // Pas de commentaire (ou GéoGébra sans zone de commentaire) : rien à demander à l'IA
+  if (!q2 || !q3) { finirOutil(c, "contrôle automatique (réalisation)"); return "locale"; }
+  const chap = chapitreDe(c);
+  const texte = String(q2.reponse || "").trim();
+  if (!texte) {
+    appliquerCotationsProduction(c, evaluerCommentaireLocal("", chap?.titre), "locale");
+    c.analysePar = "contrôle automatique (aucun commentaire de l’élève)";
+    finirOutil(c, c.analysePar); return "locale";
+  }
+
+  c.occupe = true; afficherCarte(c);
+  const charge = chargeProduction(c, chap, libelleOutil(c));
+  try {
+    const data = await appelerAvecReprises(charge, { attenteQuota, msg });
+    const parCode = new Map((data.questions || []).map(x => [x.code, x]));
+    const d = parCode.get("Q2"), k = parCode.get("Q3");
+    if (!d || !k) throw new Error("réponse de l’IA incomplète (démarche ou conclusion absente)");
+    c.analysePar = data.modele || "IA";
+    appliquerCotationsProduction(c, {
+      demarche: { cotation: d.cotation, justification: d.justification, signal: d.signal_ia },
+      conclusion: { cotation: k.cotation, justification: k.justification, signal: k.signal_ia }
+    }, "ia");
+    compterAnalyse(data.fournisseur);
+    const note = noteCopie(c);
+    c.commentaireNote = data.commentaire_note || commentaireProduction(c, note);
+    if (!lot) message(msg, `Analyse IA terminée pour ${c.prenom} ${c.nom} (${c.analysePar}).`, "ok");
+    c.etat = "analysée"; c.valide = false; c.occupe = false; afficherCarte(c);
+    return "ia";
+  } catch (err) {
+    if (err.quota && lot) { c.occupe = false; afficherCarte(c); return "quota"; }
+    derniereErreurIA = err.message;
+    appliquerCotationsProduction(c, evaluerCommentaireLocal(texte, chap?.titre), "locale");
+    c.commentaireNote = commentaireProduction(c, noteCopie(c));
+    if (!lot) message(msg, `Module IA indisponible (${err.message}) : pré-analyse locale appliquée à ${c.prenom} ${c.nom}, à vérifier.`, "erreur");
+    finirOutil(c, c.analysePar); return "locale";
+  }
+}
+
+function finirOutil(c, analysePar) {
+  c.analysePar = analysePar;
+  if (!c.commentaireNote) c.commentaireNote = commentaireProduction(c, noteCopie(c));
   c.etat = "analysée"; c.valide = false; c.occupe = false;
   afficherCarte(c);
-  return "locale";
 }
 
 function blocRattachement(c) {
@@ -211,15 +264,19 @@ function blocRattachement(c) {
   const optChap = `<option value="">— choisir le chapitre —</option>` + groupes.map(g =>
     `<optgroup label="${esc(g)}">${cfg.chapitres.filter(x => x.groupe === g).map(x => `<option value="${esc(x.id)}" ${c.chapitre === x.id ? "selected" : ""}>${esc(x.id)} — ${esc(x.titre)}</option>`).join("")}</optgroup>`).join("");
   const chap = chapitreDe(c);
-  const optOnglet = `<option value="">— choisir l’onglet —</option>` + (chap ? chap.onglets.map(([id, lib]) => `<option value="${esc(id)}" ${c.onglet === id ? "selected" : ""}>${esc(lib)}</option>`).join("") : "");
+  const optOnglet = `<option value="">— choisir —</option>` + (chap
+    ? `<option value="${ONGLET_PRODUCTIONS}" ${c.onglet === ONGLET_PRODUCTIONS ? "selected" : ""}>★ ${esc(LIBELLE_PRODUCTIONS)}</option>`
+      + chap.onglets.map(([id, lib]) => `<option value="${esc(id)}" ${c.onglet === id ? "selected" : ""}>${esc(lib)}</option>`).join("") : "");
   const optComp = Object.entries(NOM_COMP).map(([k, v]) => `<option value="${k}" ${c.questions[0]?.competence === k ? "selected" : ""}>${k} — ${esc(v)}</option>`).join("");
   const sug = c.suggestion && !(c.chapitre === c.suggestion.chapitre && c.onglet === c.suggestion.onglet)
     ? `<p class="aide">Suggestion (${esc(c.suggestion.motif)}) : ${esc(c.suggestion.chapitre)}, onglet « ${esc((cfg.chapitres.find(x => x.id === c.suggestion.chapitre).onglets.find(x => x[0] === c.suggestion.onglet) || [])[1] || "")} ». <button type="button" class="btn btn-discret" data-rattach="suggestion">Appliquer</button></p>` : "";
   return `<div class="contexte rattachement">
-    <p><strong>${esc(libelleOutil(c))}</strong> — choisissez le chapitre et l’onglet auxquels rattacher cette réalisation : elle apparaîtra dans « Moyenne par chapitre ».</p>
+    <p><strong>${esc(libelleOutil(c))}</strong> — ${c.chapitreEleve && c.chapitre === c.chapitreEleve
+      ? `chapitre choisi par l’élève : <strong>${esc(c.chapitre)}</strong>. Cette production valorise l’élève dans « Moyenne par chapitre » (composante « Productions » : retenue si elle ne fait pas baisser la moyenne).`
+      : `choisissez le chapitre auquel rattacher cette production : elle apparaîtra dans « Moyenne par chapitre » (par défaut dans la composante « Productions », ou dans l’onglet choisi).`}</p>
     <div class="grille-meta">
       <div><label for="c${c.uid}-chap">Chapitre</label><select id="c${c.uid}-chap" data-rattach="chapitre">${optChap}</select></div>
-      <div><label for="c${c.uid}-ong">Onglet</label><select id="c${c.uid}-ong" data-rattach="onglet" ${chap ? "" : "disabled"}>${optOnglet}</select></div>
+      <div><label for="c${c.uid}-ong">Composante du chapitre</label><select id="c${c.uid}-ong" data-rattach="onglet" ${chap ? "" : "disabled"}>${optOnglet}</select></div>
       <div><label for="c${c.uid}-comp">Compétence évaluée</label><select id="c${c.uid}-comp" data-rattach="competence">${optComp}</select></div>
     </div>${sug}</div>`;
 }
@@ -230,7 +287,7 @@ function blocRattachement(c) {
  *  une rubrique facultative restée vide (pas de grille pour ce TP) n'est pas comptée. */
 function elementsNotes(c) {
   const vide = q => q.cotation === null || q.cotation === undefined;
-  return c.questions.filter(q => !(q.code === "AUTO" && !integrerAuto) && !(q.rubrique && q.facultatif && vide(q)));
+  return c.questions.filter(q => !(q.code === "AUTO" && !integrerAuto) && !(q.facultatif && vide(q)));
 }
 
 function noteCopie(c) {
@@ -350,10 +407,30 @@ async function appelerIA(charge) {
 
 let derniereErreurIA = "";
 
+/** Appel IA avec reprise : quota « par minute » → on patiente ; cause durable → échec immédiat ; erreur passagère → un nouvel essai. */
+async function appelerAvecReprises(charge, { attenteQuota = false, msg = $("#msg-depot") } = {}) {
+  for (let essai = 1; ; essai++) {
+    try { return await appelerIA(charge); }
+    catch (err) {
+      if (err.quota) {
+        // Quota « par minute » : on patiente puis on réessaie ; quota journalier : on s’arrête.
+        if (attenteQuota && err.delai && err.delai <= ATTENTE_QUOTA_MAX_S && essai < TENTATIVES_QUOTA) {
+          message(msg, `Quota gratuit atteint : reprise automatique dans ${err.delai + 2} s…`, "info");
+          await attendre((err.delai + 2) * 1000); continue;
+        }
+        throw err;
+      }
+      // Inutile de réessayer si la cause est durable (accès refusé, fonction absente) : un seul nouvel essai sinon.
+      if (essai >= 2 || [400, 401, 403, 404].includes(err.statut)) throw err;
+      await attendre(3000);                      // erreur passagère
+    }
+  }
+}
+
 /** Une copie → IA. Retourne "ia" | "locale" | "quota" (quota seulement en mode lot). */
 async function analyserCopie(c, { lot = false, attenteQuota = false } = {}) {
   const msg = $("#msg-depot");
-  if (c.outil) return analyserOutil(c);           // PyLab / GéoGébra / NumWorks : contrôle local, sans appel IA
+  if (c.outil) return analyserOutil(c, { lot, attenteQuota });   // Tableur / PyLab / NumWorks / GéoGébra : réalisation lue dans le PDF, démarche et conclusion par IA
   c.occupe = true; afficherCarte(c);
   const charge = {
     domaine: c.domaine, titre: c.titre, niveau: c.niveau, filiere: c.filiere, contexte: c.contexte,
@@ -361,23 +438,7 @@ async function analyserCopie(c, { lot = false, attenteQuota = false } = {}) {
     questions: questionsReelles(c).map(q => ({ code: q.code, competence: q.competence, enonce: q.enonce, reponse: q.reponse }))
   };
   try {
-    let data;
-    for (let essai = 1; ; essai++) {
-      try { data = await appelerIA(charge); break; }
-      catch (err) {
-        if (err.quota) {
-          // Quota « par minute » : on patiente puis on réessaie ; quota journalier : on s’arrête.
-          if (attenteQuota && err.delai && err.delai <= ATTENTE_QUOTA_MAX_S && essai < TENTATIVES_QUOTA) {
-            message(msg, `Quota gratuit atteint : reprise automatique dans ${err.delai + 2} s…`, "info");
-            await attendre((err.delai + 2) * 1000); continue;
-          }
-          throw err;
-        }
-        // Inutile de réessayer si la cause est durable (accès refusé, fonction absente) : un seul nouvel essai sinon.
-        if (essai >= 2 || [400, 401, 403, 404].includes(err.statut)) throw err;
-        await attendre(3000);                      // erreur passagère
-      }
-    }
+    const data = await appelerAvecReprises(charge, { attenteQuota, msg });
     if (!Array.isArray(data?.questions)) throw new Error("réponse de l’IA incomplète (liste de questions absente)");
     const parCode = new Map(data.questions.map(x => [x.code, x]));
     questionsReelles(c).forEach(q => {
@@ -452,7 +513,7 @@ async function enregistrerCopie(c, { silencieux = false } = {}) {
   const note = noteCopie(c);
   if (!c.nom.trim() || !c.prenom.trim()) { message(msg, "Renseignez le nom et le prénom avant d’enregistrer.", "erreur"); return false; }
   if (!note) { message(msg, `${c.prenom} ${c.nom} : cotez chaque question (ou lancez l’analyse) avant d’enregistrer.`, "erreur"); return false; }
-  if (c.outil && (!c.chapitre || !c.onglet)) { message(msg, `${c.prenom} ${c.nom} : choisissez le chapitre et l’onglet de cette réalisation (${libelleOutil(c)}) avant d’enregistrer.`, "erreur"); return false; }
+  if (c.outil && (!c.chapitre || !c.onglet)) { message(msg, `${c.prenom} ${c.nom} : choisissez le chapitre de cette production (${libelleOutil(c)}) avant d’enregistrer.`, "erreur"); return false; }
   if (c.outil) appliquerRattachement(c);
   c.occupe = true; afficherCarte(c);
   const ligne = {
@@ -477,7 +538,7 @@ async function enregistrerCopie(c, { silencieux = false } = {}) {
     }
     const { error: e1 } = await sb.from("notation_reponses").delete().eq("copie_id", id);
     if (e1) throw e1;
-    const reps = c.questions.filter(q => !(q.rubrique && (q.cotation === null || q.cotation === undefined))).map((q, i) => ({
+    const reps = c.questions.filter(q => !(q.facultatif && (q.cotation === null || q.cotation === undefined))).map((q, i) => ({
       copie_id: id, code: q.code, ordre: i + 1, competence: q.competence || null, enonce: q.enonce, reponse: q.reponse,
       cotation_ia: q.cotationIA ?? q.cotation, cotation_prof: q.cotationIA !== null && q.cotationIA !== undefined && q.cotation !== q.cotationIA ? q.cotation : null,
       signal_ia: !!q.signal, justification: q.justification || null
@@ -674,9 +735,7 @@ function changerRattachement(el) {
   const k = el.dataset.rattach;
   if (k === "suggestion" && c.suggestion) { c.chapitre = c.suggestion.chapitre; c.onglet = c.suggestion.onglet; }
   else if (k === "chapitre") {
-    c.chapitre = el.value; c.onglet = "";
-    const ch = chapitreDe(c);
-    if (ch && ch.onglets.length === 1) c.onglet = ch.onglets[0][0];
+    c.chapitre = el.value; c.onglet = c.chapitre ? ONGLET_PRODUCTIONS : "";
   } else if (k === "onglet") c.onglet = el.value;
   else if (k === "competence" && c.questions[0]) c.questions[0].competence = el.value;
   appliquerRattachement(c);
@@ -743,7 +802,7 @@ async function ouvrirEnregistree(id) {
       sb.from("notation_reponses").select("*").eq("copie_id", id).order("ordre")
     ]);
     if (error || e2) { message($("#msg-base"), `Lecture impossible : ${(error || e2).message}`, "erreur"); return; }
-    const outil = (/^Outil\s*:\s*(pylab|geogebra|numworks)\b/i.exec(r.contexte_pro || "") || [])[1]?.toLowerCase() || "";
+    const outil = (/^Outil\s*:\s*(tableur|pylab|geogebra|numworks)\b/i.exec(r.contexte_pro || "") || [])[1]?.toLowerCase() || "";
     let aff = null;
     if (outil) { const { data } = await sb.from("notation_affectations").select("chapitre,composante").eq("copie_id", id).maybeSingle(); aff = data; }
     copies.push({

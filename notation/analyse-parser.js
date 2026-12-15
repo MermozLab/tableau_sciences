@@ -126,6 +126,7 @@ function depuisNomFichier(nom) {
    Pas de questions Q1…Qn : une seule réalisation à coter (compétence « Réaliser » par défaut),
    à rattacher à un chapitre et à un onglet dans l'analyse. */
 export const OUTILS = {
+  tableur: "Réalisation sous tableur",
   pylab: "Programme Python (PyLab)",
   geogebra: "Réalisation GéoGébra",
   numworks: "Écran de la calculatrice NumWorks"
@@ -133,21 +134,54 @@ export const OUTILS = {
 
 function detecterOutil(L) {
   const t = L.map(l => l.texte).join("\n");
+  if (/R[ée]alisation sous tableur/i.test(t)) return "tableur";
   if (/PYTHON\s*[—–-]\s*PROGRAMME/i.test(t) || (/^PyLab\b/im.test(t) && /[ÉE]diteur Python/i.test(t))) return "pylab";
   if (/G[ÉE]OG[ÉE]BRA/i.test(t) && /R[ée]alisation sous/i.test(t)) return "geogebra";
   if (/NUMWORKS/i.test(t) && /[ÉE]cran de la calculatrice/i.test(t)) return "numworks";
   return "";
 }
 
+/* Chapitre choisi par l'élève dans le menu déroulant du compte rendu (Tableur, PyLab, NumWorks) :
+   rubrique « Chapitre » dont la valeur est « A03 — Étudier des fonctions ». Renvoie l'identifiant (« A03 »). */
+function lireChapitreEleve(lignes) {
+  const i = lignes.findIndex(l => /^Chapitre$/i.test(l.texte));
+  if (i < 0) return "";
+  for (const l of lignes.slice(i + 1, i + 4)) {
+    const m = /(?:^|\s)((?:AL|[ACGSEMOT])\d{1,2})\s*[—–-]\s*\S/.exec(l.texte);
+    if (m) return m[1].toUpperCase();
+  }
+  return "";
+}
+
+/* Questions cotées d'une production : la réalisation (lue dans le PDF) puis, si l'élève les a écrites,
+   la démarche et la conclusion (zone de commentaire libre). Même barème 0 / 1 / 2 que les autres copies. */
+export const ENONCES_PRODUCTION = {
+  demarche: "Démarche : l’élève explique ce qu’il a fait et pourquoi (étapes, outil, formules ou instructions utilisées).",
+  conclusion: "Conclusion : l’élève interprète le résultat obtenu et répond à la question posée par le chapitre."
+};
+
+function questionsProduction(outil, reponseRealisation, commentaire) {
+  const com = String(commentaire || "").trim();
+  const q1 = { code: "Q1", numero: 1, sujet: "", competence: "REA", enonce: `Réalisation — ${OUTILS[outil]}`, reponse: reponseRealisation };
+  if (outil === "geogebra" && !com) return [q1];      // le compte rendu GéoGébra n'a pas (encore) de zone de commentaire
+  return [
+    q1,
+    { code: "Q2", numero: 2, sujet: "", competence: "ANA", enonce: ENONCES_PRODUCTION.demarche, reponse: com },
+    { code: "Q3", numero: 3, sujet: "", competence: "VAL", enonce: ENONCES_PRODUCTION.conclusion, reponse: com }
+  ];
+}
+
 function lireOutil(outil, lignesOutil, res) {
   // Commentaire libre de l'élève (fin du compte rendu) : isolé pour ne pas se mêler à la console.
   const iCom = lignesOutil.findIndex(l => /^Commentaire de l.élève sur sa production/i.test(l.texte));
   const L = iCom >= 0 ? lignesOutil.slice(0, iCom) : lignesOutil;
-  const commentaire = iCom >= 0 ? lignesOutil.slice(iCom + 1).map(l => l.texte).join("\n") : "";
+  const commentaire = iCom >= 0 ? lignesOutil.slice(iCom + 1).map(l => l.texte).join("\n").trim() : "";
   const idx = re => L.findIndex(l => re.test(l.texte));
   res.outil = outil;
   res.titre = OUTILS[outil];
+  res.chapitreEleve = lireChapitreEleve(L);
   let reponse = "";
+  let resume = "";
   if (outil === "pylab") {
     const iProg = idx(/^[ÉE]diteur Python/i), iRes = idx(/^R[ée]sultat\s*[—–-]\s*Console/i), iGraph = idx(/^Graphique$/i);
     const finProg = iRes >= 0 ? iRes : iGraph >= 0 ? iGraph : L.length;
@@ -156,6 +190,7 @@ function lireOutil(outil, lignesOutil, res) {
     const consVide = !cons.length || cons.every(x => /^\(console vide\)$/i.test(x));
     res.outilDonnees = { programme: prog.join("\n"), console: consVide ? "" : cons.join("\n"), graphique: iGraph >= 0 };
     reponse = `Programme :\n${prog.join("\n") || "(vide)"}\n\nConsole : ${consVide ? "(vide)" : "\n" + cons.join("\n")}\n\nGraphique : ${iGraph >= 0 ? "oui" : "non"}`;
+    resume = `Programme Python de ${prog.length} ligne(s)${consVide ? ", console vide" : ", résultat affiché dans la console"}${iGraph >= 0 ? ", graphique produit" : ""}.`;
   } else if (outil === "geogebra") {
     const iCons = idx(/^Construction$/i);
     const objets = [];
@@ -168,13 +203,35 @@ function lireOutil(outil, lignesOutil, res) {
     res.outilDonnees = { figure: idx(/^Figure$/i) >= 0, objets };
     reponse = `Figure : ${res.outilDonnees.figure ? "oui" : "non"}\nConstruction (${objets.length} objet${objets.length > 1 ? "s" : ""}) :\n` +
       (objets.map(o => `${o.objet} — ${o.type} — ${o.definition} — ${o.valeur}`).join("\n") || "(aucun objet)");
+    resume = `Figure GéoGébra de ${objets.length} objet(s) construit(s)${res.outilDonnees.figure ? ", figure présente" : ""}.`;
+  } else if (outil === "tableur") {
+    // Sections du PDF : « Feuille « … » » (tableaux), « Graphique n », « Objets insérés », « Formules saisies »
+    const iForm = idx(/^Formules saisies/i);
+    const formules = [];
+    if (iForm >= 0) {
+      for (const l of L.slice(iForm + 1)) {
+        if (/^(Cellule|…)/.test(l.texte)) continue;
+        if (l.cellules.length >= 3) formules.push({ cellule: l.cellules[0], formule: l.cellules[1], resultat: l.cellules[2] });
+      }
+    }
+    const feuilles = L.filter(l => /^Feuille\s*«/i.test(l.texte)).length;
+    const graphiques = L.filter(l => /^Graphique\s+\d+/i.test(l.texte)).length;
+    const objets = idx(/^Objets insérés/i) >= 0;
+    res.outilDonnees = { feuilles, formules, graphiques, objets };
+    reponse = `Tableaux : ${feuilles}\nFormules saisies : ${formules.length}\n` +
+      (formules.slice(0, 15).map(f => `${f.cellule} : ${f.formule} → ${f.resultat}`).join("\n") || "(aucune formule)") +
+      `\nGraphiques : ${graphiques}${objets ? "\nObjets insérés : oui" : ""}`;
+    resume = `Classeur de ${feuilles} tableau(x), ${formules.length} formule(s), ${graphiques} graphique(s).`;
   } else {
     res.outilDonnees = {};
     reponse = "(capture d’écran de la calculatrice : à consulter dans le PDF)";
-    res.avertissements.push("Capture d’écran NumWorks : le contenu de l’image n’est pas lu automatiquement, cotez-la vous-même.");
+    resume = "Capture d’écran de la calculatrice NumWorks (image non lue automatiquement).";
+    res.avertissements.push("Capture d’écran NumWorks : le contenu de l’image n’est pas lu automatiquement ; la réalisation reste à coter vous-même (la démarche et la conclusion de l’élève sont cotées).");
   }
-  if (commentaire) reponse += `\n\nCommentaire de l’élève : ${commentaire}`;
-  res.questions = [{ code: "Q1", numero: 1, sujet: "", competence: "REA", enonce: OUTILS[outil], reponse }];
+  res.outilDonnees.commentaire = commentaire;
+  res.outilDonnees.resume = resume;
+  if (commentaire) res.avertissements = res.avertissements.filter(a => !/Aucune question détectée/.test(a));
+  res.questions = questionsProduction(outil, reponse, commentaire);
 }
 
 export function analyserLignes(lignes, nomFichier = "") {
