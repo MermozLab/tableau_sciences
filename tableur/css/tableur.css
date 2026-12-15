@@ -158,6 +158,27 @@ main {
 
 .commentaire-eleve label { font-size: 13px; font-weight: bold; }
 
+.choix-chapitre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.choix-chapitre select {
+  flex: 1;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--texte);
+  background: var(--blanc);
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+}
+
 .commentaire-eleve textarea {
     width: 100%;
     min-height: 56px;
