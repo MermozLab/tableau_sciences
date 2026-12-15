@@ -504,6 +504,10 @@
 
 <!-- ============ Commentaire de l'élève (imprimé dans le PDF) ============ -->
 <section class="commentaire-eleve">
+    <div class="choix-chapitre">
+        <label for="chapitre-eleve">Chapitre</label>
+        <select id="chapitre-eleve" data-memoire="mermoz_tableur_chapitre"><option value="">— choisir le chapitre —</option></select>
+    </div>
     <label for="commentaireEleve">Mon commentaire sur ma production</label>
     <textarea id="commentaireEleve" rows="3" maxlength="3000" placeholder="Explique ta démarche, ce que montrent ton tableau et ton graphique, ta conclusion…"></textarea>
 </section>
@@ -622,6 +626,7 @@
 <script src="js/stats.js"></script>
 <script src="js/accueil.js"></script>
 <script src="js/affichage.js"></script>
+<script src="../js/choix-chapitre.js"></script>
 <script type="module" src="js/tableur-pdf.js"></script>
 <script>window.Tableur.demarrer();</script>
 </body>
