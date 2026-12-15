@@ -7,25 +7,18 @@ export function genererIdPdf() {
   return Array.from(octets, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * Nom de fichier PDF : éléments joints par « _ », sans accents ni caractères
- * spéciaux. Ex. ['MermozLab', 'DUPONT', 'Élodie'] → « MermozLab_DUPONT_Elodie ».
- * (l'identifiant « _id=xxxxxxxx » est ajouté ensuite par marquerPdf).
- */
-export function nomFichierPdf(elements) {
-  return elements
-    .filter(Boolean)
-    .join('_')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+/** Date d'impression au format JJMMAAAA (ex. 15122026), heure locale du poste. */
+export function datePourNomFichier(date = new Date()) {
+  const jj = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  return `${jj}${mm}${date.getFullYear()}`;
 }
 
 /**
  * Marque le contenu qui va être imprimé en PDF.
  * @param {Document}    doc     document imprimé (document, ou iframe.contentDocument)
- * @param {string}      titre   titre du compte rendu (ex. "CR-E01-Puissance")
+ * @param {string}      titre   titre du compte rendu (conservé pour compatibilité ;
+ *                              n'entre plus dans le nom de fichier, anti-triche)
  * @param {HTMLElement} parent  élément qui reste visible à l'impression
  *                              (ex. #cr-print-container) ; par défaut doc.body
  * @returns {string} l'identifiant, au format "id=a3f9c2e1"
@@ -34,6 +27,7 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   const id = 'id=' + genererIdPdf();
 
   // 1. Pied de page visible : un élément fixe est répété sur chaque page imprimée
+  //    (l'identifiant reste imprimé sur le PDF, même s'il n'est plus dans le nom du fichier)
   if (!doc.getElementById('id-pdf-style')) {
     const style = doc.createElement('style');
     style.id = 'id-pdf-style';
@@ -58,8 +52,9 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   pied.textContent = id;
 
   // 2. Titre du PDF (métadonnée) et nom de fichier proposé :
-  //    le navigateur reprend le titre de la page à l'impression
-  const titreComplet = `${titre}_${id}`;
+  //    le navigateur reprend le titre de la page à l'impression.
+  //    Format anti-triche : MermozLab_anti-triche_JJMMAAAA (sans nom d'élève ni id).
+  const titreComplet = `MermozLab_anti-triche_${datePourNomFichier()}`;
   const poserTitre = (d, w) => {
     const ancien = d.title;
     d.title = titreComplet;
@@ -67,20 +62,6 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   };
   poserTitre(doc, doc.defaultView || window);
   if (doc !== document) poserTitre(document, window);   // cas de l'iframe
-
-  // Les TD/TP sont affichés dans des iframes imbriquées (page d'accueil Mermoz Lab →
-  // hub du domaine → TD) : selon le navigateur, le nom de fichier proposé est le titre
-  // de la page de plus haut niveau (« Mermoz Lab » → Mermoz_Lab.pdf). On pose donc aussi
-  // le titre sur chaque page parente de même origine ; il est restauré après l'impression.
-  try {
-    let fenetre = window;
-    while (fenetre.parent && fenetre.parent !== fenetre) {
-      fenetre = fenetre.parent;
-      poserTitre(fenetre.document, fenetre);   // lève une exception si autre origine
-    }
-  } catch (err) {
-    /* page parente d'une autre origine : on s'arrête là */
-  }
 
   return id;
 }
