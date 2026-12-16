@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script src="js/garde.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vérifier un PDF — TechLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="css/techlab.css">
+  <style>
+    #depot { display:block; padding:32px 16px; text-align:center; cursor:pointer; color:var(--texte);
+      background:var(--carte); border:2px dashed var(--domaine-accent); border-radius:var(--rayon); }
+    #depot.survol { background:#e9f1fb; }
+    #depot:focus-within { outline:3px solid var(--bleu-clair); outline-offset:3px; }
+    #fichier { position:absolute; opacity:0; width:1px; height:1px; }
+    .carte-verif { margin-top:20px; padding:16px 18px; background:var(--carte); border:1px solid var(--bord); border-radius:var(--rayon); }
+    .verdict { font-size:1.25rem; font-weight:bold; margin:0 0 8px; }
+    .verdict.ok { color:var(--ok); } .verdict.doute { color:#8a5a00; } .verdict.ko { color:var(--erreur); }
+    .carte-verif table { border-collapse:collapse; width:100%; font-size:.92rem; }
+    .carte-verif th { text-align:left; width:38%; color:var(--texte-doux); padding:4px 8px 4px 0; vertical-align:top; }
+    .carte-verif td { padding:4px 0; word-break:break-word; }
+    .carte-verif code { font-family:monospace; background:#e9f1fb; padding:1px 5px; border-radius:4px; }
+  </style>
+</head>
+<body class="outil">
+  <header class="entete">
+    <a class="logo" href="index.html" aria-label="TechLab, accueil">
+      <span class="logo-icone"><i class="fas fa-screwdriver-wrench" aria-hidden="true"></i></span>
+      <span class="logo-texte"><span class="tech">Tech</span><span class="lab">Lab</span></span>
+    </a>
+    <a class="retour" href="index.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Accueil TechLab</a>
+  </header>
+  <main>
+    <h1><i class="fas fa-file-shield" aria-hidden="true"></i> Vérifier l’intégrité d’un PDF</h1>
+    <p class="sous-titre">Déposez le PDF d’un élève : la page compare son texte à l’empreinte enregistrée lors de l’impression (identifiant <code>id=xxxxxxxx</code> en pied de page) et signale toute modification. Le fichier reste sur votre poste. Réservé aux comptes enseignants.</p>
+
+    <label id="depot" for="fichier">
+      <strong>Déposer un PDF ici</strong> ou cliquer pour le choisir
+      <input id="fichier" type="file" accept="application/pdf,.pdf">
+    </label>
+    <div id="resultat" aria-live="polite"></div>
+  </main>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script type="module">
+import { jetons, hacher32, empreinteTexte } from '../js/integrite-pdf.js';
+
+const SUPABASE_URL = 'https://obsqakmhtvfuwnoxoksr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu';
+window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+const zone = document.getElementById('depot');
+const champ = document.getElementById('fichier');
+const sortie = document.getElementById('resultat');
+
+['dragover', 'dragenter'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('survol'); }));
+['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('survol'); }));
+zone.addEventListener('drop', ev => { if (ev.dataTransfer.files[0]) verifier(ev.dataTransfer.files[0]); });
+champ.addEventListener('change', () => { if (champ.files[0]) verifier(champ.files[0]); });
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function afficher(classe, titre, detail, lignes = []) {
+  sortie.innerHTML = `<section class="carte-verif"><p class="verdict ${classe}">${esc(titre)}</p>
+    <p>${esc(detail)}</p>
+    ${lignes.length ? '<table>' + lignes.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('') + '</table>' : ''}
+  </section>`;
+}
+
+async function lireTexte(fichier) {
+  const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    pages.push(c.items.map(it => it.str).join(' '));
+  }
+  let info = {};
+  try { info = (await pdf.getMetadata()).info || {}; } catch (e) { /* sans métadonnées */ }
+  return { texte: pages.join('\n'), pages: pdf.numPages, info };
+}
+
+async function chercher(id) {
+  const rep = await fetch(SUPABASE_URL + '/rest/v1/rpc/integrite_verifier', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+    body: JSON.stringify({ p_id: id })
+  });
+  if (!rep.ok) throw new Error('HTTP ' + rep.status);
+  return rep.json();
+}
+
+async function verifier(fichier) {
+  afficher('doute', 'Analyse en cours…', fichier.name);
+  try {
+    const { texte, pages, info } = await lireTexte(fichier);
+    const idPdf = /id\s*=\s*([0-9a-f]{8})/i.exec(texte)?.[1]?.toLowerCase();
+    const idNom = /id[_=]?([0-9a-f]{8})/i.exec(fichier.name)?.[1]?.toLowerCase();
+    const id = idPdf || idNom;
+    if (!id) return afficher('ko', 'Aucun identifiant trouvé', 'Ce PDF ne porte pas d’identifiant « id=xxxxxxxx » : il n’a pas été généré par Mermoz Lab, ou son pied de page a été retiré.');
+
+    const ligne = await chercher(id);
+    if (!ligne) return afficher('ko', 'PDF non enregistré', 'Aucune empreinte n’existe pour cet identifiant : PDF non généré par Mermoz Lab, ou impression faite hors ligne et jamais synchronisée.', [['Identifiant', `<code>${id}</code>`]]);
+
+    const emp = await empreinteTexte(texte);
+    const reg = ligne.mots;
+    let ajoutes = 0, manquants = 0;
+    const inconnus = new Set();
+    // mots du PDF dont le nombre dépasse celui enregistré
+    const compte = {};
+    const motsPdf = jetons(texte);
+    const hach = {};
+    for (const m of motsPdf) {
+      const k = hacher32(m);
+      hach[m] = k; compte[k] = (compte[k] || 0) + 1;
+    }
+    for (const k of Object.keys(compte)) {
+      const exces = compte[k] - (reg[k] || 0);
+      if (exces > 0) { ajoutes += exces; }
+    }
+    for (const k of Object.keys(reg)) manquants += Math.max(0, reg[k] - (compte[k] || 0));
+    for (const m of new Set(motsPdf)) { if ((compte[hach[m]] || 0) > (reg[hach[m]] || 0)) inconnus.add(m); }
+
+    const tol = Math.max(1, Math.round(ligne.nb_mots * 0.01));
+    const partiel = ligne.mode === 'partiel';
+    const exact = emp.sha256 === ligne.sha256;
+    let classe, titre, detail;
+    if (exact) {
+      classe = 'ok'; titre = '✔ Intègre'; detail = 'Le contenu du PDF est identique à celui enregistré lors de l’impression.';
+    } else if (ajoutes === 0 && partiel) {
+      classe = 'ok'; titre = '✔ Aucun texte ajouté ou modifié';
+      detail = 'Aucun mot n’a été ajouté. Ce type d’impression (page entière) ne permet pas d’exclure une suppression de texte.';
+    } else if (ajoutes + manquants <= tol) {
+      classe = 'doute'; titre = '⚠ Écart mineur : à contrôler visuellement';
+      detail = 'Quelques mots diffèrent ; cela peut venir de la lecture du PDF (césures, mise en page) ou d’une retouche.';
+    } else {
+      classe = 'ko'; titre = '✖ Contenu modifié';
+      detail = 'Le texte du PDF ne correspond pas à celui enregistré lors de l’impression.';
+    }
+    const lignes = [
+      ['Identifiant', `<code>${id}</code>${idPdf && idNom && idPdf !== idNom ? ' (≠ nom du fichier : <code>' + idNom + '</code>)' : ''}`],
+      ['Enregistré le', esc(new Date(ligne.cree_le).toLocaleString('fr-FR'))],
+      ['Module', esc(ligne.app || '—')],
+      ['Mode de contrôle', partiel ? 'ajouts uniquement (page entière)' : 'ajouts et suppressions (compte rendu)'],
+      ['Mots enregistrés / lus', `${ligne.nb_mots} / ${emp.nb}`],
+      ['Mots en trop · manquants', `${ajoutes} · ${manquants}`]
+    ];
+    if (inconnus.size) lignes.push(['Mots ajoutés ou modifiés', esc([...inconnus].slice(0, 30).join(', '))]);
+    lignes.push(['Logiciel producteur', esc([info.Creator, info.Producer].filter(Boolean).join(' / ') || '—')]);
+    if (info.ModDate && info.CreationDate && info.ModDate !== info.CreationDate)
+      lignes.push(['Dates PDF', 'création ≠ modification : le fichier a été réenregistré']);
+    afficher(classe, titre, detail, lignes);
+  } catch (err) {
+    afficher('ko', 'Vérification impossible', String(err.message || err));
+  }
+}
+</script>
+</body>
+</html>
