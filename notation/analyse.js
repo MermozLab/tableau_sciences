@@ -12,6 +12,7 @@ import {
   appliquerCotationsProduction, commentaireProduction, chapitreValide
 } from "./analyse-productions.js";
 import { ajouterRubriques, appliquerControles, recalculerAuto, evaluerRubriquesPhysique, questionsReelles, estRubrique } from "./analyse-rubriques.js";
+import { extraireIdCopie, idValide, identiteConnue, memeIdentite, chercherIdArchive, verifierApresEnregistrement, leverDoublon } from "./controle-id.js";
 
 const SUPABASE_URL = "https://obsqakmhtvfuwnoxoksr.supabase.co";
 const SUPABASE_CLE = "sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu"; // clé publique : la sécurité repose sur la RLS
@@ -100,7 +101,7 @@ async function traiterFichiers(fichiers) {
   const pdfs = fichiers.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
   if (!pdfs.length) { message(msg, "Aucun fichier PDF détecté.", "erreur"); return; }
   if (!window.pdfjsLib) { message(msg, "Le lecteur PDF n’a pas pu être chargé (connexion internet ?).", "erreur"); return; }
-  let ajoutes = 0, doublons = 0, echecs = [];
+  let ajoutes = 0, doublons = 0, echecs = [], alertesId = [];
   for (const [i, f] of pdfs.entries()) {
     message(msg, `Lecture de ${f.name} (${i + 1}/${pdfs.length})…`, "info");
     try {
@@ -111,7 +112,10 @@ async function traiterFichiers(fichiers) {
       const lignes = await lignesDepuisPdf(doc);
       if (!lignes.length) throw new Error("PDF sans texte lisible (scan ?)");
       const r = analyserLignes(lignes, f.name);
-      copies.push(nouvelleCopie(r, f.name, emp));
+      const nc = nouvelleCopie(r, f.name, emp);
+      copies.push(nc);
+      await controlerIdCopie(nc);          // id déjà archivé pour un autre élève ? => alerte + 0/10
+      if (nc.idDoublon) alertesId.push(`${nc.prenom} ${nc.nom} et ${nc.idDoublon.deposePar} (id ${nc.idDoublon.id})`);
       ajoutes++;
     } catch (err) {
       echecs.push(`${f.name} (${err.message})`);
@@ -120,15 +124,70 @@ async function traiterFichiers(fichiers) {
   let t = `${ajoutes} copie(s) lue(s).`;
   if (doublons) t += ` ${doublons} doublon(s) ignoré(s).`;
   if (echecs.length) t += ` Échec : ${echecs.join(" ; ")}.`;
-  message(msg, t, echecs.length ? "erreur" : "ok");
+  if (alertesId.length) t += ` ⚠ ALERTE ID DE COPIE EN DOUBLE : ${alertesId.join(" ; ")} — note 0/10 attribuée automatiquement aux deux élèves.`;
+  message(msg, t, echecs.length || alertesId.length ? "erreur" : "ok");
   afficher();
+}
+
+/* ============================ Contrôle de l'identifiant de copie ============================
+   Chaque id de copie (8 caractères hexadécimaux) est archivé dans notation_pdf_ids. Le même id déposé par un autre élève
+   déclenche une alerte et la note 0/10 (le trigger SQL fait de même à l'enregistrement). Les « id » non conformes
+   (numéros parasites lus dans le PDF) sont ignorés. */
+
+async function controlerIdCopie(c) {
+  if (c.idDoublon && c.idDoublon.source === "db") return;      // décision de la base : seule la levée manuelle la retire
+  c.idDoublon = null;
+  const id = String(c.pdfId || "").toLowerCase();
+  if (!idValide(id) || c.idIgnore) return;
+  const autre = (o) => o !== c && String(o.pdfId || "").toLowerCase() === id;
+  // 1) autre copie de la liste en cours avec le même id et une autre identité
+  const dansListe = copies.find(o => autre(o) && identiteConnue(o.nom, o.prenom) && identiteConnue(c.nom, c.prenom)
+    && !memeIdentite(c.nom, c.prenom, o.nom, o.prenom));
+  if (dansListe) {
+    c.idDoublon = { id, deposePar: `${dansListe.prenom} ${dansListe.nom}`.trim(), source: "liste" };
+    // Les deux élèves ont 0/10 : l'autre copie aussi (si elle est déjà enregistrée, la base la marquera à l'enregistrement de celle-ci)
+    if (!dansListe.idDoublon && !dansListe.dbId && !dansListe.idIgnore) {
+      dansListe.idDoublon = { id, deposePar: `${c.prenom} ${c.nom}`.trim(), source: "liste" };
+      afficherCarte(dansListe);
+    }
+    return;
+  }
+  // 2) id déjà archivé en base pour un autre élève
+  try {
+    const a = await chercherIdArchive(sb, id);
+    if (a && a.copie_id !== c.dbId && identiteConnue(c.nom, c.prenom) && identiteConnue(a.nom, a.prenom)
+        && !memeIdentite(c.nom, c.prenom, a.nom, a.prenom)) {
+      c.idDoublon = { id, deposePar: `${a.nom} ${a.prenom}`.trim(), source: "archive" };
+    }
+  } catch (err) { console.warn("[notation] contrôle de l’id impossible", err); }
+}
+
+/** Analyse « IA » d'une copie en doublon : aucun appel IA, note 0/10 d'office. */
+function analyserDoublon(c, { lot = false } = {}) {
+  c.analysePar = "ID de copie en double (aucune analyse IA)";
+  c.etat = "analysée"; c.valide = false; c.occupe = false;
+  if (!lot) message($("#msg-depot"), `⚠ ${c.prenom} ${c.nom} : id ${c.idDoublon.id} partagé avec ${c.idDoublon.deposePar} — note 0/10 attribuée aux deux élèves.`, "erreur");
+  afficherCarte(c);
+  return "doublon";
+}
+
+async function leverIdDoublon(c) {
+  if (!c.dbId) return;
+  if (!confirm(`Lever l’alerte et rendre sa note à ${c.prenom} ${c.nom} (copie légitime) ?`)) return;
+  try {
+    await leverDoublon(sb, c.dbId);
+    c.idDoublon = null; c.idIgnore = true; c.etat = "analysée";
+    message($("#msg-depot"), `Alerte levée pour ${c.prenom} ${c.nom} : la note est rétablie (ré-enregistrez la copie si besoin).`, "ok");
+  } catch (err) { message($("#msg-depot"), `Impossible de lever l’alerte : ${err.message || err}`, "erreur"); }
+  afficherCarte(c);
 }
 
 function nouvelleCopie(r, nomFichier, emp) {
   const c = {
     uid: ++uidCompteur, dbId: null, fichier: nomFichier, empreinte: emp,
     matiere: r.matiere, domaine: r.domaine, codeTd: r.codeTd, titre: r.titre, niveau: r.niveau, classe: r.classe,
-    filiere: r.filiere, nom: r.nom, prenom: r.prenom, dateCopie: r.dateCopie, pdfId: r.pdfId,
+    filiere: r.filiere, nom: r.nom, prenom: r.prenom, dateCopie: r.dateCopie, pdfId: extraireIdCopie(r.pdfId, nomFichier) || r.pdfId,
+    idDoublon: null, idIgnore: false,
     contexte: r.contexte, manipulation: r.manipulation, problematique: r.problematique,
     autoevaluation: r.autoevaluation, avertissements: r.avertissements,
     materiel: r.materiel, manipulationValeurs: r.manipulationValeurs, manipulationResultats: r.manipulationResultats,
@@ -293,6 +352,7 @@ function elementsNotes(c) {
 function noteCopie(c) {
   const items = elementsNotes(c);
   const n = items.length;
+  if (c.idDoublon) return { total: 0, max: 2 * (n || 1), sur10: 0 };      // id de copie en double : 0/10 d'office
   if (!n || items.some(q => q.cotation === null || q.cotation === undefined)) return null;
   const total = items.reduce((s, q) => s + Number(q.cotation), 0);
   const sur10 = Math.round((total / (2 * n)) * 10 * 4) / 4;     // arrondi au quart de point, comme la grille
@@ -430,6 +490,8 @@ async function appelerAvecReprises(charge, { attenteQuota = false, msg = $("#msg
 /** Une copie → IA. Retourne "ia" | "locale" | "quota" (quota seulement en mode lot). */
 async function analyserCopie(c, { lot = false, attenteQuota = false } = {}) {
   const msg = $("#msg-depot");
+  await controlerIdCopie(c);                                     // noms corrigés depuis le dépôt ?
+  if (c.idDoublon) return analyserDoublon(c, { lot });           // pas d'appel IA : 0/10
   if (c.outil) return analyserOutil(c, { lot, attenteQuota });   // Tableur / PyLab / NumWorks / GéoGébra : réalisation lue dans le PDF, démarche et conclusion par IA
   c.occupe = true; afficherCarte(c);
   const charge = {
@@ -482,14 +544,14 @@ $("#btn-tout-analyser").addEventListener("click", async () => {
   const bouton = $("#btn-tout-analyser"), stop = $("#btn-stop"), prog = $("#progression");
   bouton.disabled = true; stop.hidden = false; stop.disabled = false;
   prog.hidden = false; prog.max = aFaire.length; prog.value = 0;
-  let ia = 0, locales = 0, enreg = 0, echecEnreg = 0, arret = "";
+  let ia = 0, locales = 0, enreg = 0, echecEnreg = 0, doublonsId = 0, arret = "";
   for (const [i, c] of aFaire.entries()) {
     if (lotStop) { arret = "Arrêt demandé."; break; }
     message(msg, `Analyse ${i + 1} / ${aFaire.length} : ${c.prenom} ${c.nom}…`, "info");
     const r = await analyserCopie(c, { lot: true, attenteQuota: true });
     if (r === "quota") { arret = "Quotas gratuits épuisés : les copies restantes sont conservées, relancez plus tard."; break; }
-    if (r === "ia") {
-      ia++;
+    if (r === "ia" || r === "doublon") {
+      if (r === "doublon") doublonsId++; else ia++;
       if (auto) { if (await enregistrerCopie(c, { silencieux: true })) enreg++; else echecEnreg++; }
     } else locales++;
     prog.value = i + 1;
@@ -498,12 +560,13 @@ $("#btn-tout-analyser").addEventListener("click", async () => {
   lotEnCours = false; bouton.disabled = false; stop.hidden = true; prog.hidden = true;
   const restantes = copies.filter(c => c.etat === "lue").length;
   let t = `${ia} copie(s) analysée(s) par IA`;
+  if (doublonsId) t += `, ⚠ ${doublonsId} copie(s) avec ID en double : note 0/10 attribuée, alerte envoyée`;
   if (locales) t += `, ${locales} en pré-analyse locale (à vérifier de près)` + (derniereErreurIA ? ` — dernière erreur IA : ${derniereErreurIA}` : "");
   if (auto) t += `, ${enreg} enregistrée(s)` + (echecEnreg ? ` (${echecEnreg} échec(s) : vérifiez nom et prénom)` : "");
   t += ".";
   if (restantes) t += ` ${restantes} restante(s).`;
   if (arret) t += " " + arret;
-  message(msg, t, arret.startsWith("Quotas") || locales || echecEnreg ? "erreur" : "ok");
+  message(msg, t, arret.startsWith("Quotas") || locales || echecEnreg || doublonsId ? "erreur" : "ok");
 });
 
 /* ============================ Enregistrement Supabase ============================ */
@@ -513,7 +576,7 @@ async function enregistrerCopie(c, { silencieux = false } = {}) {
   const note = noteCopie(c);
   if (!c.nom.trim() || !c.prenom.trim()) { message(msg, "Renseignez le nom et le prénom avant d’enregistrer.", "erreur"); return false; }
   if (!note) { message(msg, `${c.prenom} ${c.nom} : cotez chaque question (ou lancez l’analyse) avant d’enregistrer.`, "erreur"); return false; }
-  if (c.outil && (!c.chapitre || !c.onglet)) { message(msg, `${c.prenom} ${c.nom} : choisissez le chapitre de cette production (${libelleOutil(c)}) avant d’enregistrer.`, "erreur"); return false; }
+  if (c.outil && !c.idDoublon && (!c.chapitre || !c.onglet)) { message(msg, `${c.prenom} ${c.nom} : choisissez le chapitre de cette production (${libelleOutil(c)}) avant d’enregistrer.`, "erreur"); return false; }
   if (c.outil) appliquerRattachement(c);
   c.occupe = true; afficherCarte(c);
   const ligne = {
@@ -545,12 +608,29 @@ async function enregistrerCopie(c, { silencieux = false } = {}) {
     }));
     const { error: e2 } = await sb.from("notation_reponses").insert(reps);
     if (e2) throw e2;
-    if (c.outil) {          // rattachement à l'onglet du chapitre (lu par la page « Moyenne par chapitre »)
+    if (c.outil && c.chapitre && c.onglet) {          // rattachement à l'onglet du chapitre (lu par la page « Moyenne par chapitre »)
       const { error: e3 } = await sb.from("notation_affectations").upsert({ copie_id: id, chapitre: c.chapitre, composante: "o:" + c.onglet, updated_at: new Date().toISOString() }, { onConflict: "copie_id" });
       if (e3) throw e3;
     }
     c.dbId = id; c.etat = "enregistrée";
-    if (!silencieux) message(msg, `${c.prenom} ${c.nom} : copie enregistrée (${fmt(note.sur10)} / 10).`, "ok");
+    // La base (trigger) est l'arbitre : elle archive l'id, et attribue 0/10 + alerte si l'id appartient à un autre élève.
+    let alerteBase = null;
+    try {
+      const v = await verifierApresEnregistrement(sb, id);
+      if (v.doublon) { c.idDoublon = { id: v.idCopie, deposePar: v.deposePar, source: "db" }; alerteBase = v; }
+      else if (c.idDoublon) { c.idDoublon = null; c.etat = "analysée"; }     // pas de doublon pour la base (noms corrigés) : note à ré-enregistrer
+    } catch (e) { console.warn("[notation] relecture du contrôle d’id impossible", e); }
+    if (alerteBase) {
+      // la base a aussi mis 0/10 à l'autre copie : on met à jour celles qui sont chargées dans la page
+      for (const o of copies.filter(x => x !== c && x.dbId && String(x.pdfId || "").toLowerCase() === String(alerteBase.idCopie).toLowerCase())) {
+        try {
+          const vo = await verifierApresEnregistrement(sb, o.dbId);
+          if (vo.doublon) { o.idDoublon = { id: vo.idCopie, deposePar: vo.deposePar, source: "db" }; afficherCarte(o); }
+        } catch { /* ignoré */ }
+      }
+      message(msg, `⚠ ID de copie ${alerteBase.idCopie} partagé par ${c.prenom} ${c.nom} et ${alerteBase.deposePar} — note 0/10 attribuée automatiquement aux deux élèves, alerte envoyée.`, "erreur");
+    }
+    else if (!silencieux) message(msg, `${c.prenom} ${c.nom} : copie enregistrée (${fmt(note.sur10)} / 10).`, "ok");
     c.occupe = false; afficherCarte(c);
     return true;
   } catch (err) {
@@ -632,6 +712,9 @@ function carteHTML(c, ouverte) {
   <summary><span>${esc(String(c.nom).toUpperCase())} ${esc(c.prenom)} — ${esc(c.domaine)} ${esc(c.codeTd)} <small>(${esc(c.classe)})</small></span>
     <span><span class="etat">${etat}</span> <span class="note-badge" data-role="badge">${note ? fmt(note.sur10) + " / 10" : "— / 10"}</span></span></summary>
   <div class="corps">
+    ${c.idDoublon ? `<div class="avert alerte-doublon" role="alert" style="border:2px solid #b00020;background:#fdecea;color:#7a0016;font-weight:600">
+      ⚠ ID de copie ${esc(c.idDoublon.id)} partagé avec ${esc(c.idDoublon.deposePar)} : note 0/10 attribuée automatiquement aux deux élèves${c.dbId ? "" : " (alerte enregistrée avec la copie)"}.
+      ${c.dbId ? `<br><button type="button" class="btn btn-discret" data-action="lever-doublon">Lever l’alerte (copie légitime)</button>` : ""}</div>` : ""}
     ${c.avertissements.length ? `<div class="avert">${c.avertissements.map(esc).join("<br>")}</div>` : ""}
     <div class="grille-meta">
       ${champ(c, "domaine", "Domaine")}${champ(c, "titre", "Titre du TD / TP")}${champ(c, "niveau", "Niveau de classe")}
@@ -751,6 +834,17 @@ liste.addEventListener("click", async e => {
   if (b.dataset.action === "analyser") await analyserCopie(c);
   if (b.dataset.action === "enregistrer") await enregistrerCopie(c);
   if (b.dataset.action === "retirer") { copies = copies.filter(x => x !== c); afficher(); }
+  if (b.dataset.action === "lever-doublon") await leverIdDoublon(c);
+});
+
+/* Nom ou prénom corrigé : l'id est recontrôlé (une identité mal lue ne doit pas valoir 0/10). */
+liste.addEventListener("change", async e => {
+  const k = e.target.dataset?.champ;
+  if (k !== "nom" && k !== "prenom") return;
+  const c = copieDe(e.target); if (!c) return;
+  const avant = !!c.idDoublon;
+  await controlerIdCopie(c);
+  if (avant !== !!c.idDoublon) { if (c.etat === "enregistrée") c.etat = "analysée"; afficherCarte(c); }
 });
 
 /* ============================ Copies enregistrées ============================ */
@@ -761,7 +855,7 @@ async function chargerBase() {
   const msg = $("#msg-base");
   message(msg, "Chargement…", "info");
   let req = sb.from("notation_copies")
-    .select("id,date_copie,created_at,nom,prenom,classe,domaine,titre_td,code_td,niveau,note_sur_10,statut")
+    .select("id,date_copie,created_at,nom,prenom,classe,domaine,titre_td,code_td,niveau,note_sur_10,statut,id_en_double,id_en_double_de")
     .order("date_copie", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(500);
   const n = nettoyerFiltre($("#f-nom").value), d = nettoyerFiltre($("#f-domaine").value), niv = $("#f-niveau").value;
   if (n) req = req.or(`nom.ilike.%${n}%,prenom.ilike.%${n}%`);
@@ -775,7 +869,7 @@ async function chargerBase() {
     <td>${esc(r.date_copie ? r.date_copie.split("-").reverse().join("/") : "")}</td>
     <td>${esc(String(r.nom).toUpperCase())} ${esc(r.prenom)}</td><td>${esc(r.classe)}</td><td>${esc(r.domaine)}</td><td>${esc(r.titre_td)}</td>
     <td>${esc(r.niveau)}</td><td><strong>${r.note_sur_10 === null ? "—" : fmt(r.note_sur_10)}</strong></td>
-    <td>${r.statut === "valide" ? "✔ Validée" : "○ À valider"}</td>
+    <td>${r.id_en_double ? `<strong title="ID partagé avec ${esc(r.id_en_double_de)}">⚠ ID en double</strong><br>` : ""}${r.statut === "valide" ? "✔ Validée" : "○ À valider"}</td>
     <td><button type="button" class="btn" data-b="ouvrir">Ouvrir</button>
         <button type="button" class="btn btn-danger" data-b="suppr">Supprimer</button></td></tr>`).join("");
 }
@@ -817,6 +911,7 @@ async function ouvrirEnregistree(id) {
       questions: reps.map(x => ({ code: x.code, competence: x.competence || "", enonce: x.enonce || "", reponse: retirerIdPdf(x.reponse || ""),
         cotation: x.cotation_prof ?? x.cotation_ia, cotationIA: x.cotation_ia, signal: x.signal_ia, justification: x.justification || "",
         ...(estRubrique(x) ? { rubrique: true, facultatif: false, manuel: x.cotation_prof !== null && x.cotation_prof !== undefined } : {}) })),
+      idDoublon: r.id_en_double ? { id: r.pdf_id || "", deposePar: r.id_en_double_de || "", source: "db" } : null, idIgnore: false,
       commentaireProf: r.commentaire_prof || "", commentaireNote: r.commentaire_note || "", analysePar: r.analyse_par || "",
       valide: r.statut === "valide", etat: "enregistrée", occupe: false
     });
