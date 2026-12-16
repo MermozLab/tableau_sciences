@@ -22,15 +22,25 @@ const RE_PIED = [
   /^\d{2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}\b/,
   /^MathiLab\s+—\s+Mermoz Lab/i,
   /^SciLab\s+—\s+Mermoz Lab/i,
-  /^PyLab\s+—\s+Mermoz Lab/i
+  /^PyLab\s+—\s+Mermoz Lab/i,
+  /^B\s*A\s*R\s*[ÈE]\s*M\s*E\s*T\s*O\s*T\s*A\s*L\s*N\s*O\s*T\s*E\b/i,                                   // bloc « BARÈME TOTAL NOTE » du pied de page
+  /^0\s*=\s*non trait[ée]\b/i,                        // « 0 = non traité · 1 = partiel · 2 = réussi …… / 10 …… / 20 »
+  /^TOTAL\s+NOTE\s*$/i
 ];
 /* Identifiant de pied de page « id=71d54f6b » (ajouté par js/id-pdf.js) : ne doit jamais faire partie d'une réponse. */
 const RE_ID = /(?:^|\s)id\s*=\s*[0-9a-f]{6,}\b/i;
 const RE_ID_G = /(?:^|\s)id\s*=\s*[0-9a-f]{6,}\b/gi;
 
-/** Retire de n'importe quel texte les identifiants « id=xxxxxxxx » et les lignes devenues vides. */
+/* Bloc de barème imprimé en bas du compte rendu : « BARÈME TOTAL NOTE 0 = non traité · 1 = partiel · 2 = réussi …… / 10 …… / 20 ».
+   Il ne fait jamais partie d'une réponse : tout ce qui suit son début est supprimé. */
+const RE_BAREME = /(?:^|\s)B\s*A\s*R\s*[ÈE]\s*M\s*E\s*T\s*O\s*T\s*A\s*L\s*N\s*O\s*T\s*E[\s\S]*$/i;   // tolérant aux lettres espacées par pdf.js (« B ARÈ M E TO TAL NO TE »)
+const RE_BAREME_LEGENDE = /(?:^|\s)0\s*=\s*non\s+trait[ée]\s*[·.•-]?\s*1\s*=\s*partiel[\s\S]*$/i;
+
+/** Retire de n'importe quel texte les identifiants « id=xxxxxxxx », le bloc « BARÈME TOTAL NOTE… » et les lignes devenues vides. */
 export function retirerIdPdf(texte) {
   return String(texte ?? "")
+    .replace(RE_BAREME, "")
+    .replace(RE_BAREME_LEGENDE, "")
     .split("\n")
     .map(l => l.replace(RE_ID_G, "").replace(/[ \t]+$/g, ""))
     .filter((l, i, a) => l.trim() !== "" || a.length === 1)
