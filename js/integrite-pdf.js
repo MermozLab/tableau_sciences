@@ -26,6 +26,7 @@ export function jetons(texte) {
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/id\s*=\s*[0-9a-f]{8}/g, ' ')                    // pied de page id-pdf.js
+    .replace(/mermozlab[_-]\S*/g, ' ')                        // titre du PDF repris en en-tête par le navigateur
     .replace(/https?:\/\/\S+/g, ' ')                           // en-tête « URL » ajouté par le navigateur
     .replace(/\b\d{1,2}\s*[\/.]\s*\d{1,2}\s*[\/.]\s*\d{2,4}\b/g, ' ')   // dates
     .replace(/\b\d{1,2}\s*\/\s*\d{1,2}\b/g, ' ')              // « 1/3 » : n° de page
@@ -177,3 +178,84 @@ export function sceller({ id, doc, racine }) {
 
 // Renvoie les sceaux restés en attente (impression faite hors ligne).
 if (typeof window !== 'undefined') setTimeout(() => { viderFile().catch(() => {}); }, 3000);
+
+/* ---------- 4. Vérification d'un PDF (techlab/verifier.html et notation/analyse.html) ---------- */
+
+async function chercherSceau(id) {
+  const rep = await fetch(SUPABASE_URL + '/rest/v1/rpc/integrite_verifier', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+    body: JSON.stringify({ p_id: id })
+  });
+  if (!rep.ok) throw new Error('HTTP ' + rep.status);
+  return rep.json();
+}
+
+/**
+ * Compare le texte d'un PDF à l'empreinte enregistrée à son impression.
+ * @returns {Promise<object>} { niveau: 'ok'|'doute'|'ko'|'neutre', titre, detail, id, … }
+ *   neutre = vérification impossible (pas d'identifiant, PDF non enregistré, réseau).
+ */
+export async function verifierTexte(texte, nomFichier = '', info = {}) {
+  const idPdf = /id\s*=\s*([0-9a-f]{8})/i.exec(texte)?.[1]?.toLowerCase();
+  const idNom = /id[_=]?([0-9a-f]{8})/i.exec(nomFichier)?.[1]?.toLowerCase();
+  const id = idPdf || idNom;
+  if (!id) return { niveau: 'neutre', titre: 'Intégrité non vérifiable',
+    detail: 'Aucun identifiant « id=xxxxxxxx » dans ce PDF : il n’a pas été généré par Mermoz Lab, ou son pied de page a été retiré.' };
+
+  let ligne;
+  try { ligne = await chercherSceau(id); }
+  catch (e) { return { niveau: 'neutre', id, titre: 'Intégrité non vérifiée', detail: 'Registre injoignable (' + e.message + ').' }; }
+  if (!ligne) return { niveau: 'neutre', id, titre: 'PDF non enregistré',
+    detail: 'Aucune empreinte pour cet identifiant : PDF antérieur à la mise en place du contrôle, impression hors ligne non synchronisée, ou PDF non généré par Mermoz Lab.' };
+
+  const emp = await empreinteTexte(texte);
+  const reg = ligne.mots || {};
+  const compte = {}, hach = {};
+  const motsPdf = jetons(texte);
+  for (const m of motsPdf) { const k = hacher32(m); hach[m] = k; compte[k] = (compte[k] || 0) + 1; }
+  let ajoutes = 0, manquants = 0;
+  for (const k of Object.keys(compte)) ajoutes += Math.max(0, compte[k] - (reg[k] || 0));
+  for (const k of Object.keys(reg)) manquants += Math.max(0, reg[k] - (compte[k] || 0));
+  const inconnus = [...new Set(motsPdf)].filter(m => (compte[hach[m]] || 0) > (reg[hach[m]] || 0)).slice(0, 30);
+
+  const partiel = ligne.mode === 'partiel';
+  const tol = Math.max(1, Math.round(ligne.nb_mots * 0.01));
+  let niveau, titre, detail;
+  if (emp.sha256 === ligne.sha256) {
+    niveau = 'ok'; titre = 'Intègre'; detail = 'Le contenu du PDF est identique à celui enregistré lors de l’impression.';
+  } else if (ajoutes === 0 && partiel) {
+    niveau = 'ok'; titre = 'Aucun texte ajouté ou modifié';
+    detail = 'Aucun mot n’a été ajouté. Ce type d’impression (page entière) ne permet pas d’exclure une suppression de texte.';
+  } else if (ajoutes + manquants <= tol) {
+    niveau = 'doute'; titre = 'Écart mineur : à contrôler visuellement';
+    detail = 'Quelques mots diffèrent ; cela peut venir de la lecture du PDF (césures, mise en page) ou d’une retouche.';
+  } else {
+    niveau = 'ko'; titre = 'Contenu modifié';
+    detail = 'Le texte du PDF ne correspond pas à celui enregistré lors de l’impression.';
+  }
+  return {
+    niveau, titre, detail, id,
+    idNomDifferent: !!(idPdf && idNom && idPdf !== idNom) && idNom,
+    creeLe: ligne.cree_le, app: ligne.app, mode: ligne.mode,
+    nbRegistre: ligne.nb_mots, nbLu: emp.nb, ajoutes, manquants, inconnus,
+    producteur: [info.Creator, info.Producer].filter(Boolean).join(' / '),
+    reenregistre: !!(info.ModDate && info.CreationDate && info.ModDate !== info.CreationDate)
+  };
+}
+
+/** Variante pour un document pdf.js déjà ouvert (getDocument(...).promise). Ne lève jamais d'erreur. */
+export async function verifierDocumentPdf(doc, nomFichier = '') {
+  try {
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      pages.push(c.items.map(it => it.str).join(' '));
+    }
+    let info = {};
+    try { info = (await doc.getMetadata()).info || {}; } catch (e) { /* sans métadonnées */ }
+    return await verifierTexte(pages.join('\n'), nomFichier, info);
+  } catch (e) {
+    return { niveau: 'neutre', titre: 'Intégrité non vérifiée', detail: String(e.message || e) };
+  }
+}
