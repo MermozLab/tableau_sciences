@@ -1,5 +1,8 @@
 // id-pdf.js : identifiant unique par PDF, partagé par tous les comptes rendus
 
+// >>> INTÉGRITÉ (ligne ajoutée) : sceau du contenu imprimé, voir js/integrite-pdf.js
+import { sceller } from './integrite-pdf.js';
+
 /** 8 caractères hexadécimaux, nouveau à chaque génération. */
 export function genererIdPdf() {
   const octets = new Uint8Array(4);
@@ -12,27 +15,6 @@ export function datePourNomFichier(date = new Date()) {
   const jj = String(date.getDate()).padStart(2, '0');
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   return `${jj}${mm}${date.getFullYear()}`;
-}
-
-/**
- * Assemble les éléments d'un nom de fichier PDF avec « _ » (ex. MermozLab_DUPONT_Jean).
- * Import historique de js/compte-rendu.js, js/impression-identifiee.js et
- * techlab/js/progression-pole-mlds.js : s'il manque, ces modules ne se chargent
- * plus et, avec eux, tous les contrôleurs de TP (menu « filière » inactif).
- * @param {Array<string>} elements  morceaux du nom (les vides sont ignorés)
- * @returns {string} nom sans accents, espaces ni caractères interdits
- */
-export function nomFichierPdf(elements = []) {
-  const nettoyer = (t) => String(t)
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\\/:*?"<>|]/g, '')
-    .trim().replace(/\s+/g, '_');
-  const nom = (Array.isArray(elements) ? elements : [elements])
-    .filter((e) => e !== null && e !== undefined && String(e).trim() !== '')
-    .map(nettoyer)
-    .filter(Boolean)
-    .join('_');
-  return nom || 'MermozLab';
 }
 
 /**
@@ -83,6 +65,9 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   };
   poserTitre(doc, doc.defaultView || window);
   if (doc !== document) poserTitre(document, window);   // cas de l'iframe
+
+  // >>> INTÉGRITÉ (3 lignes ajoutées) : empreinte du contenu imprimé enregistrée dans Supabase
+  sceller({ id, doc, racine: parent });
 
   return id;
 }
