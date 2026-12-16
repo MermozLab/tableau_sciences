@@ -11,7 +11,7 @@ import {
   ONGLET_PRODUCTIONS, LIBELLE_PRODUCTIONS, evaluerRealisation, evaluerCommentaireLocal, chargeProduction,
   appliquerCotationsProduction, commentaireProduction, chapitreValide
 } from "./analyse-productions.js";
-import { verifierDocumentPdf } from "../js/integrite-pdf.js";   // preuve d'intégrité des PDF (table pdf_integrite)
+import { chargerEnonce, imagesDepuisPdf, chargeCapture, appelerCapture, justificationCapture } from "./analyse-numworks.js";
 import { ajouterRubriques, appliquerControles, recalculerAuto, evaluerRubriquesPhysique, questionsReelles, estRubrique } from "./analyse-rubriques.js";
 
 const SUPABASE_URL = "https://obsqakmhtvfuwnoxoksr.supabase.co";
@@ -101,7 +101,7 @@ async function traiterFichiers(fichiers) {
   const pdfs = fichiers.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
   if (!pdfs.length) { message(msg, "Aucun fichier PDF détecté.", "erreur"); return; }
   if (!window.pdfjsLib) { message(msg, "Le lecteur PDF n’a pas pu être chargé (connexion internet ?).", "erreur"); return; }
-  let ajoutes = 0, doublons = 0, echecs = [], suspects = [];
+  let ajoutes = 0, doublons = 0, echecs = [];
   for (const [i, f] of pdfs.entries()) {
     message(msg, `Lecture de ${f.name} (${i + 1}/${pdfs.length})…`, "info");
     try {
@@ -112,10 +112,10 @@ async function traiterFichiers(fichiers) {
       const lignes = await lignesDepuisPdf(doc);
       if (!lignes.length) throw new Error("PDF sans texte lisible (scan ?)");
       const r = analyserLignes(lignes, f.name);
-      const copie = nouvelleCopie(r, f.name, emp);
-      copie.integrite = await verifierDocumentPdf(doc, f.name);   // compare le PDF à l'empreinte enregistrée à l'impression
-      if (copie.integrite.niveau === "ko") { suspects.push(f.name); copie.avertissements.unshift("PDF modifié après son impression : " + copie.integrite.detail); }
-      copies.push(copie);
+      if (r.outil === "numworks") {                       // pages en images : l'IA lira la capture de l'écran
+        try { r.images = await imagesDepuisPdf(doc); } catch (e) { console.warn("[notation] Pages NumWorks non converties en images", e); r.images = []; }
+      }
+      copies.push(nouvelleCopie(r, f.name, emp));
       ajoutes++;
     } catch (err) {
       echecs.push(`${f.name} (${err.message})`);
@@ -124,8 +124,7 @@ async function traiterFichiers(fichiers) {
   let t = `${ajoutes} copie(s) lue(s).`;
   if (doublons) t += ` ${doublons} doublon(s) ignoré(s).`;
   if (echecs.length) t += ` Échec : ${echecs.join(" ; ")}.`;
-  if (suspects.length) t += ` ⚠ PDF modifié après impression : ${suspects.join(" ; ")}.`;
-  message(msg, t, echecs.length || suspects.length ? "erreur" : "ok");
+  message(msg, t, echecs.length ? "erreur" : "ok");
   afficher();
 }
 
@@ -137,7 +136,7 @@ function nouvelleCopie(r, nomFichier, emp) {
     contexte: r.contexte, manipulation: r.manipulation, problematique: r.problematique,
     autoevaluation: r.autoevaluation, avertissements: r.avertissements,
     materiel: r.materiel, manipulationValeurs: r.manipulationValeurs, manipulationResultats: r.manipulationResultats,
-    outil: r.outil || "", outilDonnees: r.outilDonnees || null, chapitre: "", onglet: "", suggestion: null,
+    outil: r.outil || "", outilDonnees: r.outilDonnees || null, images: r.images || [], chapitre: "", onglet: "", suggestion: null,
     questions: r.questions.map(q => ({ ...q, cotation: null, cotationIA: null, signal: false, justification: "" })),
     commentaireProf: "", commentaireNote: "", analysePar: "", valide: false, etat: "lue", occupe: false
   };
@@ -217,6 +216,9 @@ async function analyserOutil(c, { lot = false, attenteQuota = false } = {}) {
     message(msg, "Copie rouverte depuis la base : la réalisation n’est plus lisible (redéposez le PDF pour la recoter) ; la démarche et la conclusion sont recotées.", "info");
   }
 
+  // NumWorks : l'IA lit l'image de l'écran en la comparant à l'énoncé du chapitre (Q1)
+  if (c.outil === "numworks" && q1 && !q1.manuel) await lireCaptureNumworks(c, q1, { lot, attenteQuota });
+
   // Pas de commentaire (ou GéoGébra sans zone de commentaire) : rien à demander à l'IA
   if (!q2 || !q3) { finirOutil(c, "contrôle automatique (réalisation)"); return "locale"; }
   const chap = chapitreDe(c);
@@ -253,6 +255,44 @@ async function analyserOutil(c, { lot = false, attenteQuota = false } = {}) {
     if (!lot) message(msg, `Module IA indisponible (${err.message}) : pré-analyse locale appliquée à ${c.prenom} ${c.nom}, à vérifier.`, "erreur");
     finirOutil(c, c.analysePar); return "locale";
   }
+}
+
+/** Capture NumWorks → cotation de la réalisation (Q1). Sans chapitre, sans image ou sans IA : Q1 reste « à coter » à la main. */
+async function lireCaptureNumworks(c, q1, { lot = false, attenteQuota = false } = {}) {
+  const msg = $("#msg-depot");
+  const chap = chapitreDe(c);
+  if (!chap) { c.noteCapture = "Choisissez le chapitre : l’énoncé est nécessaire pour lire la capture."; return; }
+  if (!c.images?.length) { c.noteCapture = "Images du PDF indisponibles (copie rouverte depuis la base) : redéposez le PDF pour lire la capture."; return; }
+  c.occupe = true; afficherCarte(c);
+  try {
+    const enonce = await chargerEnonce(chap.id);
+    const charge = chargeCapture(c, chap, enonce);
+    let r;
+    for (let essai = 1; ; essai++) {
+      try { r = await appelerCapture(sb, charge, c.images); break; }
+      catch (err) {
+        if (err.quota && attenteQuota && err.delai && err.delai <= ATTENTE_QUOTA_MAX_S && essai < TENTATIVES_QUOTA) {
+          message(msg, `Quota gratuit atteint : reprise automatique dans ${err.delai + 2} s…`, "info");
+          await attendre((err.delai + 2) * 1000); continue;
+        }
+        if (essai >= 2 || err.quota || [400, 401, 403, 404].includes(err.statut)) throw err;
+        await attendre(3000);
+      }
+    }
+    q1.cotation = q1.cotationIA = r.cotation;
+    q1.justification = justificationCapture(r);
+    q1.signal = r.coherent_commentaire === false;     // commentaire en désaccord avec l'écran : à vérifier
+    q1.facultatif = false;
+    c.outilDonnees = { ...(c.outilDonnees || {}), lecture: r.lecture };
+    c.avertissements = (c.avertissements || []).filter(a => !/Capture d’écran NumWorks/.test(a));
+    c.noteCapture = "";
+    compterAnalyse(r.fournisseur);
+    if (!enonce) message(msg, `Énoncé du chapitre ${chap.id} introuvable : capture lue d’après le titre du chapitre, à vérifier.`, "info");
+  } catch (err) {
+    derniereErreurIA = err.message;
+    c.noteCapture = `Capture non lue (${err.message}) : cotez la réalisation vous-même.`;
+    if (!lot) message(msg, c.noteCapture, "erreur");
+  } finally { c.occupe = false; }
 }
 
 function finirOutil(c, analysePar) {
@@ -518,11 +558,6 @@ async function enregistrerCopie(c, { silencieux = false } = {}) {
   const note = noteCopie(c);
   if (!c.nom.trim() || !c.prenom.trim()) { message(msg, "Renseignez le nom et le prénom avant d’enregistrer.", "erreur"); return false; }
   if (!note) { message(msg, `${c.prenom} ${c.nom} : cotez chaque question (ou lancez l’analyse) avant d’enregistrer.`, "erreur"); return false; }
-  if (c.integrite && c.integrite.niveau === "ko" && !c.integriteConfirmee) {   // PDF modifié après impression : confirmation explicite
-    if (silencieux) { message(msg, `${c.prenom} ${c.nom} : PDF modifié après impression, enregistrez cette copie individuellement pour confirmer.`, "erreur"); return false; }
-    if (!window.confirm("Ce PDF a été modifié après son impression. Enregistrer quand même cette copie ?")) return false;
-    c.integriteConfirmee = true;
-  }
   if (c.outil && (!c.chapitre || !c.onglet)) { message(msg, `${c.prenom} ${c.nom} : choisissez le chapitre de cette production (${libelleOutil(c)}) avant d’enregistrer.`, "erreur"); return false; }
   if (c.outil) appliquerRattachement(c);
   c.occupe = true; afficherCarte(c);
@@ -635,24 +670,16 @@ function ligneQuestion(c, q, i) {
   </tr>`;
 }
 
-const PICTO_INTEGRITE = { ok: "🔒", doute: "⚠", ko: "⛔", neutre: "" };
-/** Bandeau « intégrité du PDF » : résultat de la comparaison avec l'empreinte enregistrée à l'impression. */
-function integriteHTML(c) {
-  const i = c.integrite;
-  if (!i) return "";
-  const detail = i.niveau === "ko" && i.inconnus && i.inconnus.length ? ` Mots ajoutés ou modifiés : ${i.inconnus.slice(0, 12).join(", ")}.` : "";
-  return `<div class="integrite integrite-${esc(i.niveau)}"><strong>${esc(PICTO_INTEGRITE[i.niveau])} ${esc(i.titre)}</strong> — ${esc(i.detail)}${esc(detail)}</div>`;
-}
-
 function carteHTML(c, ouverte) {
   const note = noteCopie(c);
   const etat = c.occupe ? "⏳ Traitement…" : c.etat === "enregistrée" ? "✔ Enregistrée" : c.etat === "analysée" ? "● Analysée, à enregistrer" : "○ Lue, à analyser";
   return `<details class="copie" data-uid="${c.uid}" ${ouverte ? "open" : ""}>
-  <summary><span>${c.integrite && (c.integrite.niveau === "ko" || c.integrite.niveau === "doute") ? `<span title="${esc(c.integrite.titre)}">${PICTO_INTEGRITE[c.integrite.niveau]}</span> ` : ""}${esc(String(c.nom).toUpperCase())} ${esc(c.prenom)} — ${esc(c.domaine)} ${esc(c.codeTd)} <small>(${esc(c.classe)})</small></span>
+  <summary><span>${esc(String(c.nom).toUpperCase())} ${esc(c.prenom)} — ${esc(c.domaine)} ${esc(c.codeTd)} <small>(${esc(c.classe)})</small></span>
     <span><span class="etat">${etat}</span> <span class="note-badge" data-role="badge">${note ? fmt(note.sur10) + " / 10" : "— / 10"}</span></span></summary>
   <div class="corps">
-    ${integriteHTML(c)}
     ${c.avertissements.length ? `<div class="avert">${c.avertissements.map(esc).join("<br>")}</div>` : ""}
+    ${c.noteCapture ? `<div class="avert">${esc(c.noteCapture)}</div>` : ""}
+    ${c.outilDonnees?.lecture ? `<p class="aide"><strong>Lecture de l’écran NumWorks (IA) :</strong> ${esc(c.outilDonnees.lecture)}</p>` : ""}
     <div class="grille-meta">
       ${champ(c, "domaine", "Domaine")}${champ(c, "titre", "Titre du TD / TP")}${champ(c, "niveau", "Niveau de classe")}
       ${champ(c, "classe", "Classe")}${champ(c, "nom", "Nom")}${champ(c, "prenom", "Prénom")}${champ(c, "dateCopie", "Date", "date")}
@@ -761,6 +788,9 @@ function changerRattachement(el) {
   appliquerRattachement(c);
   if (c.etat === "enregistrée") c.etat = "analysée";
   afficherCarte(c);
+  const q1 = c.questions.find(q => q.code === "Q1");
+  if (k === "chapitre" && c.chapitre && c.outil === "numworks" && c.images?.length && q1 && !q1.manuel
+      && (q1.cotation === null || q1.cotation === undefined) && !c.occupe) analyserCopie(c);     // le chapitre est connu : lecture de l'image
 }
 liste.addEventListener("change", e => { const s = e.target.closest("select[data-rattach]"); if (s) changerRattachement(s); });
 
