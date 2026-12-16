@@ -82,6 +82,11 @@ form#form-connexion .btn { margin-top: 14px; width: 100%; }
 .grille-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 14px; }
 .avert { background: #fff6e5; border: 2px solid #d9a441; border-radius: 8px; padding: 8px 12px; margin: 10px 0; color: var(--alerte); }
 .avert::before { content: "⚠ "; }
+.integrite { border-radius: 8px; padding: 8px 12px; margin: 10px 0; border: 2px solid; }
+.integrite-ok { background: #eaf6ee; border-color: #17613a; color: #17613a; }
+.integrite-doute { background: #fff6e5; border-color: #d9a441; color: #8a5a00; }
+.integrite-ko { background: #fdeaea; border-color: #9b1c1c; color: #9b1c1c; }
+.integrite-neutre { background: var(--fond); border-color: #c9dbec; color: #4a6076; }
 .contexte { background: var(--fond); border-left: 5px solid var(--bleu); padding: 8px 12px; margin: 10px 0; }
 .contexte p { margin: 4px 0; }
 
