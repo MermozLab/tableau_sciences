@@ -38,6 +38,26 @@ export function nomFichierPdf(elements = []) {
   return nom || 'MermozLab';
 }
 
+/** Recopie le titre du PDF sur toutes les pages qui contiennent le compte rendu
+ *  (accueil > MathiLab > TP) : la plus haute donne son nom au fichier. */
+function nommerPagesParentes(doc) {
+  const titre = doc.title;
+  const anciens = [];
+  let w = doc.defaultView;
+  try {
+    while (w && w !== w.parent) {
+      w = w.parent;
+      if (w.document.title !== titre) {
+        anciens.push([w.document, w.document.title]);
+        w.document.title = titre;
+      }
+    }
+  } catch { /* page parente d'un autre site : inaccessible */ }
+  const restaurer = () => anciens.splice(0).forEach(([d, t]) => { d.title = t; });
+  doc.defaultView.addEventListener('afterprint', restaurer, { once: true });
+  window.addEventListener('afterprint', restaurer, { once: true });
+}
+
 /**
  * Marque le contenu qui va être imprimé en PDF.
  * @param {Document}    doc     document imprimé (document, ou iframe.contentDocument)
@@ -89,6 +109,8 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   };
   poserTitre(doc, doc.defaultView || window);
   if (doc !== document) poserTitre(document, window);   // cas de l'iframe
+
+  nommerPagesParentes(doc);   // pages imbriquées (accueil, MathiLab, SciLab…)
 
   // >>> INTÉGRITÉ (3 lignes ajoutées) : empreinte du contenu imprimé enregistrée dans Supabase
   sceller({ id, doc, racine: parent });
