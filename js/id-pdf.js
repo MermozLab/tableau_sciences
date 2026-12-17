@@ -41,8 +41,9 @@ export function nomFichierPdf(elements = []) {
 /**
  * Marque le contenu qui va être imprimé en PDF.
  * @param {Document}    doc     document imprimé (document, ou iframe.contentDocument)
- * @param {string}      titre   titre du compte rendu (conservé pour compatibilité ;
- *                              n'entre plus dans le nom de fichier, anti-triche)
+ * @param {string}      titre   base du nom de fichier, déjà assemblée par l'appelant
+ *                              (ex. MermozLab_NOM_Prenom, voir nomFichierPdf) ;
+ *                              l'id est ajouté ici : MermozLab_NOM_Prenom_id=xxxxxxxx
  * @param {HTMLElement} parent  élément qui reste visible à l'impression
  *                              (ex. #cr-print-container) ; par défaut doc.body
  * @returns {string} l'identifiant, au format "id=a3f9c2e1"
@@ -77,8 +78,10 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
 
   // 2. Titre du PDF (métadonnée) et nom de fichier proposé :
   //    le navigateur reprend le titre de la page à l'impression.
-  //    Format anti-triche : MermozLab_anti-triche_JJMMAAAA (sans nom d'élève ni id).
-  const titreComplet = `MermozLab_anti-triche_${datePourNomFichier()}`;
+  //    Format : MermozLab_NOM_Prenom_id=xxxxxxxx (même règle pour tous les PDF).
+  //    Titre vide ou générique (« Compte-rendu ») : on garde le préfixe MermozLab.
+  const base = (titre && titre !== 'Compte-rendu') ? nomFichierPdf([titre]) : 'MermozLab';
+  const titreComplet = `${base}_${id}`;
   const poserTitre = (d, w) => {
     const ancien = d.title;
     d.title = titreComplet;
