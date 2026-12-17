@@ -28,6 +28,7 @@ function message(zone, texte, type = "erreur") {
 /* ---------- Connexion ---------- */
 function vueConnexion(texteErreur) {
   arreterActualisation();
+  document.body.classList.remove("prof");
   const msg = el("div", { role: "status", className: "message" });
   if (texteErreur) message(msg, texteErreur);
   const form = el("form", { className: "panneau connexion" },
@@ -96,7 +97,7 @@ function afficherStats() {
   $("#stat-traiter").textContent = aTraiter;
   $("#stat-jour").textContent = aujourdhui;
   $("#stat-total").textContent = alertes.length;
-  document.title = (aTraiter ? "(" + aTraiter + ") " : "") + TITRE_PAGE;
+  if (titreAvantImpression === null) document.title = (aTraiter ? "(" + aTraiter + ") " : "") + TITRE_PAGE;
 }
 
 function afficherTableau() {
@@ -184,7 +185,30 @@ function preparerImpression() {
     "Édité le " + fmtDate(new Date())
   ].filter(Boolean).join(" — ");
 }
-window.addEventListener("beforeprint", preparerImpression);
+
+// Nom de fichier proposé par le navigateur pour « Enregistrer au format PDF » :
+// il reprend le titre de la page. On le fixe à anti-triche_aaaammdd (date d'impression)
+// pendant l'impression, puis on rétablit le titre normal (avec le nombre d'alertes à traiter).
+let titreAvantImpression = null;
+function nomFichierPdf() {
+  const d = new Date();
+  const deuxChiffres = (n) => String(n).padStart(2, "0");
+  return "anti-triche_" + d.getFullYear() + deuxChiffres(d.getMonth() + 1) + deuxChiffres(d.getDate());
+}
+function avantImpression() {
+  // Impression réservée aux comptes enseignants (vue principale uniquement)
+  if (!document.body.classList.contains("prof")) return;
+  preparerImpression();
+  if (titreAvantImpression === null) titreAvantImpression = document.title;
+  document.title = nomFichierPdf();
+}
+function apresImpression() {
+  if (titreAvantImpression === null) return;
+  document.title = titreAvantImpression;
+  titreAvantImpression = null;
+}
+window.addEventListener("beforeprint", avantImpression);
+window.addEventListener("afterprint", apresImpression);
 
 /* ---------- Actualisation automatique ---------- */
 function arreterActualisation() { clearInterval(minuteur); minuteur = null; }
@@ -269,6 +293,7 @@ async function demarrer() {
     return vueConnexion("Ce compte n’est pas un compte enseignant TechLab.");
   }
   signaler(session);
+  document.body.classList.add("prof");
   vuePrincipale();
 }
 
