@@ -1,16 +1,20 @@
 /* =====================================================================
    anti-triche.js — Mermoz Lab (SciLab, MathiLab, PlayLab…)
    ---------------------------------------------------------------------
-   Un seul fichier, à la racine (/js/), chargé par les pages d'activité
-   élève de /laboratory (SciLab) et de /mathilab (MathiLab) : l'objectif est
+   Un seul fichier, à la racine (/js/), chargé par toutes les pages élève
+   (accueil, SciLab, MathiLab, Tableur, PyLab, NumWorks…) : l'objectif est
    d'éviter que les élèves quittent le site pour chercher les réponses
    (moteur de recherche, IA). Détecte le départ de la page (changement d'onglet,
    fenêtre réduite, autre application) et applique 3 niveaux d'alerte :
 
      1/3  « Ne quittez pas votre page… »                    (avertissement)
      2/3  « Ne persistez pas, appelez l'enseignant… »       (avertissement)
-     3/3  Déconnexion : l'activité est à recommencer en entier,
-          l'enseignant est prévenu (table Supabase anti_triche_alertes).
+     3/3  Déconnexion : les saisies de TOUS les outils sont effacées, dans tous
+          les onglets, et l'enseignant est prévenu (table anti_triche_alertes).
+
+   Une seule page surveille : la plus haute (l'accueil quand l'outil est dans un
+   cadre). Les cadres lui transmettent seulement les pauses techniques.
+   L'accueil seul ne déclenche rien tant qu'aucun outil n'a été ouvert.
 
    Réglages : window.ANTI_TRICHE_CONFIG = { ... } avant le chargement.
    API      : AntiTriche.pause(ms) · AntiTriche.reprendre() · AntiTriche.etat()
@@ -45,12 +49,9 @@
     absenceMinMs: 1500,          // une absence plus courte est ignorée
     delaiBlurMs: 800,            // attente avant de confirmer une perte de focus
     validiteMs: 2 * 60 * 60 * 1000, // les alertes s'effacent après 2 h sans incident
-    toleranceOutilMs: 20 * 60 * 1000, // après ouverture d'un outil du site (NumWorks, GeoGebra…)
     delaiInterneMs: 700,         // attente avant de décider qu'on a quitté le site (autre onglet du site ?)
-    balise: false,               // true : page sans alerte, qui signale seulement « onglet du site actif »
-    hotesAutorises: [            // sites qu'on peut ouvrir depuis une page sans alerte
-      "l-educdenormandie.fr", "geogebra.org", "codeberg.page", "github.io"
-    ],
+    accueil: false,              // true : page d'accueil, surveillée seulement après ouverture d'un outil
+    graceFenetreMs: 15000,       // fenêtre d'impression ouverte par le site
     graceImpressionMs: 15000,    // après l'impression / boîte de dialogue système
     graceFichierMs: 120000,      // sélecteur de fichier
     graceCapteurMs: 60000        // autorisation caméra / micro / port USB
@@ -144,10 +145,26 @@
     return { nom: nom.slice(0, 60), prenom: prenom.slice(0, 60), classe: classe.slice(0, 40) };
   }
 
+  // Page qui surveille : la plus haute page du site ayant chargé ce script.
+  function gestionnaire() {
+    let trouve = null, w = window;
+    try {
+      while (w !== w.parent) {
+        w = w.parent;
+        if (w.AntiTriche && w.AntiTriche.gestionnaire) trouve = w;
+      }
+    } catch (e) { /* parent d'un autre site */ }
+    return trouve;
+  }
+  const haut = gestionnaire();
+
   // ---------------------------------------------------------------
   // Compteur d'alertes (persistant : recharger la page ne l'efface pas)
   // ---------------------------------------------------------------
-  const CLE = "at_niv:" + activite();
+  const CLE = "at_niv";            // un seul compteur pour tout le site
+  const CLE_ARME = "at_arme";      // date de la dernière utilisation d'un outil
+  const CLE_MSG = "at_msg3";       // alerte 3/3 à afficher après l'effacement
+  const CLE_RAZ = "at_reset";      // ordre d'effacement pour les autres onglets
 
   function lireNiveau() {
     try {
@@ -167,12 +184,18 @@
   // Pauses (impression, capteurs, fichiers, outils du site)
   // ---------------------------------------------------------------
   let pauseJusque = 0;
-  function pause(ms) { pauseJusque = Math.max(pauseJusque, Date.now() + (ms || 0)); }
-  function reprendre() { pauseJusque = 0; }
+  function pause(ms) {
+    if (haut) { haut.AntiTriche.pause(ms); return; }
+    pauseJusque = Math.max(pauseJusque, Date.now() + (ms || 0));
+  }
+  function reprendre() {
+    if (haut) { haut.AntiTriche.reprendre(); return; }
+    pauseJusque = 0;
+  }
   function enPause() { return Date.now() < pauseJusque; }
 
   window.addEventListener("beforeprint", function () { pause(CFG.graceImpressionMs * 4); });
-  window.addEventListener("afterprint", function () { pauseJusque = Date.now() + CFG.graceImpressionMs; });
+  window.addEventListener("afterprint", function () { reprendre(); pause(CFG.graceImpressionMs); });
 
   // Sélecteur de fichier
   document.addEventListener("click", function (e) {
@@ -200,34 +223,86 @@
     }
   } catch (e) { /* ignore */ }
 
-  // Outils du site ouverts dans un nouvel onglet (NumWorks, roue, PyLab, GeoGebra…)
-  function urlAutorisee(href) {
+  // ---------------------------------------------------------------
+  // Exception : l'ENT (bouton « Educ de Normandie »), pour envoyer le compte rendu.
+  // Le départ vers l'ENT n'est pas compté ; la surveillance reprend au retour sur le site.
+  // ---------------------------------------------------------------
+  const CLE_ENT = "at_ent";
+  function estENT(url) {
     try {
-      const u = new URL(href, location.href);
-      if (u.origin === location.origin) return true;
-      return CFG.hotesAutorises.some(function (h) {
-        return u.hostname === h || u.hostname.endsWith("." + h);
-      });
+      const h = new URL(url, location.href).hostname;
+      return h === "l-educdenormandie.fr" || h.endsWith(".l-educdenormandie.fr");
     } catch (e) { return false; }
+  }
+  function lireENT() {
+    try { return JSON.parse(localStorage.getItem(CLE_ENT) || "null"); } catch (e) { return null; }
+  }
+  function ecrireENT(o) {
+    try {
+      if (o) localStorage.setItem(CLE_ENT, JSON.stringify(o));
+      else localStorage.removeItem(CLE_ENT);
+    } catch (e) { /* ignore */ }
+  }
+  // Vrai si le départ en cours est la visite de l'ENT.
+  function departVersENT() {
+    const o = lireENT();
+    if (!o) return false;
+    // ENT jamais affiché (fenêtre bloquée…) ou visite trop ancienne : exception annulée.
+    if (Date.now() - o.t > (o.parti ? CFG.validiteMs : 5000)) { ecrireENT(null); return false; }
+    if (!o.parti) ecrireENT({ t: o.t, parti: true });
+    return true;
+  }
+  function retourENT() {
+    const o = lireENT();
+    if (o && o.parti) ecrireENT(null);
   }
   document.addEventListener("click", function (e) {
     const a = e.target && e.target.closest && e.target.closest("a[href]");
-    if (a && a.target === "_blank" && urlAutorisee(a.href)) pause(CFG.toleranceOutilMs);
+    if (a && estENT(a.href)) ecrireENT({ t: Date.now(), parti: false });
   }, true);
+
+  // Sélecteurs de fichier ouverts par script (bouton « Importer », menus GéoGébra…)
   try {
-    const openOrig = window.open;
+    const clic = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type === "file") pause(CFG.graceFichierMs);
+      return clic.apply(this, arguments);
+    };
+    ["showOpenFilePicker", "showSaveFilePicker"].forEach(function (nom) {
+      const orig = window[nom];
+      if (orig) window[nom] = function () { pause(CFG.graceFichierMs); return orig.apply(window, arguments); };
+    });
+    const ouvrir = window.open;
     window.open = function (url) {
-      if (url === undefined || url === "" || url === "about:blank" || urlAutorisee(url)) pause(CFG.toleranceOutilMs);
-      return openOrig.apply(window, arguments);
+      if (url && estENT(url)) ecrireENT({ t: Date.now(), parti: false });
+      if (!url || url === "about:blank" || String(url).indexOf("blob:") === 0) pause(CFG.graceFenetreMs);
+      return ouvrir.apply(window, arguments);
     };
   } catch (e) { /* ignore */ }
+
+  function armer() {
+    try { localStorage.setItem(CLE_ARME, String(Date.now())); } catch (e) { /* ignore */ }
+  }
+  function estArme() {
+    try { return Date.now() - Number(localStorage.getItem(CLE_ARME) || 0) < CFG.validiteMs; }
+    catch (e) { return !CFG.accueil; }
+  }
+  // Un module chargé dans un cadre masqué (minuteur, sonomètre) n'est pas un outil ouvert.
+  let masque = false;
+  try { masque = !!window.frameElement && window.frameElement.getClientRects().length === 0; } catch (e) { /* ignore */ }
+  if (!CFG.accueil && !masque) armer();
+
+  // Cadre d'une page déjà surveillée : pas de seconde détection.
+  if (haut) {
+    window.AntiTriche = haut.AntiTriche;
+    return;
+  }
 
   // ---------------------------------------------------------------
   // Fenêtre d'alerte
   // ---------------------------------------------------------------
   let fenetre = null;
-  // Déclarées ici : l'écouteur « storage » ci-dessous les utilise, y compris sur les pages
-  // « balise » qui s'arrêtent avant la détection des départs.
+  // Déclarées ici : l'écouteur « storage » ci-dessous les utilise.
   let departA = 0;          // horodatage du départ en cours (0 = présent)
   let motifDepart = "";
   let timerBlur = null;
@@ -259,7 +334,9 @@
   }
 
   // Connexion à TechLab dans un autre onglet : l'alerte éventuellement affichée disparaît
-  window.addEventListener("storage", function () {
+  window.addEventListener("storage", function (e) {
+    // Alerte 3/3 dans un autre onglet : celui-ci est effacé lui aussi.
+    if (e.key === CLE_RAZ && e.newValue && !estEnseignant()) { effacerEtRepartir(); return; }
     if (estEnseignant()) { clearTimeout(attente); attente = null; departA = 0; fermerAlerte(); }
   });
 
@@ -307,9 +384,23 @@
   // ---------------------------------------------------------------
   // Information à l'enseignant + déconnexion (niveau 3)
   // ---------------------------------------------------------------
+  // Outil affiché : cadre de l'accueil, sinon la page elle-même.
+  function outilAffiche() {
+    const zone = document.getElementById("main-frame");
+    if (zone && zone.firstElementChild) {
+      if (zone.firstElementChild.tagName !== "IFRAME") return { titre: "GéoGébra", page: location.pathname };
+      try {
+        const w = zone.firstElementChild.contentWindow;
+        return { titre: (w.document.title || "").slice(0, 200) || titre(), page: w.location.pathname };
+      } catch (e) { /* cadre d'un autre site */ }
+    }
+    return { titre: titre(), page: location.pathname };
+  }
+
   async function prevenirEnseignant(dureeS, motif) {
     if (estEnseignant()) return;
     const id = identite();
+    const outil = outilAffiche();
     try {
       await fetch(CFG.supabaseUrl + "/rest/v1/rpc/anti_triche_signaler", {
         method: "POST",
@@ -324,8 +415,8 @@
           p_nom: id.nom,
           p_prenom: id.prenom,
           p_classe: id.classe,
-          p_activite: titre(),
-          p_page: location.pathname,
+          p_activite: outil.titre,
+          p_page: outil.page,
           p_device_id: deviceId(),
           p_motif: motif,
           p_duree_absence_s: dureeS
@@ -336,19 +427,85 @@
     }
   }
 
-  function deconnecter() {
-    // Efface les données de l'activité en cours puis recharge la page.
+  // ---------------------------------------------------------------
+  // Effacement de toutes les saisies (niveau 3)
+  // ---------------------------------------------------------------
+  // Clés du navigateur qui contiennent du travail d'élève. Un nouvel outil qui
+  // enregistre des saisies doit avoir sa clé ici. L'identité, le mode enseignant
+  // et les préférences d'accessibilité sont conservés.
+  const SAISIES = /^(laboratory_|mathilab[_-]|mermozlab[_-]tableur|mermoz_(tableur|pylab|numworks)|mlds_dossiers|dys_dossiers|initio2|produits$|autosave|ggb|geogebra)/i;
+
+  let effacementEnCours = false;
+
+  function cadres(w, liste) {
+    liste.push(w);
+    for (let i = 0; i < w.frames.length; i++) {
+      try { void w.frames[i].document; cadres(w.frames[i], liste); } catch (e) { /* autre site */ }
+    }
+    return liste;
+  }
+
+  // Positionnement MLDS enregistré en ligne (dossier ouvert dans cet onglet).
+  function viderEnLigne(w) {
     try {
-      const prefixes = ["laboratory_", "mathilab_"];
-      Object.keys(localStorage).forEach(function (k) {
-        if (prefixes.some(function (p) { return k.indexOf(p) === 0; })) localStorage.removeItem(k);
-      });
+      const s = JSON.parse(w.sessionStorage.getItem("mlds_session_v1") || "null");
+      const c = w.MLDS_SUPABASE;
+      if (!s || !s.cle || !c) return;
+      fetch(c.url + "/rest/v1/rpc/mlds_sauver_etat", {
+        method: "POST",
+        keepalive: true,
+        headers: { apikey: c.cle, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_cle: s.cle, p_nom: "positionnement", p_details: { reponses: {}, faits: {} } })
+      }).catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function effacerEtRepartir() {
+    if (effacementEnCours) return;
+    effacementEnCours = true;
+    const tous = cadres(window, []);
+    tous.forEach(viderEnLigne);
+    tous.forEach(function (w) {
+      try {
+        w.__antiTricheDeconnexion = true;
+        // plus aucun enregistrement avant le rechargement (sauf l'anti-triche lui-même)
+        const ecrire = w.Storage.prototype.setItem;
+        w.Storage.prototype.setItem = function (k, v) {
+          if (String(k).indexOf("at_") === 0) ecrire.call(this, k, v);
+        };
+        w.onbeforeunload = null;
+      } catch (e) { /* ignore */ }
+    });
+    try {
+      Object.keys(localStorage).forEach(function (k) { if (SAISIES.test(k)) localStorage.removeItem(k); });
       sessionStorage.clear();
+      localStorage.removeItem(CLE_ARME);
     } catch (e) { /* ignore */ }
     ecrireNiveau(0);
-    // On repart de la page de l'activité, sans le hash du module en cours.
-    location.replace(location.pathname + location.search);
+    // Les outils ouverts sont détruits, puis la page repart de zéro.
+    document.querySelectorAll("iframe").forEach(function (f) { f.remove(); });
+    const zone = document.getElementById("main-frame");
+    if (zone) zone.innerHTML = "";
+    location.replace(location.pathname);
   }
+
+  function deconnecter() {
+    try {
+      localStorage.setItem(CLE_MSG, "1");
+      localStorage.setItem(CLE_RAZ, String(Date.now()));
+    } catch (e) { /* ignore */ }
+    effacerEtRepartir();
+  }
+
+  // Le message 3/3 reste affiché (même après rechargement) jusqu'au clic sur le bouton.
+  function afficherMessage3() {
+    try { if (localStorage.getItem(CLE_MSG) !== "1") return; } catch (e) { return; }
+    montrer(3, function () {
+      try { localStorage.removeItem(CLE_MSG); } catch (e) { /* ignore */ }
+    });
+  }
+  if (document.body) afficherMessage3();
+  else document.addEventListener("DOMContentLoaded", afficherMessage3);
 
   // ---------------------------------------------------------------
   // Autres onglets / fenêtres du site (NumWorks, GeoGebra, autre TP…)
@@ -376,19 +533,13 @@
   window.addEventListener("focus", battre);
   battre();
 
-  // Page « balise » : pas d'alerte, seulement le battement ci-dessus.
-  if (CFG.balise) {
-    window.AntiTriche = { pause: pause, reprendre: reprendre, etat: function () { return { balise: true }; } };
-    return;
-  }
-
   // ---------------------------------------------------------------
   // Détection des départs
   // ---------------------------------------------------------------
   function departConfirme(motif) {
     if (estEnseignant()) { fermerAlerte(); return; }
     if (departA || fenetre || attente) return;
-    if (enPause()) return;
+    if (enPause() || !estArme() || departVersENT()) return;
     const t0 = Date.now();
     attente = setTimeout(function () {
       attente = null;
@@ -417,9 +568,9 @@
     if (niveau < 3) {
       montrer(niveau);
     } else {
-      ecrireNiveau(0); // nouvelle tentative : le compteur repart à zéro
+      // Effacement immédiat : fermer ou recharger la page ne permet pas d'y échapper.
       prevenirEnseignant(Math.round(duree / 1000), motif);
-      montrer(3, deconnecter);
+      deconnecter();
     }
   }
 
@@ -441,7 +592,21 @@
     retour();
   });
 
+  // Surveillance continue : couvre le cas où le focus était dans un cadre (GéoGébra,
+  // outil intégré), dont la perte ne prévient pas la page principale.
+  let aEuLeFocus = document.hasFocus();
+  setInterval(function () {
+    const zone = document.getElementById("main-frame");
+    if (CFG.accueil && zone && zone.firstElementChild && zone.firstElementChild.tagName !== "IFRAME") armer();
+    else if (estArme() && !departA && document.hasFocus()) armer();
+
+    if (document.visibilityState !== "visible") return;
+    if (document.hasFocus()) { aEuLeFocus = true; retourENT(); if (departA) retour(); }
+    else if (aEuLeFocus) departConfirme("perte de focus");
+  }, 500);
+
   window.AntiTriche = {
+    gestionnaire: true,
     pause: pause,
     reprendre: reprendre,
     etat: function () { return { niveau: lireNiveau(), enPause: enPause(), activite: activite() }; }

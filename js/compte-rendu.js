@@ -555,6 +555,7 @@ ${feuilles.map(h => `<link rel="stylesheet" href="${e(h)}">`).join('\n')}
 
       try {
         win.focus();
+        window.AntiTriche && window.AntiTriche.pause && window.AntiTriche.pause(60000);
         win.print();
       } catch (err) {
         console.error('[compte-rendu] impression impossible :', err);
