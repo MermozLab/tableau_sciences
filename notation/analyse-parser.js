@@ -14,8 +14,8 @@ export const COMPETENCES = {
   COM: "Communiquer"
 };
 
-const RE_BADGE = /\b(APP|ANA|REA|VAL|COM)\s+NOTE\s+0\s+1\s+2\b/;
-const RE_BADGE_G = /\b(APP|ANA|REA|VAL|COM)\s+NOTE\s+0\s+1\s+2\b/g;
+const RE_BADGE = /\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E\s+0\s+1\s+2\b/;
+const RE_BADGE_G = /\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E\s+0\s+1\s+2\b/g;
 const RE_PIED = [
   /^id=[0-9a-f]+\s*$/i,
   /^https?:\/\/\S+(\s+\d+\/\d+)?\s*$/i,
@@ -81,6 +81,54 @@ function recollerLettresEspacees(s) {
   return sortie.join(" ");
 }
 
+/* ---------- 1 bis. Réparation des mots coupés par pdf.js ----------
+   Les PDF imprimés par le navigateur (notamment via l'anti-triche) contiennent parfois des espaces parasites
+   dans les titres à lettres espacées : « N OM », « PRÉ N OM », « AP P », « N OTE », « P RO B LÉM AT IQUE »,
+   « ALG ÈB R E — T D0 2 », « Mathém atiques », « 1 7 /1 2 /2 02 6 ». Sans réparation, la ligne NOM/PRÉNOM et les
+   badges de compétence (APP NOTE 0 1 2…) ne sont pas reconnus : élève « — () » et « compétence non détectée ». */
+const MOTS_CONNUS = [
+  "NOM", "PRÉNOM", "CLASSE", "DATE", "NOTE", "TOTAL", "BARÈME", "PROBLÉMATIQUE",
+  "APP", "ANA", "REA", "VAL", "COM",
+  "ALGÈBRE", "GÉOMÉTRIE", "STATISTIQUES", "PROBABILITÉS", "AUTOMATISMES",
+  "CHIMIE", "PHYSIQUE", "MÉCANIQUE", "ACOUSTIQUE", "OPTIQUE", "ÉLECTRICITÉ", "THERMODYNAMIQUE",
+  "Mathématiques", "Compte-rendu", "généré", "Contexte", "professionnel", "Manipulation", "Auto-évaluation"
+];
+const sansAccent = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const MOTS_INDEX = new Map(MOTS_CONNUS.map(m => [sansAccent(m).toLowerCase(), m]));
+const EST_MAJ = s => s === s.toUpperCase() && /[A-ZÀ-Ý]/.test(s);
+
+/** Recolle les fragments d'un mot connu (au moins 2 fragments) : « PRÉ N OM » → « PRÉNOM ». */
+export function reparerMotsCoupes(texte) {
+  const t = String(texte ?? "").split(" ");
+  if (t.length < 2) return String(texte ?? "");
+  const sortie = [];
+  for (let i = 0; i < t.length;) {
+    let trouve = false;
+    for (let n = Math.min(6, t.length - i); n >= 2 && !trouve; n--) {
+      const frag = t.slice(i, i + n);
+      if (frag.some(f => f === "")) continue;
+      const colle = frag.join("");
+      const mot = MOTS_INDEX.get(sansAccent(colle).toLowerCase());
+      if (!mot) continue;
+      // un mot connu en capitales n'est recollé que si tous les fragments sont en capitales (évite de toucher au texte de l'élève)
+      if (EST_MAJ(mot) && !frag.every(f => EST_MAJ(f.replace(/[^A-Za-zÀ-ÿ]/g, "") || "A"))) continue;
+      sortie.push(mot);
+      i += n;
+      trouve = true;
+    }
+    if (!trouve) { sortie.push(t[i]); i++; }
+  }
+  return sortie.join(" ");
+}
+
+/** Répare une cellule : mots connus, code « T D0 2 » → « TD02 », date « 1 7 /1 2 /2 02 6 » → « 17/12/2026 » (en-tête seulement). */
+function reparerCellule(c) {
+  let s = reparerMotsCoupes(c);
+  s = s.replace(/([—–-]\s*)T\s*([DP])\s*(\d(?:\s?\d){0,2})(?=\s|$)/, (m, a, b, d) => `${a}T${b}${d.replace(/\s/g, "")}`);
+  if (/g[ée]n[ée]r[ée]\s+le\b/i.test(s)) s = s.replace(/(g[ée]n[ée]r[ée]\s+le\s+)([\d\s/]+)$/i, (m, a, d) => a + d.replace(/\s+/g, ""));
+  return s;
+}
+
 /** Lit toutes les pages et renvoie une liste de lignes { texte, cellules[] }. */
 export async function lignesDepuisPdf(doc) {
   const lignes = [];
@@ -112,7 +160,7 @@ export async function lignesDepuisPdf(doc) {
           cellules.push(courant);
         }
       }
-      const cs = cellules.map(c => recollerLettresEspacees(c.s.replace(/\s+/g, " ").trim()));
+      const cs = cellules.map(c => reparerCellule(recollerLettresEspacees(c.s.replace(/\s+/g, " ").trim())));
       lignes.push({ texte: cs.join(" ").replace(/\s+/g, " ").trim(), cellules: cs, page: p });
     }
   }
@@ -255,6 +303,10 @@ function lireOutil(outil, lignesOutil, res) {
 }
 
 export function analyserLignes(lignes, nomFichier = "") {
+  lignes = lignes.map(l => {   // réparation idempotente des mots coupés (aussi pour des lignes fournies sans passer par lignesDepuisPdf)
+    const cellules = l.cellules.map(reparerCellule);
+    return { ...l, cellules, texte: cellules.join(" ").replace(/\s+/g, " ").trim() };
+  });
   const fich = depuisNomFichier(nomFichier);
   // l'id est lu d'abord (n'importe où dans une ligne), puis retiré de toutes les lignes avant l'analyse
   const idTrouve = lignes.map(l => /(?:^|\s)id\s*=\s*([0-9a-f]{6,})\b/i.exec(l.texte)).find(Boolean);
@@ -321,6 +373,7 @@ export function analyserLignes(lignes, nomFichier = "") {
     let filOuverte = false;
     bloc.forEach(t => {
       if (/^Fili[èe]re$/i.test(t)) { return; }
+      t = t.replace(/^Fili[èe]re\s+(?=(?:2nde|1[èe]re|Tle|Terminale)\s*[—–-])/i, "");   // « Filière » et sa valeur sur la même ligne
       if (!filOuverte && ctx.length === 0 && fil.length === 0 && /^(2nde|1[èe]re|Tle|Terminale)\s*[—–-]/i.test(t)) { fil.push(t); filOuverte = true; return; }
       if (filOuverte && fil.length === 1 && t.length < 60 && !/[.?!]$/.test(t)) { fil.push(t); filOuverte = false; return; }
       filOuverte = false;
