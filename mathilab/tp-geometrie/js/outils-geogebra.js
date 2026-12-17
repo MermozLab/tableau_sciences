@@ -49,19 +49,13 @@ export function loadInFrame(url, bouton) {
   const entete = document.createElement('div');
   entete.className = 'cadre-geogebra-entete';
 
-  const lien = document.createElement('a');
-  lien.href = url.replace('?embed&', '?');
-  lien.target = '_blank';
-  lien.rel = 'noopener';
-  lien.textContent = '↗ Ouvrir dans un nouvel onglet';
-
   const fermer = document.createElement('button');
   fermer.type = 'button';
   fermer.className = 'btn btn-secondaire';
   fermer.textContent = '✕ Fermer';
   fermer.addEventListener('click', () => cadre.remove());
 
-  entete.append(lien, fermer);
+  entete.append(fermer);   // pas de lien externe : quitter le site déclenche l'anti-triche
 
   const iframe = document.createElement('iframe');
   iframe.src = url;
@@ -120,19 +114,13 @@ export async function loadGeoGebra3D(bouton) {
   const entete = document.createElement('div');
   entete.className = 'cadre-geogebra-entete';
 
-  const lien = document.createElement('a');
-  lien.href = 'https://www.geogebra.org/classic?lang=fr';
-  lien.target = '_blank';
-  lien.rel = 'noopener';
-  lien.textContent = '↗ Ouvrir dans un nouvel onglet';
-
   const fermer = document.createElement('button');
   fermer.type = 'button';
   fermer.className = 'btn btn-secondaire';
   fermer.textContent = '✕ Fermer';
   fermer.addEventListener('click', () => cadre.remove());
 
-  entete.append(lien, fermer);
+  entete.append(fermer);
 
   const conteneur = document.createElement('div');
   conteneur.className = 'ggb-conteneur';
@@ -162,7 +150,7 @@ export async function loadGeoGebra3D(bouton) {
     };
     new window.GGBApplet(params, true).inject('ggb-3d-conteneur');
   } catch (e) {
-    conteneur.textContent = 'GéoGébra n\u2019a pas pu être chargé (connexion Internet ?). Utiliser le lien « Ouvrir dans un nouvel onglet ».';
+    conteneur.textContent = 'GéoGébra n\u2019a pas pu être chargé (connexion Internet ?). Vérifier la connexion puis réessayer.';
   }
 }
 export function loadGeoGebraClassic(bouton) { loadInFrame(URL_CLASSIC, bouton); }
