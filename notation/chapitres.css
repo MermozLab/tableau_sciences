@@ -112,3 +112,10 @@ button.afaire:hover,button.afaire:focus-visible{background:var(--bleu-clair)}
 .menu-note .actions-note button:hover{background:var(--bleu-clair)}
 .menu-note .actions-note .primaire{background:var(--bleu);color:#fff;border-color:var(--bleu)}
 @media print{.menu-note{display:none}}
+/* Forcer la cotation (moyenne provisoire acceptée) */
+.badge.force{background:#e3e8fb;color:#1f3a93}
+.btn-forcer{font:inherit;font-size:.72rem;font-weight:600;margin-top:.2rem;padding:.12rem .5rem;border-radius:6px;border:1.5px solid var(--bleu);background:var(--blanc);color:var(--bleu);cursor:pointer}
+.btn-forcer:hover,.btn-forcer:focus-visible{background:var(--bleu);color:#fff}
+.btn-forcer.defaire{border-color:var(--gris);color:var(--gris)}
+.btn-forcer.defaire:hover,.btn-forcer.defaire:focus-visible{background:var(--gris);color:#fff}
+@media print{.btn-forcer,#btn-forcer-tout{display:none}}

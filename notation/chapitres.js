@@ -29,7 +29,7 @@
   const sym = v => `<span class="sym sym-${v}" aria-hidden="true">${symboles[v] ?? ''}</span>`;
 
   const state = {
-    chap: null, copies: [], roster: [], notesMan: new Map(), pm: {}, manuel: new Map(), aff: new Map(), eleves: [], infoCopies: [],
+    chap: null, copies: [], roster: [], notesMan: new Map(), forcees: new Map(), pm: {}, manuel: new Map(), aff: new Map(), eleves: [], infoCopies: [],
     horsConfig: [], vue: 'moyennes', tri: { col: 'nom', dir: 1 },
     opt: { agg: 'best', nonValides: false, pmSeul: false, classe: '', q: '' },
     ouverts: new Set(), erreurPm: null, affOuvert: null, affGroupe: true
@@ -148,12 +148,15 @@
       try {
         state.roster = await lireTout(() => sb.from('notation_chapitre_eleves').select('eleve_cle,nom,prenom,classe,filiere').eq('chapitre', chap.id).order('nom').order('prenom'));
       } catch (e) { state.erreurPm = state.erreurPm || ('Liste des élèves attendus illisible : ' + (e.message || e)); }
-      const [{ data: man, error: errMan }, { data: aff, error: errAff }, { data: nman, error: errNman }] = await Promise.all([
+      const [{ data: man, error: errMan }, { data: aff, error: errAff }, { data: nman, error: errNman }, { data: forc, error: errForc }] = await Promise.all([
         sb.from('notation_cotations_manuelles').select('*').eq('chapitre', chap.id),
         sb.from('notation_affectations').select('copie_id,composante').eq('chapitre', chap.id),
-        sb.from('notation_notes_manuelles').select('eleve_cle,composante,note_10,absent').eq('chapitre', chap.id)
+        sb.from('notation_notes_manuelles').select('eleve_cle,composante,note_10,absent').eq('chapitre', chap.id),
+        sb.from('notation_cotations_forcees').select('eleve_cle,note_20').eq('chapitre', chap.id)
       ]);
-      state.manuel = new Map(); state.aff = new Map(); state.notesMan = new Map();
+      state.manuel = new Map(); state.aff = new Map(); state.notesMan = new Map(); state.forcees = new Map();
+      if (errForc) state.erreurPm = state.erreurPm || ('Cotations forcées illisibles : ' + errForc.message + ' (table notation_cotations_forcees, voir sql/notation_cotations_forcees.sql)');
+      else (forc || []).forEach(f => state.forcees.set(f.eleve_cle, f.note_20));
       if (errNman) state.erreurPm = state.erreurPm || ('Notes saisies à la main illisibles : ' + errNman.message);
       else (nman || []).forEach(m => state.notesMan.set(`${m.eleve_cle}|${m.composante}`, m.absent ? 'A' : Number(m.note_10)));
       if (!errMan) (man || []).forEach(m => state.manuel.set(`${m.eleve_cle}|${m.competence}`, m.valeur));
@@ -283,6 +286,27 @@
     return avg >= s.tbm ? '4' : avg >= s.satisfaisante ? '3' : avg >= s.fragile ? '2' : '1';
   }
 
+  /* Cohérence compétences ↔ note : décale la cotation moyenne de chaque compétence (échelle 0 à 2) pour que leur moyenne
+     rejoigne la note /20 ÷ 10. Le profil (points forts / points faibles) est conservé ; les valeurs butent sur 0 et 2 ;
+     le décalage est plafonné à CFG.coherence.ecartMax pour ne pas contredire les copies analysées. */
+  function aligner(avgs, cible, ecartMax) {
+    const codes = Object.keys(avgs).filter(k => avgs[k] != null);
+    if (!codes.length) return { vals: { ...avgs }, delta: 0, plafonne: false };
+    const fin = Object.fromEntries(codes.map(k => [k, avgs[k]]));
+    const m0 = moy(codes.map(k => fin[k]));
+    const voulu = cible - m0;
+    let reste = Math.max(-ecartMax, Math.min(ecartMax, voulu));
+    for (let i = 0; i < 8 && Math.abs(reste) >= 0.005; i++) {
+      const libres = codes.filter(k => reste > 0 ? fin[k] < 2 : fin[k] > 0);
+      if (!libres.length) break;
+      const part = reste * codes.length / libres.length;
+      let applique = 0;
+      for (const k of libres) { const n = Math.max(0, Math.min(2, fin[k] + part)); applique += n - fin[k]; fin[k] = n; }
+      reste -= applique / codes.length;
+    }
+    return { vals: { ...avgs, ...fin }, delta: moy(codes.map(k => fin[k])) - m0, plafonne: Math.abs(voulu) > ecartMax + 0.005 };
+  }
+
   function calculer(e) {
     const chap = state.chap, agg = state.opt.agg;
     const comps = chap.composantes.map(def => {
@@ -339,13 +363,23 @@
         if (v != null && vals[r.competence]) vals[r.competence].push(Number(v));
       }
     }
+    /* Série complète (ou provisoire acceptée par « Forcer la cotation ») : les compétences sont alignées sur la note /20 */
+    const complete = comptes.length > 0 && nbFait === comptes.length;
+    const forcee = !complete && prov != null && state.forcees.has(e.cle);
+    const coh = CFG.coherence || { actif: true, ecartMax: 1 };
+    const bruts = Object.fromEntries(CFG.competences.map(c => [c.code, moy(vals[c.code])]));
+    const alignement = (complete || forcee) && coh.actif !== false && prov != null ? aligner(bruts, prov / 10, coh.ecartMax ?? 1) : null;
     const competences = {};
     for (const c of CFG.competences) {
-      const avg = moy(vals[c.code]);
+      const brut = bruts[c.code];
+      const avg = alignement ? alignement.vals[c.code] : brut;
       const manuel = state.manuel.get(`${e.cle}|${c.code}`);
-      competences[c.code] = { avg, n: vals[c.code].length, auto: niveauDepuis(avg), niveau: manuel || niveauDepuis(avg), manuel: !!manuel };
+      competences[c.code] = { avg, brut, n: vals[c.code].length, auto: niveauDepuis(avg), niveau: manuel || niveauDepuis(avg), manuel: !!manuel,
+        aligne: !!alignement && brut != null && Math.abs(avg - brut) >= 0.005 };
     }
-    return { comps, prov, sansReste, nbFait, total: comptes.length, complete: comptes.length > 0 && nbFait === comptes.length,
+    return { comps, prov, sansReste, nbFait, total: comptes.length, complete, forcee,
+      statut: complete ? 'complete' : forcee ? 'forcee' : 'provisoire',
+      alignement: alignement ? { delta: alignement.delta, plafonne: alignement.plafonne } : null,
       reste: comptes.filter(c => !c.complet).map(c => c.reste), competences };
   }
 
@@ -391,7 +425,7 @@
 
   function ligneDetail(e, colspan) {
     const li = e.res.comps.filter(c => c.compte || c.note != null || c.absent).map(c => `<li><strong>${esc(c.def.libelle)}</strong> : ${c.detail}</li>`).join('');
-    const co = CFG.competences.map(c => { const x = e.res.competences[c.code]; return `${esc(c.nom)} : ${x.avg == null ? 'non évalué' : fmt(x.avg, 2) + '/2'}${x.manuel ? ' (corrigé : ' + esc(libNiveau(x.niveau)) + ')' : ''}`; }).join(' · ');
+    const co = CFG.competences.map(c => { const x = e.res.competences[c.code]; return `${esc(c.nom)} : ${x.avg == null ? 'non évalué' : fmt(x.avg, 2) + '/2'}${x.aligne ? ' (copies : ' + fmt(x.brut, 2) + ', alignée sur la note)' : ''}${x.manuel ? ' (corrigé : ' + esc(libNiveau(x.niveau)) + ')' : ''}`; }).join(' · ');
     return `<tr class="detail"><td colspan="${colspan}"><ul>${li}</ul><p class="petit">Classe ${esc(NIVEAU_LIB[e.niveau] || 'non détectée')} — cotation moyenne par compétence : ${co}</p></td></tr>`;
   }
 
@@ -406,7 +440,9 @@
       const r = e.res, ouvert = state.ouverts.has(e.cle);
       const note = r.prov == null ? '–' : `<span class="note20">${fmt(r.prov, 1)}</span><small>/20</small>`;
       const sous = r.complete ? '<br><span class="badge ok">✓ Moyenne complète</span>'
-        : (r.prov == null ? '' : `<br><span class="badge cours">Provisoire</span><br><span class="petit">${fmt(r.sansReste, 1)} si le reste = 0</span>`);
+        : r.prov == null ? ''
+        : r.forcee ? `<br><span class="badge force" title="Moyenne calculée sur l’existant ; les compétences sont alignées sur cette note">Cotation forcée</span><br><span class="petit">${fmt(r.sansReste, 1)} si le reste = 0</span><br><button type="button" class="btn-forcer defaire" data-defaire="${esc(e.cle)}">Annuler le forçage</button>`
+        : `<br><span class="badge cours">Provisoire</span><br><span class="petit">${fmt(r.sansReste, 1)} si le reste = 0</span><br><button type="button" class="btn-forcer" data-forcer="${esc(e.cle)}" title="Accepter la moyenne actuelle (${fmt(r.prov, 1)}/20) et aligner les compétences dessus">Forcer la cotation</button>`;
       return `<tr>
         <td><button type="button" class="nom" data-detail="${esc(e.cle)}" aria-expanded="${ouvert}">${esc(e.nom)}</button></td>
         <td>${esc(e.classe) || '–'}</td>
@@ -431,15 +467,25 @@
     </table>`;
   }
 
+  /* état de la cotation d'un élève (onglet Compétences) */
+  function cotationCompetences(e) {
+    const r = e.res;
+    if (r.prov == null) return '<span class="petit">–</span>';
+    if (r.complete) return `<span class="badge ok" title="Niveaux alignés sur la note de ${fmt(r.prov, 1)}/20">✓ cohérente avec ${fmt(r.prov, 1)}/20</span>`;
+    if (r.forcee) return `<span class="badge force">Cotation forcée</span><br><span class="petit">sur ${fmt(r.prov, 1)}/20</span><br><button type="button" class="btn-forcer defaire" data-defaire="${esc(e.cle)}">Annuler</button>`;
+    return `<span class="badge cours">Provisoire</span><br><span class="petit">niveaux d’après les copies seules</span><br><button type="button" class="btn-forcer" data-forcer="${esc(e.cle)}" title="Accepter la moyenne actuelle (${fmt(r.prov, 1)}/20) et aligner les compétences dessus">Forcer la cotation</button>`;
+  }
+
   function rendreCompetences(liste) {
-    const colspan = CFG.competences.length + 2;
+    const colspan = CFG.competences.length + 3;
     const lignes = liste.map(e => {
       const ouvert = state.ouverts.has(e.cle);
       return `<tr>
         <td><button type="button" class="nom" data-detail="${esc(e.cle)}" aria-expanded="${ouvert}">${esc(e.nom)}</button></td>
         <td>${esc(e.classe) || '–'}</td>
         ${CFG.competences.map(c => { const x = e.res.competences[c.code];
-          return `<td><button type="button" class="cellule-niv${x.manuel ? ' manuel' : ''}" data-niveau="${esc(e.cle)}|${c.code}" title="${esc(c.nom)} : ${esc(libNiveau(x.niveau))}${x.avg != null ? ' (' + fmt(x.avg, 2) + '/2)' : ''}${x.manuel ? ' — saisi à la main' : ''}. Cliquer pour modifier." aria-haspopup="menu">${sym(x.niveau)}<span class="val">${x.niveau}</span><span class="petit">${esc(libNiveau(x.niveau))}</span></button></td>`; }).join('')}
+          return `<td><button type="button" class="cellule-niv${x.manuel ? ' manuel' : ''}" data-niveau="${esc(e.cle)}|${c.code}" title="${esc(c.nom)} : ${esc(libNiveau(x.niveau))}${x.avg != null ? ' (' + fmt(x.avg, 2) + '/2' + (x.aligne ? ', copies : ' + fmt(x.brut, 2) + ', alignée sur la note' : '') + ')' : ''}${x.manuel ? ' — saisi à la main' : ''}. Cliquer pour modifier." aria-haspopup="menu">${sym(x.niveau)}<span class="val">${x.niveau}</span><span class="petit">${esc(libNiveau(x.niveau))}</span></button></td>`; }).join('')}
+        <td>${cotationCompetences(e)}</td>
       </tr>${ouvert ? ligneDetail(e, colspan) : ''}`;
     }).join('');
     const pied = CFG.competences.map(c => {
@@ -449,9 +495,9 @@
     }).join('');
     return `<table>
       <thead><tr>${enteteTri('nom', 'Élève')}${enteteTri('classe', 'Classe')}
-        ${CFG.competences.map(c => `<th scope="col">${esc(c.nom)}<br><span class="petit">${c.code}</span></th>`).join('')}</tr></thead>
+        ${CFG.competences.map(c => `<th scope="col">${esc(c.nom)}<br><span class="petit">${c.code}</span></th>`).join('')}<th scope="col">Cotation</th></tr></thead>
       <tbody>${lignes || `<tr><td colspan="${colspan}">Aucun élève à afficher.</td></tr>`}</tbody>
-      <tfoot><tr><td>Moyenne de la classe</td><td>${liste.length} él.</td>${pied}</tr></tfoot>
+      <tfoot><tr><td>Moyenne de la classe</td><td>${liste.length} él.</td>${pied}<td></td></tr></tfoot>
     </table>`;
   }
 
@@ -518,7 +564,7 @@
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
       ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la production de l’élève (Tableur, PyLab, NumWorks : réalisation, démarche, conclusion) valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
-      : `<p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
+      : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle et aligne les compétences dessus (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
   /* ---------- menu de correction d'un niveau ---------- */
@@ -609,8 +655,33 @@
   document.addEventListener('click', ev => { if (!boite.hidden && !boite.contains(ev.target) && !ev.target.closest('[data-note]')) fermerNote(); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !boite.hidden) fermerNote(); });
 
+  /* ---------- « Forcer la cotation » : accepter la moyenne provisoire (existant) et aligner les compétences ---------- */
+  async function forcerCotation(cles, defaire = false) {
+    cles = cles.filter(Boolean); if (!cles.length) return;
+    const q = sb.from('notation_cotations_forcees'), chapitre = state.chap.id, maintenant = new Date().toISOString();
+    const parCle = new Map(state.eleves.map(x => [x.cle, x]));
+    const { error } = defaire
+      ? await q.delete().eq('chapitre', chapitre).in('eleve_cle', cles)
+      : await q.upsert(cles.map(c => ({ eleve_cle: c, chapitre, eleve_nom: parCle.get(c)?.nom || null,
+          note_20: parCle.get(c)?.res.prov == null ? null : Math.round(parCle.get(c).res.prov * 100) / 100, forcee_le: maintenant })), { onConflict: 'eleve_cle,chapitre' });
+    if (error) { setStatut('Enregistrement impossible : ' + error.message, true); return; }
+    for (const c of cles) {
+      if (defaire) state.forcees.delete(c); else state.forcees.set(c, parCle.get(c)?.res.prov ?? null);
+      const e = parCle.get(c); if (e) e.res = calculer(e);
+    }
+    setStatut(''); rendre();
+  }
+  $('#btn-forcer-tout').addEventListener('click', () => {
+    const cibles = visibles().filter(e => e.res.statut === 'provisoire' && e.res.prov != null);
+    if (!cibles.length) { setStatut('Aucune moyenne provisoire à forcer dans la sélection affichée.'); return; }
+    if (!confirm(`Forcer la cotation de ${cibles.length} élève${cibles.length > 1 ? 's' : ''} (chapitre ${state.chap.id}${state.opt.classe ? ', classe ' + state.opt.classe : ''}) ?\nLa moyenne actuelle sera acceptée et les compétences alignées dessus. Réversible élève par élève.`)) return;
+    forcerCotation(cibles.map(e => e.cle));
+  });
+
   /* ---------- interactions ---------- */
   $('#zone').addEventListener('click', ev => {
+    const fo = ev.target.closest('[data-forcer]'); if (fo) return forcerCotation([fo.dataset.forcer]);
+    const de = ev.target.closest('[data-defaire]'); if (de) return forcerCotation([de.dataset.defaire], true);
     const t = ev.target.closest('[data-tri]');
     if (t) { const col = t.dataset.tri; state.tri = { col, dir: state.tri.col === col ? -state.tri.dir : 1 }; return rendre(); }
     const d = ev.target.closest('[data-detail]');
@@ -660,8 +731,8 @@
     const chap = state.chap, liste = visibles();
     const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
     const nb = v => v == null ? '' : String(Math.round(v * 100) / 100).replace('.', ',');
-    const tete = ['Élève', 'Classe', ...chap.composantes.map(d => `${d.libelle} /10`), 'Activités faites', 'Moyenne provisoire /20', 'Note /20 (reste = 0)', 'Reste à faire', ...CFG.competences.map(c => `${c.nom} (niveau)`)];
-    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => c.absent ? 'A' : (c.def.valorisation && c.note != null && !c.valorisee ? nb(c.note) + ' (non retenue)' : nb(c.note))), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
+    const tete = ['Élève', 'Classe', ...chap.composantes.map(d => `${d.libelle} /10`), 'Activités faites', 'Moyenne provisoire /20', 'Note /20 (reste = 0)', 'Reste à faire', 'Cotation', ...CFG.competences.map(c => `${c.nom} (niveau)`)];
+    const lignes = liste.map(e => [e.nom, e.classe, ...e.res.comps.map(c => c.absent ? 'A' : (c.def.valorisation && c.note != null && !c.valorisee ? nb(c.note) + ' (non retenue)' : nb(c.note))), `${e.res.nbFait}/${e.res.total}`, nb(e.res.prov), nb(e.res.sansReste), e.res.reste.join(', '), { complete: 'complète', forcee: 'forcée', provisoire: 'provisoire' }[e.res.statut], ...CFG.competences.map(c => e.res.competences[c.code].niveau)]);
     const csv = '\ufeff' + [tete, ...lignes].map(l => l.map(cell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
