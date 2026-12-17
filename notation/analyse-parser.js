@@ -19,7 +19,11 @@ const RE_BADGE_G = /\b(APP|ANA|REA|VAL|COM)\s+NOTE\s+0\s+1\s+2\b/g;
 const RE_PIED = [
   /^id=[0-9a-f]+\s*$/i,
   /^https?:\/\/\S+(\s+\d+\/\d+)?\s*$/i,
-  /^\d{2}\/\d{2}\/\d{4}\s+\d{1,2}:\d{2}\b/,
+  /^\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}\b/,                                  // date/heure d'impression (« 17/12/2026, 08:57 »)
+  /^\d+\s+sur\s+\d+\s*$/i,                                                          // pagination du navigateur (« 1 sur 2 »)
+  /^\d+\s+sur\s+\d+\s+\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}\b/i,               // pagination + date sur la même ligne
+  /^MermozLab_\S*(\s+about:\S+)?\s*$/i,                                              // titre du document + URL (« MermozLab_… about:srcdoc »)
+  /^about:(srcdoc|blank)\s*$/i,
   /^MathiLab\s+—\s+Mermoz Lab/i,
   /^SciLab\s+—\s+Mermoz Lab/i,
   /^PyLab\s+—\s+Mermoz Lab/i,
@@ -36,13 +40,19 @@ const RE_ID_G = /(?:^|\s)id\s*=\s*[0-9a-f]{6,}\b/gi;
 const RE_BAREME = /(?:^|\s)B\s*A\s*R\s*[ÈE]\s*M\s*E\s*T\s*O\s*T\s*A\s*L\s*N\s*O\s*T\s*E[\s\S]*$/i;   // tolérant aux lettres espacées par pdf.js (« B ARÈ M E TO TAL NO TE »)
 const RE_BAREME_LEGENDE = /(?:^|\s)0\s*=\s*non\s+trait[ée]\s*[·.•-]?\s*1\s*=\s*partiel[\s\S]*$/i;
 
+/* En-têtes / pieds de page ajoutés par le navigateur lors de l'impression en PDF (réglage « En-têtes et pieds de page ») :
+   « 1 sur 2 17/12/2026, 08:57 » et « MermozLab_anti-triche_17122026 about:srcdoc ». Ils ne font jamais partie d'une réponse. */
+const RE_ENTETE_NAVIGATEUR_G = /(?:^|\s)(?:\d+\s+sur\s+\d+\s+)?\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?=\s|$)|(?:^|\s)MermozLab_\S*(?:\s+about:\S+)?|(?:^|\s)about:(?:srcdoc|blank)\b/gi;
+const RE_LIGNE_PAGINATION = /^\d+\s+sur\s+\d+$/i;
+
 /** Retire de n'importe quel texte les identifiants « id=xxxxxxxx », le bloc « BARÈME TOTAL NOTE… » et les lignes devenues vides. */
 export function retirerIdPdf(texte) {
   return String(texte ?? "")
     .replace(RE_BAREME, "")
     .replace(RE_BAREME_LEGENDE, "")
     .split("\n")
-    .map(l => l.replace(RE_ID_G, "").replace(/[ \t]+$/g, ""))
+    .map(l => l.replace(RE_ID_G, "").replace(RE_ENTETE_NAVIGATEUR_G, "").replace(/[ \t]+$/g, ""))
+    .filter(l => !RE_LIGNE_PAGINATION.test(l.trim()))
     .filter((l, i, a) => l.trim() !== "" || a.length === 1)
     .join("\n")
     .trim();
