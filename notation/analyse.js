@@ -11,6 +11,7 @@ import {
   ONGLET_PRODUCTIONS, LIBELLE_PRODUCTIONS, evaluerRealisation, evaluerCommentaireLocal, chargeProduction,
   appliquerCotationsProduction, commentaireProduction, chapitreValide
 } from "./analyse-productions.js";
+import { lireScan, completerEnteteScan } from "./analyse-scan.js";
 import { chargerEnonce, imagesDepuisPdf, chargeCapture, appelerCapture, justificationCapture } from "./analyse-numworks.js";
 import { ajouterRubriques, appliquerControles, recalculerAuto, evaluerRubriquesPhysique, questionsReelles, estRubrique } from "./analyse-rubriques.js";
 
@@ -109,9 +110,14 @@ async function traiterFichiers(fichiers) {
       const emp = await empreinte(buffer);
       if (copies.some(c => c.empreinte === emp)) { doublons++; continue; }
       const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
-      const lignes = await lignesDepuisPdf(doc);
-      if (!lignes.length) throw new Error("PDF sans texte lisible (scan ?)");
-      const r = analyserLignes(lignes, f.name);
+      let lignes = await lignesDepuisPdf(doc);
+      let scan = "";
+      if (!lignes.length) {          // PDF sans couche texte (« Microsoft Print To PDF », scan) : transcription IA, sinon OCR
+        const lu = await lireScan(doc, sb, t => message(msg, `${f.name} : ${t}`, "info"));
+        lignes = lu.lignes; scan = lu.source;
+      }
+      const r = analyserLignes(lignes, f.name, { scan });
+      if (scan) completerEnteteScan(r, CHAPITRES());
       if (r.outil === "numworks") {                       // pages en images : l'IA lira la capture de l'écran
         try { r.images = await imagesDepuisPdf(doc); } catch (e) { console.warn("[notation] Pages NumWorks non converties en images", e); r.images = []; }
       }

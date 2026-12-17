@@ -302,7 +302,12 @@ function lireOutil(outil, lignesOutil, res) {
   res.questions = questionsProduction(outil, reponse, commentaire);
 }
 
-export function analyserLignes(lignes, nomFichier = "") {
+/** Ordre habituel des compétences des questions Q1…Q5 des TD MathiLab (repris du tableau d'auto-évaluation). */
+const ORDRE_MATHILAB = ["APP", "REA", "ANA", "VAL", "COM"];
+
+/** options.scan : "ia" | "ocr" quand le PDF n'a pas de couche texte (lignes issues de analyse-scan.js). */
+export function analyserLignes(lignes, nomFichier = "", options = {}) {
+  const scan = options.scan || "";
   lignes = lignes.map(l => {   // réparation idempotente des mots coupés (aussi pour des lignes fournies sans passer par lignesDepuisPdf)
     const cellules = l.cellules.map(reparerCellule);
     return { ...l, cellules, texte: cellules.join(" ").replace(/\s+/g, " ").trim() };
@@ -340,6 +345,12 @@ export function analyserLignes(lignes, nomFichier = "") {
       const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
       res.titre = sous ? `${res.codeTd} — ${sous}` : res.codeTd;
     }
+  }
+
+  if (scan && !res.titre) {      // pastille « DOMAINE — TDxx » illisible : le titre est la ligne de texte qui précède le bloc NOM
+    const cand = entete.map(l => l.texte).find(t => !/Compte|MathiLab|SciLab|PyLab|Bac\s*Pro|\d{1,2}\/\d{1,2}\/\d{4}/i.test(t)
+      && /[A-Za-zÀ-ÿ]{4,}\s+\S+\s+[A-Za-zÀ-ÿ]{3,}/.test(t));
+    if (cand) res.titre = nettoyer(cand);
   }
 
   // --- Élève : ligne d'étiquettes puis ligne de valeurs (4 cellules)
@@ -454,6 +465,18 @@ export function analyserLignes(lignes, nomFichier = "") {
         res.autoevaluation.push({ sigle: c[1], capacite: c[2], niveau: parseInt(c[c.length - 1], 10) });
       }
     }
+  }
+
+  // --- PDF sans couche texte : badges de compétence parfois illisibles
+  if (scan) {
+    const standard = /math/i.test(res.matiere) && res.questions.length > 0 && res.questions.every(x => !x.sujet && x.numero >= 1 && x.numero <= 5);
+    let deduites = 0;
+    res.questions.forEach(x => { if (!x.competence && standard) { x.competence = ORDRE_MATHILAB[x.numero - 1]; deduites++; } });
+    if (deduites) res.avertissements.push("Compétences déduites de l’ordre habituel des questions MathiLab (badges illisibles sur le PDF sans texte).");
+    res.avertissements.push(scan === "ia"
+      ? "PDF sans texte : transcrit par l’IA (vision). Vérifier les chiffres et les réponses avant de valider."
+      : "PDF sans texte : lu par OCR local, moins fiable (chiffres souvent mal lus, 0 lu 6, 9 ou ©). Vérifier les réponses avant de valider.");
+    res.scan = scan;
   }
 
   // --- Comptes rendus « outil » (PyLab, GéoGébra, NumWorks)
