@@ -212,6 +212,7 @@ body.alertes main{padding-bottom:6rem}
   body.alertes{background:#fff;min-height:0;padding:0}
   body.alertes .entete,body.alertes main>.sous-titre,body.alertes .stats,
   body.alertes .panneau,body.alertes .btn-imprimer{display:none!important}
+  body.alertes:not(.prof) main{display:none!important}
   body.alertes main{max-width:none;width:100%;margin:0;padding:0}
   body.alertes h1{font-size:15pt;margin:0 0 2mm}
   body.alertes .infos-impression{display:block;margin:0 0 4mm;font-size:9pt}
