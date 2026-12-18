@@ -84,7 +84,7 @@ document.getElementById('btn-imprimer')?.addEventListener('click', () => {
 
   const reference = parseFloat(document.getElementById('mesure-reference')?.value);
   const valeurs = [...document.querySelectorAll('#tbody-mesures tr')]
-    .map(tr => parseFloat(tr.children[1]?.textContent));
+    .map(tr => parseFloat(String(tr.children[1]?.textContent ?? '').replace(/[\s\u00A0\u202F]/g, '').replace(',', '.')));
 
   if (valeurs.length >= 2 && !Number.isNaN(reference)) {
     const stats = calculerStatistiques(valeurs);
