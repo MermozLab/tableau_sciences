@@ -19,7 +19,10 @@ export function lireTexte(id) {
    ============================================================ */
 
 export function nombre(v) {
-    const n = parseFloat(v);
+    // Accepte la virgule décimale et les séparateurs de milliers : « 1 234,5 » → 1234.5
+    const n = parseFloat(
+        String(v ?? "").replace(/[\s\u00A0\u202F]/g, "").replace(",", ".").replace("\u2212", "-")
+    );
     return Number.isFinite(n) ? n : 0;
 }
 

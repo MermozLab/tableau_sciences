@@ -515,6 +515,20 @@ ${feuilles.map(h => `<link rel="stylesheet" href="${e(h)}">`).join('\n')}
       // donnait un PDF sans mise en page (logo géant, texte brut).
       await attendreFeuilles(doc);
 
+      // Typographie du PDF : x / y en italique, virgule décimale et séparateur de milliers
+      // (js/typographie.js ; l'iframe n'est pas observée, on l'applique ici).
+      // Pages sans js/typographie.js (PyLab, NumWorks, GéoGébra…) : chargement à la demande,
+      // en mode manuel (la page vivante n'est pas modifiée, seul le PDF l'est).
+      try {
+        if (!window.Typographie) {
+          window.TYPOGRAPHIE_MANUELLE = true;
+          await import('./typographie.js');
+        }
+        window.Typographie?.appliquer(doc.body);
+      } catch (err) {
+        console.warn('[compte-rendu] typographie :', err);
+      }
+
       // Polices et images (graphiques) prêtes avant l'ouverture du dialogue.
       try {
         await Promise.all([
