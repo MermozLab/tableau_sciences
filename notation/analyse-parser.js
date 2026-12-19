@@ -321,7 +321,11 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
           cellules: l.cellules.map(c => c.replace(RE_ID_G, "").trim()).filter(Boolean) }
       : l)
     .filter(l => l.texte !== "");
-  const L = sansId.filter(l => !RE_PIED.some(re => re.test(l.texte)));
+  const Lcomplet = sansId.filter(l => !RE_PIED.some(re => re.test(l.texte)));
+  // Les « Annexes au compte rendu » (documents Tableur, NumWorks, PyLab… joints au module par js/compte-rendu.js)
+  // ne sont pas des réponses : elles sont écartées, sinon le module serait pris pour une production d'outil.
+  const iAnnexes = Lcomplet.findIndex(l => /^Annexes\s+au\s+compte[\s-]rendu$/i.test(l.texte));
+  const L = iAnnexes >= 0 ? Lcomplet.slice(0, iAnnexes) : Lcomplet;
   const res = {
     outil: "", outilDonnees: null,
     matiere: "", domaine: "", codeTd: "", titre: "", niveau: "", classe: "",
