@@ -316,12 +316,16 @@
         r = { note, complet: note != null, reste: def.court, detail: detailCopies(l) };
       } else if (def.type === 'puzzle') {
         const lettres = [...new Set([...def.sujets, ...Object.keys(e.slots).filter(k => k.startsWith('puzzle:')).map(k => k.slice(7))])];
-        const sujets = lettres.map(s => { const l = e.slots['puzzle:' + s] || []; return { s, l, note: noteListe(l, agg) }; });
+        const sujets = lettres.map(s => {
+          const l = e.slots['puzzle:' + s] || [], auto = noteListe(l, agg), man = state.notesMan.get(`${e.cle}|puzzle:${s}`);
+          const absent = man === 'A', saisie = man != null && !absent && !Number.isNaN(man);   // note saisie à la main pour ce sujet (clic sur A / B / C)
+          return { s, l, auto, absent, saisie, note: absent ? null : saisie ? man : auto };
+        });
         const faits = sujets.filter(x => x.note != null);
         const manque = Math.max(0, def.sujetsRequis - faits.length);
         r = { sujets, note: faits.length ? moy(faits.map(x => x.note)) : null, complet: manque === 0, manque,
           reste: manque ? `${def.court} (${manque} sujet${manque > 1 ? 's' : ''})` : '',
-          detail: sujets.filter(x => x.l.length).map(x => `sujet ${x.s} : ${detailCopies(x.l)}`).join(' — ') || 'aucune copie' };
+          detail: sujets.filter(x => x.l.length || x.saisie || x.absent).map(x => `sujet ${x.s} : ` + (x.absent ? 'absent (A)' : x.saisie ? `note saisie à la main : ${fmt(x.note, 1)}/10` + (x.l.length ? ` (calcul automatique : ${detailCopies(x.l)})` : '') : detailCopies(x.l))).join(' — ') || 'aucune copie' };
       } else {
         const l = e.pm[def.id] || []; const note = noteListe(l, def.type === 'auto' ? 'best' : agg);
         r = { note, complet: note != null, reste: def.court,
@@ -410,7 +414,13 @@
     if (c.facultatif) return `<td>${noteBtn('facultatif', 'petit btn-note', 'Facultatif — cliquer pour saisir une note à la main')}</td>`;
     const valeur = c.note != null ? `<span class="note fait">${fmt(c.note, 1)}<small>/10</small></span>${c.saisie ? ' <span class="stylo" aria-hidden="true">✎</span>' : ''}` : '';
     if (c.def.type === 'puzzle') {
-      const chips = c.sujets.filter(x => x.note != null || c.def.sujets.includes(x.s)).map(x => x.note != null ? `<span class="chip" title="Sujet ${esc(x.s)}">${esc(x.s)} : ${fmt(x.note, 1)}</span>` : `<span class="chip vide" title="Sujet ${esc(x.s)} non réalisé">${esc(x.s)} –</span>`).join('');
+      const chips = c.sujets.filter(x => x.note != null || x.absent || c.def.sujets.includes(x.s)).map(x => {
+        const cs = `${esc(e.cle)}|puzzle:${esc(x.s)}`;
+        const [cls, txt, titre] = x.absent ? ['absent', `${esc(x.s)} : abs.`, `Sujet ${esc(x.s)} — absent. Cliquer pour modifier`]
+          : x.note != null ? [x.saisie ? 'saisie' : '', `${esc(x.s)} : ${fmt(x.note, 1)}${x.saisie ? ' ✎' : ''}`, x.saisie ? `Sujet ${esc(x.s)} — note saisie à la main. Cliquer pour modifier ou supprimer` : `Sujet ${esc(x.s)} — cliquer pour remplacer par une note saisie à la main`]
+          : ['vide', `${esc(x.s)} –`, `Sujet ${esc(x.s)} non réalisé — cliquer pour saisir la note à la main`];
+        return `<button type="button" class="chip btn-note ${cls}" data-note="${cs}" title="${titre}">${txt}</button>`;
+      }).join('');
       const etat = c.complet ? '' : `<br>${noteBtn(`${c.manque} sujet${c.manque > 1 ? 's' : ''} à faire`, 'afaire btn-note', 'Cliquer pour saisir la note du puzzle à la main')}`;
       const val = c.note != null ? `<br>${noteBtn(valeur, 'btn-note btn-valeur' + (c.saisie ? ' saisie' : ''), 'Cliquer pour modifier la note')}` : '';
       return `<td>${chips}${val}${etat}</td>`;
@@ -563,7 +573,7 @@
 
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
-      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la composante est la moyenne de toutes les productions de l’élève sur le chapitre (Tableur, PyLab, NumWorks, GéoGébra, y compris les annexes des comptes rendus : réalisation, démarche, conclusion) ; elle valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
+      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la composante est la moyenne de toutes les productions de l’élève sur le chapitre (Tableur, PyLab, NumWorks, GéoGébra, y compris les annexes des comptes rendus : réalisation, démarche, conclusion) ; elle valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : cliquer sur A, B ou C pour saisir à la main la note d’un sujet ; moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
       : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle et aligne les compétences dessus (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
@@ -607,7 +617,7 @@
     cibleNote = btn.dataset.note;
     const [cle, comp] = cibleNote.split('|'); const e = state.eleves.find(x => x.cle === cle); if (!e) return;
     const def = state.chap.composantes.find(c => c.id === comp); const existante = state.notesMan.get(cibleNote);
-    boite.innerHTML = `<div class="tete">${esc(e.nom)} — ${esc(def ? def.libelle : comp)}</div>
+    boite.innerHTML = `<div class="tete">${esc(e.nom)} — ${esc(def ? def.libelle : comp.startsWith('puzzle:') ? 'Puzzle · sujet ' + comp.slice(7) : comp)}</div>
       <label class="champ-note">Note sur 10 (ou A si absent)
         <input type="text" inputmode="decimal" id="note-saisie" autocomplete="off" placeholder="ex. 7,5 ou A" value="${existante != null ? esc(String(existante).replace('.', ',')) : ''}"></label>
       <p class="petit" id="note-erreur" role="alert" hidden></p>

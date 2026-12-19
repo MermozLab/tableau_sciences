@@ -49,6 +49,12 @@ tbody tr:hover td{background:#f1f6fe}
 .fait::before{content:"✓ ";color:var(--ok)}
 .chip{display:inline-block;margin:0 .1rem;padding:0 .35rem;border-radius:5px;background:var(--bleu-clair);font-size:.75rem}
 .chip.vide{background:transparent;border:1px dashed var(--gris);color:var(--gris)}
+/* pastilles de sujet A / B / C cliquables (saisie manuelle de la note du sujet) */
+button.chip{font:inherit;font-size:.75rem;color:inherit;cursor:pointer;padding:0 .35rem;border:0;background:var(--bleu-clair);border-radius:5px}
+button.chip.vide{background:transparent;border:1px dashed var(--gris);color:var(--gris)}
+button.chip:hover,button.chip:focus-visible{background:var(--bleu-clair);color:var(--bleu);border-color:var(--bleu)}
+button.chip.saisie{box-shadow:inset 0 0 0 1.5px var(--bleu)}
+button.chip.absent{background:#eceff3;color:var(--gris);box-shadow:inset 0 0 0 1.5px var(--gris)}
 .note20{font-size:1.05rem;font-weight:800;color:var(--bleu-fonce)}
 .badge{display:inline-block;border-radius:999px;padding:0 .5rem;font-size:.72rem;font-weight:700}
 .badge.ok{background:#dff3e4;color:#14692a}.badge.cours{background:#fdeccf;color:#7a4b00}
