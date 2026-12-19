@@ -16,6 +16,9 @@
 
   function $(id) { return document.getElementById(id); }
 
+  // Vrai quand le classeur est partagé dans une salle : le pré-remplissage depuis un module n'y touche pas.
+  T.enSalle = function () { return !!C.actif; };
+
   /* ---------------- préférences ---------------- */
   function lirePrefs() {
     try { return JSON.parse(localStorage.getItem(CLE_PREF) || '{}') || {}; } catch (e) { return {}; }

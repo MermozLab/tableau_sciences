@@ -624,6 +624,29 @@
     return f;
   };
 
+  /* Nom de feuille tiré d'un titre d'onglet d'activité : même règles que nomValide (31 caractères max, comme Excel),
+     mais un titre trop long est coupé à un mot entier et terminé par « … ». */
+  function nomActivite(titre) {
+    var n = String(titre || '').replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (n.length > 31) {
+      var coupe = n.slice(0, 30), i = coupe.lastIndexOf(' ');
+      n = (i > 12 ? coupe.slice(0, i) : coupe).replace(/[\s,;:.\-–]+$/, '') + '…';
+    }
+    return n;
+  }
+
+  /* Pré-remplissage depuis un module (js/navigation.js → js/choix-chapitre.js) : la feuille porte le nom de l'onglet
+     d'activité d'où l'élève a ouvert le tableur. Classeur vide à une feuille → elle est renommée ; feuille de ce nom
+     déjà présente → elle est activée ; sinon une nouvelle feuille est ajoutée. Jamais dans une salle collaborative. */
+  T.ouvrirFeuilleActivite = function (titre) {
+    var nom = nomActivite(titre);
+    if (!nom || !T.feuilles.length || (T.enSalle && T.enSalle())) { return; }
+    var existante = T.feuilles.filter(function (f) { return f.nom.toLowerCase() === nom.toLowerCase(); })[0];
+    if (existante) { activer(T.feuilles.indexOf(existante), true); return; }
+    if (T.feuilles.length === 1 && T.classeurVide()) { T.renommerFeuille(T.feuilles[0].id, nom); return; }
+    T.ajouterFeuille(nom);
+  };
+
   T.reordonner = function (ids) {
     var courante = T.feuilleActive(), nouvelle = [];
     ids.forEach(function (id) { var f = T.feuilleParId(id); if (f) { nouvelle.push(f); } });
@@ -853,5 +876,11 @@
     if (!restaurer()) { T.chargerClasseur(null, { silencieux: true }); }
     T.rafraichirStatut();
     T.emit('pret');
+    /* Ouvert depuis un module : la feuille prend le nom de l'onglet d'activité (puis à chaque nouveau clic dans le module) */
+    var demande = window.MermozChapitre && window.MermozChapitre.demande && window.MermozChapitre.demande();
+    if (demande && demande.onglet) { T.ouvrirFeuilleActivite(demande.onglet); }
+    window.addEventListener('mermoz-chapitre-demande', function (e) {
+      if (e.detail && e.detail.onglet) { T.ouvrirFeuilleActivite(e.detail.onglet); }
+    });
   };
 })();
