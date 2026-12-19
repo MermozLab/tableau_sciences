@@ -302,6 +302,48 @@ function lireOutil(outil, lignesOutil, res) {
   res.questions = questionsProduction(outil, reponse, commentaire);
 }
 
+/* ---------- Annexes du compte rendu d'un module (documents d'outils, voir js/compte-rendu.js) ---------- */
+
+const RE_TITRE_ANNEXE = /^Annexe\s+\d+\s*[—–-]\s*(.+)$/i;
+
+/** Lignes situées après « Annexes au compte rendu » → [{ titre, lignes }], une entrée par « Annexe n — titre ». */
+function decouperAnnexes(lignes) {
+  const annexes = [];
+  for (const l of lignes) {
+    const m = RE_TITRE_ANNEXE.exec(l.texte);
+    if (m) { annexes.push({ titre: nettoyer(m[1]), lignes: [] }); continue; }
+    if (!annexes.length || /^Document imprim[ée] le\b/i.test(l.texte)) continue;
+    annexes[annexes.length - 1].lignes.push(l);
+  }
+  return annexes;
+}
+
+/** Outil d'une annexe, d'après son titre (celui du compte rendu de l'outil) puis son contenu. */
+function outilDeAnnexe(annexe) {
+  const t = annexe.titre;
+  if (/tableur/i.test(t)) return "tableur";
+  if (/python|pylab/i.test(t)) return "pylab";
+  if (/g[ée]og[ée]bra/i.test(t)) return "geogebra";
+  if (/numworks|calculatrice/i.test(t)) return "numworks";
+  const texte = annexe.lignes.map(l => l.texte).join("\n");
+  if (/^[ÉE]diteur Python/im.test(texte)) return "pylab";
+  if (/^Feuille\s*«/im.test(texte) || /^Formules saisies/im.test(texte)) return "tableur";
+  if (/^Construction$/im.test(texte)) return "geogebra";
+  return "";
+}
+
+/**
+ * Analyse une annexe comme une production d'outil (même lecture que le PDF de l'outil : réalisation, chapitre,
+ * commentaire de l'élève). Renvoie null si l'outil n'est pas reconnu.
+ */
+export function analyserAnnexe(annexe, nomFichier = "") {
+  const outil = outilDeAnnexe(annexe);
+  if (!outil) return null;
+  const res = analyserLignes(annexe.lignes, nomFichier, { outil });
+  res.titreAnnexe = annexe.titre;
+  return res;
+}
+
 /** Ordre habituel des compétences des questions Q1…Q5 des TD MathiLab (repris du tableau d'auto-évaluation). */
 const ORDRE_MATHILAB = ["APP", "REA", "ANA", "VAL", "COM"];
 
@@ -323,10 +365,12 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
     .filter(l => l.texte !== "");
   const Lcomplet = sansId.filter(l => !RE_PIED.some(re => re.test(l.texte)));
   // Les « Annexes au compte rendu » (documents Tableur, NumWorks, PyLab… joints au module par js/compte-rendu.js)
-  // ne sont pas des réponses : elles sont écartées, sinon le module serait pris pour une production d'outil.
+  // sont écartées de l'analyse du module (sinon il serait pris pour une production d'outil) et renvoyées dans
+  // res.annexes : chacune est ensuite analysée comme une production (analyserAnnexe), valorisée dans « Productions ».
   const iAnnexes = Lcomplet.findIndex(l => /^Annexes\s+au\s+compte[\s-]rendu$/i.test(l.texte));
   const L = iAnnexes >= 0 ? Lcomplet.slice(0, iAnnexes) : Lcomplet;
   const res = {
+    annexes: iAnnexes >= 0 ? decouperAnnexes(Lcomplet.slice(iAnnexes + 1)) : [],
     outil: "", outilDonnees: null,
     matiere: "", domaine: "", codeTd: "", titre: "", niveau: "", classe: "",
     nom: fich.nom || "", prenom: fich.prenom || "", dateCopie: "", pdfId: fich.pdfId || "",
@@ -484,7 +528,7 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
   }
 
   // --- Comptes rendus « outil » (PyLab, GéoGébra, NumWorks)
-  const outil = detecterOutil(L);
+  const outil = options.outil || detecterOutil(L);
   if (outil) lireOutil(outil, L, res);
 
   // --- Contrôles

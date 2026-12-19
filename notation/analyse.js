@@ -6,7 +6,7 @@
    Accès protégé : connexion Supabase Auth + règles RLS (supabase/notation.sql).
    ========================================================================== */
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-import { lignesDepuisPdf, analyserLignes, retirerIdPdf, OUTILS } from "./analyse-parser.js";
+import { lignesDepuisPdf, analyserLignes, analyserAnnexe, retirerIdPdf, OUTILS } from "./analyse-parser.js";
 import {
   ONGLET_PRODUCTIONS, LIBELLE_PRODUCTIONS, evaluerRealisation, evaluerCommentaireLocal, chargeProduction,
   appliquerCotationsProduction, commentaireProduction, chapitreValide
@@ -121,8 +121,21 @@ async function traiterFichiers(fichiers) {
       if (r.outil === "numworks") {                       // pages en images : l'IA lira la capture de l'écran
         try { r.images = await imagesDepuisPdf(doc); } catch (e) { console.warn("[notation] Pages NumWorks non converties en images", e); r.images = []; }
       }
-      copies.push(nouvelleCopie(r, f.name, emp));
+      const copie = nouvelleCopie(r, f.name, emp);
+      copies.push(copie);
       ajoutes++;
+      // Annexes du compte rendu du module (Tableur, PyLab, NumWorks, GéoGébra) : chacune devient une production
+      // rattachée au chapitre du module, donc valorisée dans « Productions /10 » de « Moyenne par chapitre ».
+      for (const [k, annexe] of (r.annexes || []).entries()) {
+        const ra = analyserAnnexe(annexe, f.name);
+        if (!ra) { echecs.push(`${f.name} (annexe « ${annexe.titre} » : outil non reconnu)`); continue; }
+        Object.assign(ra, { nom: r.nom, prenom: r.prenom, classe: r.classe, niveau: r.niveau, filiere: r.filiere, dateCopie: r.dateCopie, pdfId: "", images: [] });
+        ra.chapitreEleve = ra.chapitreEleve || chapitreDuCompteRendu(r)?.id || "";
+        const copieAnnexe = nouvelleCopie(ra, `${f.name} — annexe ${k + 1} (${annexe.titre})`, `${emp}#annexe${k + 1}`);
+        copieAnnexe.annexeDe = copie.uid;
+        copies.push(copieAnnexe);
+        ajoutes++;
+      }
     } catch (err) {
       echecs.push(`${f.name} (${err.message})`);
     }
@@ -168,6 +181,14 @@ const CHAPITRES = () => (window.CHAPITRES_CONFIG && window.CHAPITRES_CONFIG.chap
 const chapitreDe = c => CHAPITRES().find(x => x.id === c.chapitre);
 const domaineAffiche = chap => chap.groupe.split("·").pop().trim().toUpperCase();      // « Mathématiques · Algèbre » → ALGÈBRE
 const libelleOutil = c => OUTILS[c.outil] || "Réalisation";
+
+/** Chapitre d'un compte rendu de module/TP (domaine + code TD/TP lus dans l'en-tête du PDF), sinon undefined. */
+function chapitreDuCompteRendu(r) {
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5);
+  const code = String(r.codeTd || "").toUpperCase().replace(/\s/g, "");
+  if (!code || !norm(r.domaine)) return undefined;
+  return CHAPITRES().find(x => String(x.filtre.code_td).toUpperCase() === code && norm(domaineAffiche(x)) === norm(r.domaine));
+}
 
 /** Domaine, code TD/TP et titre déduits du chapitre et de l'onglet choisis (c'est ce que lit la page « Moyenne par chapitre »). */
 function appliquerRattachement(c) {
