@@ -23,6 +23,10 @@
  * Option générale : apresImpression (fonction) → appelée quand la boîte d'impression
  *   du navigateur se referme (clic sur « Enregistrer » ou « Annuler » ; événement
  *   afterprint), par exemple pour refermer une fenêtre de la page.
+ * Annexes : un outil (Tableur, NumWorks, PyLab, GéoGébra) dont le menu « Chapitre » est renseigné
+ *   (js/choix-chapitre.js) enregistre son document dans localStorage, par élève et par chapitre ;
+ *   le compte rendu du module de ce chapitre (S02, A01, G03…, identifiant publié par js/navigation.js)
+ *   l'imprime en fin de document sous « Annexes au compte rendu ». annexer: false désactive l'enregistrement.
  * Option graphique : echelle (0.5 = image à 50 % de la largeur).
  * Option commune : position: 'fin' → la rubrique est imprimée après les questions.
  * Option commune : fluide: true → la rubrique peut se poursuivre sur la page suivante
@@ -629,6 +633,111 @@ function identiteIncomplete() {
 }
 
 /* ==========================================================
+   ANNEXES (documents des outils rattachés au compte rendu du module)
+   ========================================================== */
+
+const CLE_ANNEXES = 'mermoz_annexes_chapitre';
+const DUREE_ANNEXE_MS = 60 * 24 * 3600 * 1000;   // 60 jours
+const TAILLE_MAX_ANNEXE = 2500000;               // caractères de HTML par annexe
+
+// Chapitre du module affiché (« S02 »), publié par js/navigation.js ; "" hors module.
+function chapitreDuModule() {
+  return window.MermozModuleCourant?.chapitre || document.documentElement.dataset.chapitre || '';
+}
+
+function sansAccent(texte) {
+  return String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Les annexes sont rangées par élève (identité validée sur l'accueil) : plusieurs élèves
+// peuvent utiliser le même poste sans voir les documents des autres.
+function cleAnnexesEleve() {
+  const id = window.MermozIdentite?.lire() || lireEleve();
+  return sansAccent(id.nom) + '|' + sansAccent(id.prenom);
+}
+
+function lireAnnexesStockees() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CLE_ANNEXES) || '{}');
+    return o && typeof o === 'object' ? o : {};
+  } catch (err) { return {}; }
+}
+
+function ecrireAnnexesStockees(tout) {
+  try { localStorage.setItem(CLE_ANNEXES, JSON.stringify(tout)); return true; } catch (err) { return false; }
+}
+
+function retirerAnnexesPerimees(tout) {
+  const limite = Date.now() - DUREE_ANNEXE_MS;
+  Object.keys(tout).forEach(eleve => {
+    const chapitres = tout[eleve] || {};
+    Object.keys(chapitres).forEach(ch => {
+      Object.keys(chapitres[ch] || {}).forEach(o => { if (!(chapitres[ch][o].date > limite)) delete chapitres[ch][o]; });
+      if (!Object.keys(chapitres[ch] || {}).length) delete chapitres[ch];
+    });
+    if (!Object.keys(chapitres).length) delete tout[eleve];
+  });
+}
+
+// Enregistre (ou remplace) l'annexe d'un outil pour un chapitre. Renvoie false si le stockage est plein :
+// le PDF de l'outil reste généré normalement, seule l'annexe manque.
+function annexer(chapitre, outil, titre, html) {
+  const eleve = cleAnnexesEleve();
+  if (!chapitre || eleve === '|' || !html || html.length > TAILLE_MAX_ANNEXE) return false;
+
+  let tout = lireAnnexesStockees();
+  retirerAnnexesPerimees(tout);
+  tout[eleve] = tout[eleve] || {};
+  tout[eleve][chapitre] = tout[eleve][chapitre] || {};
+  tout[eleve][chapitre][outil] = { titre, date: Date.now(), html };
+  if (ecrireAnnexesStockees(tout)) return true;
+
+  // Stockage plein : on libère d'abord les annexes des autres élèves, puis les autres chapitres du même élève.
+  const miennes = tout[eleve];
+  tout = { [eleve]: miennes };
+  if (ecrireAnnexesStockees(tout)) return true;
+  tout[eleve] = { [chapitre]: miennes[chapitre] };
+  if (ecrireAnnexesStockees(tout)) return true;
+
+  console.warn('[compte-rendu] annexe non enregistrée : stockage du navigateur plein');
+  return false;
+}
+
+// HTML enregistré par ce même module : on retire malgré tout scripts, cadres et gestionnaires d'événements.
+function assainirHtml(html) {
+  const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+  doc.querySelectorAll('script,iframe,object,embed,link,base,meta,form').forEach(n => n.remove());
+  doc.querySelectorAll('*').forEach(n => {
+    [...n.attributes].forEach(a => {
+      if (/^on/i.test(a.name) || (/^(href|src|xlink:href)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+    });
+  });
+  return doc.body.innerHTML;
+}
+
+// Bloc « Annexes au compte rendu » du module affiché ('' s'il n'y a rien à annexer).
+function htmlAnnexes() {
+  const chapitre = chapitreDuModule();
+  if (!chapitre) return '';
+  const entrees = Object.values(lireAnnexesStockees()[cleAnnexesEleve()]?.[chapitre] || {})
+    .filter(a => a && a.html)
+    .sort((a, b) => a.date - b.date);
+  if (!entrees.length) return '';
+
+  const blocs = entrees.map((a, i) => {
+    const quand = new Date(a.date);
+    const saut = i === 0 ? '' : 'break-before:page;page-break-before:always;';
+    return `<section class="cr-annexe" style="${saut}">`
+      + `<h3 style="font-size:11pt;color:#0d4f8a;border-bottom:2px solid #1B6CA8;padding-bottom:2px;margin:10px 0 6px;">Annexe ${i + 1} — ${e(a.titre)}</h3>`
+      + `<p class="cr-vide" style="margin:0 0 6px;font-size:8pt;">Document imprimé le ${e(quand.toLocaleDateString('fr-FR'))} à ${e(quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))}</p>`
+      + assainirHtml(a.html)
+      + '</section>';
+  });
+  return `<div class="cr-annexes" style="break-before:page;page-break-before:always;">`
+    + `<h2 style="font-size:13pt;color:#0d4f8a;margin:0 0 4px;">Annexes au compte rendu</h2>${blocs.join('')}</div>`;
+}
+
+/* ==========================================================
    POINT D'ENTRÉE
    ========================================================== */
 
@@ -663,8 +772,17 @@ export async function genererCompteRendu(config = {}) {
 
   const eleve = lireEleve();
 
+  // Outil dont le menu « Chapitre » est renseigné : son document est aussi annexé au compte rendu du module.
+  const chapitreOutil = config.annexer === false ? '' : (window.MermozChapitre?.id?.() || '');
+  if (chapitreOutil) {
+    annexer(chapitreOutil, [config.domaine, config.tp].filter(Boolean).join('|'), config.titre || config.tp || 'Production', corps);
+  }
+
+  // Compte rendu d'un module : les documents des outils enregistrés pour ce chapitre sont imprimés à la suite.
+  const annexes = chapitreOutil ? '' : htmlAnnexes();
+
   await imprimer(
-    construireDocument(config, eleve, corps),
+    construireDocument(config, eleve, corps + annexes),
     nomFichier(config, eleve) || 'compte-rendu',
     config.apresImpression
   );

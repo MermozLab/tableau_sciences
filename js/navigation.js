@@ -42,6 +42,56 @@ const MODULES_PAR_DEFAUT = {
     "tp-algorithme":   "td01-simuler-une-experience-aleatoire"
 };
 
+/* ==========================================================
+   CHAPITRE COURANT (identifiant du menu « Chapitre » des comptes rendus)
+   tp-statistiques + td02-… → S02 ; tp-algebre + td01-… → A01 ;
+   tp-chimie + tp03-… → C3 (laboratory : un seul chiffre).
+   Source des identifiants : notation/chapitres-config.js.
+   ========================================================== */
+
+const PREFIXES_CHAPITRE = {
+    "tp-statistiques": ["S", 2], "tp-algebre": ["A", 2],
+    "tp-geometrie": ["G", 2],    "tp-algorithme": ["AL", 2],
+    "tp-chimie": ["C", 1],       "tp-acoustique": ["A", 1],
+    "tp-optique": ["O", 1],      "tp-electricite": ["E", 1],
+    "tp-mecanique": ["M", 1],    "tp-signaux": ["S", 1],
+    "tp-thermique": ["T", 1]
+};
+
+function identifiantChapitre(domaine, moduleName) {
+    const prefixe = PREFIXES_CHAPITRE[domaine];
+    const numero = /^t[dp](\d+)-/.exec(moduleName || "");
+    if (!prefixe || !numero) return "";
+    const n = String(parseInt(numero[1], 10));
+    return prefixe[0] + (prefixe[1] === 2 ? n.padStart(2, "0") : n);
+}
+
+// Publie le chapitre du module affiché : lu par js/compte-rendu.js (annexes)
+function publierChapitreCourant(domaine, moduleName) {
+    const chapitre = identifiantChapitre(domaine, moduleName);
+    document.documentElement.dataset.chapitre = chapitre;
+    window.MermozModuleCourant = { domaine, module: moduleName, chapitre };
+}
+
+/* Clic sur un bouton d'outil du module (NumWorks, Tableur, PyLab, GéoGébra) :
+   le chapitre est déposé dans localStorage. L'outil (autre onglet ou autre cadre
+   de l'index) pré-remplit son menu « Chapitre » à son chargement, ou aussitôt
+   s'il est déjà ouvert (événement « storage »). Voir js/choix-chapitre.js. */
+const CLE_CHAPITRE_DEMANDE = "mermoz_chapitre_demande";
+const SELECTEUR_OUTILS = 'a[href*="numworks/"], a[href*="tableur/"], a[href*="pyodide/"], a[data-outil-index], [data-ggb], .btn-pylab';
+
+function annoncerChapitreAuxOutils(evenement) {
+    const bouton = evenement.target && evenement.target.closest
+        ? evenement.target.closest(SELECTEUR_OUTILS) : null;
+    const chapitre = document.documentElement.dataset.chapitre;
+    if (!bouton || !chapitre) return;
+    try {
+        localStorage.setItem(CLE_CHAPITRE_DEMANDE, JSON.stringify({ id: chapitre, t: Date.now() }));
+    } catch (e) {
+        console.warn("localStorage indisponible :", e);
+    }
+}
+
 function getCurrentDomain() {
     const path = window.location.pathname;
 
@@ -165,6 +215,7 @@ async function loadModule(moduleName) {
 
     try {
         setActiveButton(moduleName);
+        publierChapitreCourant(domaine, moduleName);
 
         content.innerHTML = `
         <div class="card">
@@ -297,6 +348,7 @@ window.addEventListener("popstate", () => {
 
 window.addEventListener("DOMContentLoaded", () => {
     initNavigation();
+    content.addEventListener("click", annoncerChapitreAuxOutils, true);
 
     const domaine = getCurrentDomain();
     const hash = resoudreModule(location.hash.replace("#", ""));
