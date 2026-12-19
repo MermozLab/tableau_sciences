@@ -344,7 +344,7 @@ function blocRattachement(c) {
     ? `<p class="aide">Suggestion (${esc(c.suggestion.motif)}) : ${esc(c.suggestion.chapitre)}, onglet « ${esc((cfg.chapitres.find(x => x.id === c.suggestion.chapitre).onglets.find(x => x[0] === c.suggestion.onglet) || [])[1] || "")} ». <button type="button" class="btn btn-discret" data-rattach="suggestion">Appliquer</button></p>` : "";
   return `<div class="contexte rattachement">
     <p><strong>${esc(libelleOutil(c))}</strong> — ${c.chapitreEleve && c.chapitre === c.chapitreEleve
-      ? `chapitre choisi par l’élève : <strong>${esc(c.chapitre)}</strong>. Cette production valorise l’élève dans « Moyenne par chapitre » (composante « Productions » : retenue si elle ne fait pas baisser la moyenne).`
+      ? `chapitre choisi par l’élève : <strong>${esc(c.chapitre)}</strong>. Cette production valorise l’élève dans « Moyenne par chapitre » (composante « Productions » : moyenne de toutes ses productions du chapitre, retenue si elle ne fait pas baisser la moyenne).`
       : `choisissez le chapitre auquel rattacher cette production : elle apparaîtra dans « Moyenne par chapitre » (par défaut dans la composante « Productions », ou dans l’onglet choisi).`}</p>
     <div class="grille-meta">
       <div><label for="c${c.uid}-chap">Chapitre</label><select id="c${c.uid}-chap" data-rattach="chapitre">${optChap}</select></div>

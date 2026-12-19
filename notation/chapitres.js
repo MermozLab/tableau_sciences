@@ -45,7 +45,7 @@
       id: 'o:' + id, type: 'onglet', court: lib, libelle: lib, motifs: radicaux(lib + ' ' + id.replace(/-/g, ' ')),
       niveaux: o.niveaux || [], requis: !o.facultatif
     }));
-    /* Productions des élèves (Tableur, PyLab, NumWorks…) : valorisation, jamais « à faire » (voir valorisation.js) */
+    /* Productions des élèves (Tableur, PyLab, NumWorks…) : valorisation, jamais « à faire » ; note = moyenne de toutes les productions du chapitre (voir valorisation.js) */
     comps.push({ id: 'o:productions', type: 'onglet', court: 'Productions', libelle: 'Productions des élèves (Tableur, PyLab, NumWorks) — valorisation', motifs: [], niveaux: [], requis: false, valorisation: true });
     if (chap.puzzle) comps.push({ id: 'puzzle', type: 'puzzle', court: 'Puzzle', libelle: 'Activités Puzzle (sujets ' + chap.puzzle.sujets.join(', ') + ')', sujets: chap.puzzle.sujets, sujetsRequis: chap.puzzle.requis, niveaux: [], requis: true });
     if (chap.quiz) {
@@ -312,7 +312,7 @@
     const comps = chap.composantes.map(def => {
       let r;
       if (def.type === 'onglet') {
-        const l = e.slots[def.id] || []; const note = noteListe(l, def.valorisation ? 'best' : agg);
+        const l = e.slots[def.id] || []; const note = noteListe(l, def.valorisation ? 'mean' : agg);   // Productions : moyenne de toutes les productions de l'élève sur le chapitre
         r = { note, complet: note != null, reste: def.court, detail: detailCopies(l) };
       } else if (def.type === 'puzzle') {
         const lettres = [...new Set([...def.sujets, ...Object.keys(e.slots).filter(k => k.startsWith('puzzle:')).map(k => k.slice(7))])];
@@ -358,7 +358,7 @@
     const prodNonRetenue = comps.some(r => r.def.valorisation && r.note != null && !r.valorisee);
     for (const [slot, liste] of Object.entries(e.slots)) {
       if (slot === 'o:productions' && prodNonRetenue) continue;     // production non valorisée : ne pèse pas sur les compétences
-      for (const c of retenues(liste, agg)) for (const r of c.notation_reponses || []) {
+      for (const c of retenues(liste, slot === 'o:productions' ? 'mean' : agg)) for (const r of c.notation_reponses || []) {
         const v = r.cotation_prof ?? r.cotation_ia;
         if (v != null && vals[r.competence]) vals[r.competence].push(Number(v));
       }
@@ -563,7 +563,7 @@
 
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
-      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la production de l’élève (Tableur, PyLab, NumWorks : réalisation, démarche, conclusion) valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
+      ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la composante est la moyenne de toutes les productions de l’élève sur le chapitre (Tableur, PyLab, NumWorks, GéoGébra, y compris les annexes des comptes rendus : réalisation, démarche, conclusion) ; elle valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
       : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle et aligne les compétences dessus (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 

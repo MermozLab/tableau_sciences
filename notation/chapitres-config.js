@@ -68,7 +68,8 @@ window.CHAPITRES_CONFIG = {
 
   /* Productions des élèves (Tableur, PyLab, NumWorks, GéoGébra) : l'élève choisit son chapitre et explique sa
      démarche et sa conclusion dans son compte rendu ; l'analyse (analyse.html) les cote (réalisation, démarche,
-     conclusion → note /10) et la page « Moyenne par chapitre » les affiche dans la colonne « Productions ».
+     conclusion → note /10) et la page « Moyenne par chapitre » les affiche dans la colonne « Productions », dont la
+     note est la MOYENNE de toutes les productions (annexes des comptes rendus de module comprises) de l'élève sur le chapitre.
      mode : 'si_favorable' = la note compte seulement si elle relève la moyenne du chapitre (jamais de baisse) ;
             'toujours'      = elle compte comme une composante facultative ordinaire. */
   productions: { mode: 'si_favorable' },

@@ -11,7 +11,8 @@
      Q2  Démarche    (ANA)   cotée par l'IA d'après le commentaire de l'élève
      Q3  Conclusion  (VAL)   cotée par l'IA d'après le commentaire de l'élève
    La note /10 est ensuite rattachée au chapitre (composante « Productions », voir chapitres.js)
-   où elle valorise l'élève : elle compte dans la moyenne seulement si elle ne la fait pas baisser.
+   où la composante vaut la moyenne de toutes les productions de l'élève sur ce chapitre ; elle valorise l'élève :
+   elle compte dans la moyenne seulement si elle ne la fait pas baisser.
 
    Sans IA disponible (quota épuisé…), une pré-analyse locale propose une cotation prudente,
    toujours modifiable par l'enseignant.
