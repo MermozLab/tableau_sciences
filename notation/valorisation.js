@@ -4,6 +4,7 @@
 
    La composante « Productions » d'un chapitre regroupe les réalisations des élèves avec le Tableur, PyLab,
    NumWorks (et GéoGébra) : note /10 = réalisation + démarche expliquée + conclusion (voir analyse-productions.js).
+   Sa note /10 est la moyenne de toutes les productions de l'élève sur le chapitre (calculée par chapitres.js).
    Elle VALORISE l'élève : selon le mode choisi dans chapitres-config.js (productions.mode),
      • « si_favorable » (défaut) : la note compte dans la moyenne seulement si elle est supérieure à la moyenne
         des autres composantes comptées (elle peut relever la moyenne, jamais l'abaisser) ;
