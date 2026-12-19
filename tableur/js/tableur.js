@@ -20,7 +20,7 @@
   window.Tableur = T;
 
   var zoneFeuilles, statut, onglets;
-  var timerSauvegarde = null, derniereSauvegarde = null, silencieux = 0;
+  var timerSauvegarde = null, derniereSauvegarde = null, silencieux = 0, numZoneCopie = 0;
 
   /* ------------------------------------------------------------------
    * Petit bus d'évènements
@@ -405,6 +405,11 @@
         if (REGEX_EVT.test(nom) && !silencieux) { T.emit('modif', f); }
       }
     });
+
+    // jspreadsheet crée pour chaque feuille <textarea id="jexcel_textarea"> : avec
+    // plusieurs feuilles l'id est en double (alerte « Duplicate form field id »).
+    // La bibliothèque n'utilise que la référence obj.textarea, jamais l'id : on le rend unique.
+    if (f.inst.textarea) { f.inst.textarea.id = 'jexcel_textarea_' + (++numZoneCopie); }
 
     brancherHistorique(f);
 
