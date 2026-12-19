@@ -14,7 +14,9 @@
    (js/compte-rendu.js).
    API : window.MermozChapitre.section() → rubrique du compte rendu,
          ou null si aucun chapitre n'est choisi ;
-         window.MermozChapitre.id() → identifiant choisi (« S02 ») ou "".
+         window.MermozChapitre.id() → identifiant choisi (« S02 ») ou "" ;
+         window.MermozChapitre.demande() → { id, onglet } du dernier clic dans un module (2 min), ou null ;
+         événement window « mermoz-chapitre-demande » (detail = { id, onglet }) si l'outil est déjà ouvert.
    ===================================================================== */
 (function () {
   "use strict";
@@ -34,12 +36,17 @@
   }
 
   // Chapitre demandé par le module d'où l'outil a été ouvert (récent seulement)
-  function lireDemande(brut) {
+  // Demande récente { id, onglet } déposée par le module, ou null
+  function lireObjetDemande(brut) {
     try {
       const d = JSON.parse(brut);
-      if (d && d.id && Date.now() - Number(d.t) < VALIDITE_MS) return String(d.id);
+      if (d && d.id && Date.now() - Number(d.t) < VALIDITE_MS) return { id: String(d.id), onglet: String(d.onglet || "") };
     } catch (e) { /* valeur illisible */ }
-    return "";
+    return null;
+  }
+  function lireDemande(brut) {
+    const d = lireObjetDemande(brut);
+    return d ? d.id : "";
   }
 
   function demandeInitiale() {
@@ -89,7 +96,11 @@
   attente = demandeInitiale();
   // Outil déjà ouvert : un clic dans le module change le chapitre sans recharger la page
   window.addEventListener("storage", function (evenement) {
-    if (evenement.key === CLE_DEMANDE) appliquer(lireDemande(evenement.newValue));
+    if (evenement.key !== CLE_DEMANDE) return;
+    const d = lireObjetDemande(evenement.newValue);
+    appliquer(d ? d.id : "");
+    // Les outils qui utilisent aussi l'onglet d'activité (Tableur : nom de la feuille) écoutent cet événement
+    if (d) window.dispatchEvent(new CustomEvent("mermoz-chapitre-demande", { detail: d }));
   });
 
   window.MermozChapitre = {
@@ -99,6 +110,10 @@
       return { titre: "Chapitre", items: [{ label: o.parentNode.label, valeur: o.textContent }] };
     },
     id: function () { return liste.value || ""; },
+    // Dernière demande du module encore valable : { id: "S02", onglet: "Comparer deux séries" } ou null
+    demande: function () {
+      try { return lireObjetDemande(localStorage.getItem(CLE_DEMANDE)); } catch (e) { return null; }
+    },
     effacer: function () { liste.value = ""; memoriser(); }
   };
 })();

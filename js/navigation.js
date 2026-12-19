@@ -74,11 +74,24 @@ function publierChapitreCourant(domaine, moduleName) {
 }
 
 /* Clic sur un bouton d'outil du module (NumWorks, Tableur, PyLab, GéoGébra) :
-   le chapitre est déposé dans localStorage. L'outil (autre onglet ou autre cadre
+   le chapitre et l'onglet d'activité affiché sont déposés dans localStorage. L'outil (autre onglet ou autre cadre
    de l'index) pré-remplit son menu « Chapitre » à son chargement, ou aussitôt
    s'il est déjà ouvert (événement « storage »). Voir js/choix-chapitre.js. */
 const CLE_CHAPITRE_DEMANDE = "mermoz_chapitre_demande";
 const SELECTEUR_OUTILS = 'a[href*="numworks/"], a[href*="tableur/"], a[href*="pyodide/"], a[data-outil-index], [data-ggb], .btn-pylab';
+
+/* Nom de l'onglet d'activité affiché (« Comparer deux séries », « 🧩 Activités Puzzle - Sujet A »…) :
+   onglet principal (.tab-btn.actif) + sous-onglet visible (.sous-btn.actif, puzzle Sujet A/B/C). */
+function nomOngletActif() {
+    const texte = el => (el && el.textContent ? el.textContent.replace(/\s+/g, " ").trim() : "");
+    const principal = content.querySelector(".tabs-header .tab-btn.actif");
+    if (!principal) return "";
+    let nom = texte(principal);
+    const panneau = principal.dataset.tab ? document.getElementById(principal.dataset.tab) : null;
+    const sous = panneau && panneau.querySelector(".sous-onglets .sous-btn.actif");
+    if (sous) nom += " - " + texte(sous);
+    return nom;
+}
 
 function annoncerChapitreAuxOutils(evenement) {
     const bouton = evenement.target && evenement.target.closest
@@ -86,7 +99,7 @@ function annoncerChapitreAuxOutils(evenement) {
     const chapitre = document.documentElement.dataset.chapitre;
     if (!bouton || !chapitre) return;
     try {
-        localStorage.setItem(CLE_CHAPITRE_DEMANDE, JSON.stringify({ id: chapitre, t: Date.now() }));
+        localStorage.setItem(CLE_CHAPITRE_DEMANDE, JSON.stringify({ id: chapitre, onglet: nomOngletActif(), t: Date.now() }));
     } catch (e) {
         console.warn("localStorage indisponible :", e);
     }
