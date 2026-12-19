@@ -154,3 +154,35 @@ ok("Production seule (aucune autre composante) : retenue", () => {
   assert.equal(cs[0].valorisee, true);
 });
 console.log(`\n${n} tests réussis`);
+
+/* ---------- Annexes du compte rendu d'un module ---------- */
+import { analyserAnnexe } from "../analyse-parser.js";
+ok("Module avec annexes : annexes écartées du module, chaque annexe lue comme une production", () => {
+  const r = analyserLignes([
+    ...entete("Comparer des séries"),
+    ...L("Annexes au compte rendu"),
+    ...L("Annexe 1 — Réalisation sous tableur"),
+    ...L("Document imprimé le 19/12/2026 à 10:30"),
+    ...L("Chapitre", ["Mathématiques · Statistiques", "S02 — Comparer des séries"]),
+    ...L("Feuille « Feuille 1 »", ["", "A", "B"], ["1", "x", "f(x)"]),
+    ...L("Graphique 1 — Courbe (feuille « Feuille 1 »)"),
+    ...L("Formules saisies (feuille « Feuille 1 »)", ["Cellule", "Formule", "Résultat"], ["B2", "=A2*3,5+1", "8"]),
+    ...L("Commentaire de l’élève sur sa production", "J’ai saisi les valeurs puis la formule.", "Donc la série B est plus dispersée."),
+    ...L("Annexe 2 — Programme Python"),
+    ...L("Éditeur Python", "print(1+1)"),
+    ...L("Résultat — Console", "2")
+  ], "MermozLab_DUPONT_Léa_id=ab12cd34.pdf");
+  assert.equal(r.outil, "");                       // le module n'est pas pris pour une production d'outil
+  assert.equal(r.annexes.length, 2);
+  const a = analyserAnnexe(r.annexes[0], "x.pdf");
+  assert.equal(a.outil, "tableur");
+  assert.equal(a.chapitreEleve, "S02");
+  assert.equal(a.outilDonnees.formules.length, 1);
+  assert.equal(a.outilDonnees.graphiques, 1);
+  assert.deepEqual(a.questions.map(q => q.code), ["Q1", "Q2", "Q3"]);
+  assert.match(a.outilDonnees.commentaire, /plus dispersée/);
+  const b = analyserAnnexe(r.annexes[1], "x.pdf");
+  assert.equal(b.outil, "pylab");
+  assert.match(b.outilDonnees.programme, /print/);
+});
+console.log(n + " tests OK");
