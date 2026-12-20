@@ -134,5 +134,36 @@
     else if (e.altKey) { e.preventDefault(); e.stopPropagation(); coller('valeurs'); }
   }, true);
 
+
+  /* Boutons « Coller » du ruban : petite flèche ▾ dans l'angle du bouton (aucun changement de mise en page)
+   * pour Accueil et Insertion, + clic droit sur les quatre boutons Coller */
+  function brancherBoutons() {
+    ['btnColler', 'accColler'].forEach(function (id) {
+      var b = document.getElementById(id), fl;
+      if (!b || b.querySelector('.collage-fleche')) { return; }
+      b.style.position = 'relative';
+      fl = document.createElement('span');
+      fl.className = 'collage-fleche';
+      fl.textContent = '\u25BE';
+      fl.title = 'Collage spécial : formules ou valeurs';
+      fl.style.cssText = 'position:absolute;right:0;bottom:0;width:13px;height:13px;font-size:10px;line-height:13px;' +
+        'text-align:center;border-radius:3px;color:#383838;cursor:pointer';
+      fl.addEventListener('mouseenter', function () { fl.style.background = '#cfd8ea'; });
+      fl.addEventListener('mouseleave', function () { fl.style.background = ''; });
+      fl.addEventListener('click', function (e) {
+        e.stopPropagation(); e.preventDefault();   // ne déclenche pas le collage normal
+        var r = b.getBoundingClientRect(); menu(r.left, r.bottom + 2);
+      });
+      b.appendChild(fl);
+    });
+    ['btnColler', 'accColler', 'mepRColler', 'affColler'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) { return; }
+      b.title = 'Coller (Ctrl+V) \u2014 clic droit : formules ou valeurs';
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); menu(e.clientX, e.clientY); });
+    });
+  }
+  T.on('pret', brancherBoutons);
+
   T.collageSpecial = { memoriser: memoriser, coller: coller, menu: menu, decaler: decaler };
 })();
