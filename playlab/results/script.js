@@ -101,6 +101,12 @@ function parseScoreSur10(row) {
   return null;
 }
 
+const LIBELLES_ACTIVITE = { automatisme: "Automatisme", playmaths: "PlayMaths", playsciences: "PlaySciences" };
+function libelleActivite(a) {
+  const k = normStr(a).toLowerCase();
+  return LIBELLES_ACTIVITE[k] || normStr(a) || "—";
+}
+
 function isStatutValide(row) {
   const statut = normStr(pick(row, COLS.statut)).toLowerCase();
   if (!statut) return true; // pas de colonne statut -> on ne filtre pas
@@ -189,15 +195,10 @@ function populateFilterOptions() {
   [...activites].sort().forEach((a) => {
     const opt = document.createElement("option");
     opt.value = a;
-    opt.textContent = a;
+    opt.textContent = libelleActivite(a);
     activiteSel.appendChild(opt);
   });
-  // Par défaut on se concentre sur "Automatisme" si cette activité existe
-  if (!prevActivite && [...activites].some((a) => /automatisme/i.test(a))) {
-    activiteSel.value = [...activites].find((a) => /automatisme/i.test(a));
-  } else {
-    activiteSel.value = prevActivite;
-  }
+  activiteSel.value = prevActivite;
 
   codeSel.innerHTML = '<option value="">Tous</option>';
   [...codes].sort().forEach((c) => {
@@ -251,10 +252,11 @@ function computeGroups(rows) {
     const { code, intitule } = parseQuizLabel(pick(row, COLS.quiz));
     const score = parseScoreSur10(row);
     if (score === null) return;
+    const activite = libelleActivite(pick(row, COLS.activite));
 
-    const key = nom.toLowerCase() + "|" + prenom.toLowerCase() + "|" + code;
+    const key = nom.toLowerCase() + "|" + prenom.toLowerCase() + "|" + activite + "|" + code;
     if (!groups.has(key)) {
-      groups.set(key, { nom, prenom, code, intitule, scores: [] });
+      groups.set(key, { nom, prenom, activite, code, intitule, scores: [] });
     }
     groups.get(key).scores.push(Math.round(score * 100) / 100);
   });
@@ -312,6 +314,7 @@ function renderTable(groups) {
     tr.innerHTML = `
       <td>${g.nom}</td>
       <td>${g.prenom}</td>
+      <td>${g.activite}</td>
       <td><span class="pill">${g.code}</span></td>
       <td>${g.intitule}</td>
       <td>${g.tentatives}</td>
@@ -324,7 +327,7 @@ function renderTable(groups) {
 
 function renderStats(groups) {
   const eleves = new Set(groups.map((g) => g.nom + "|" + g.prenom));
-  const automatismes = new Set(groups.map((g) => g.code));
+  const automatismes = new Set(groups.map((g) => g.activite + "|" + g.code));
   const tentatives = groups.reduce((sum, g) => sum + g.tentatives, 0);
   const moyGen =
     groups.length > 0 ? groups.reduce((sum, g) => sum + g.moyenne, 0) / groups.length : null;
@@ -349,7 +352,7 @@ function exportCsv() {
   const filtered = getFilteredRows();
   const groups = sortGroups(computeGroups(filtered));
 
-  const header = ["Nom", "Prenom", "Automatisme", "Intitule", "Tentatives", "Moyenne_sur_10", "Scores"];
+  const header = ["Nom", "Prenom", "Activite", "Code", "Intitule", "Tentatives", "Moyenne_sur_10", "Scores"];
   const lines = [header.join(";")];
 
   groups.forEach((g) => {
@@ -357,6 +360,7 @@ function exportCsv() {
       [
         g.nom,
         g.prenom,
+        g.activite,
         g.code,
         `"${g.intitule.replace(/"/g, '""')}"`,
         g.tentatives,
@@ -370,7 +374,7 @@ function exportCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "moyennes_automatismes.csv";
+  a.download = "moyenne_playlab.csv";
   a.click();
   URL.revokeObjectURL(url);
 }
