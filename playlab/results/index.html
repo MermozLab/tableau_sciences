@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Moyennes par automatisme — PlayLab</title>
+<title>Moyenne PlayLab — automatismes, PlayMaths, PlaySciences</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top-bar">
-  <h1><span class="icon">📊</span> MOYENNES PAR AUTOMATISME</h1>
+  <h1><span class="icon">📊</span> MOYENNE PLAYLAB</h1>
   <div class="top-links">
     <a href="../suivi/index.html" class="btn-link">Suivi en direct</a>
     <a href="../index.html" class="btn-link">← Retour au PlayLab</a>
@@ -23,7 +23,7 @@
   </div>
   <div class="stat-card">
     <div class="stat-value" id="statAutomatismes">0</div>
-    <div class="stat-label">🧩 Automatismes distincts</div>
+    <div class="stat-label">🧩 Quiz distincts</div>
   </div>
   <div class="stat-card">
     <div class="stat-value" id="statTentatives">0</div>
@@ -43,7 +43,7 @@
     </select>
   </div>
   <div class="filter-group">
-    <label>AUTOMATISME</label>
+    <label>AUTOMATISME / MODULE</label>
     <select id="filterCode">
       <option value="">Tous</option>
     </select>
@@ -76,7 +76,8 @@
       <tr>
         <th data-sort="nom">Nom ▾</th>
         <th data-sort="prenom">Prénom</th>
-        <th data-sort="code">Automatisme</th>
+        <th data-sort="activite">Activité</th>
+        <th data-sort="code">Code</th>
         <th data-sort="intitule">Intitulé</th>
         <th data-sort="tentatives">Tentatives</th>
         <th data-sort="moyenne">Moyenne /10</th>
@@ -89,7 +90,7 @@
 </section>
 
 <footer class="foot-note">
-  Chaque ligne moyenne les tentatives d'un même élève sur un même automatisme (ex : plusieurs passages de A01 par le même élève ne comptent que pour une seule moyenne).
+  Chaque ligne moyenne les tentatives d'un même élève sur un même quiz d'une même activité (automatisme, PlayMaths ou PlaySciences) : plusieurs passages de A01 par le même élève ne comptent que pour une seule moyenne.
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
