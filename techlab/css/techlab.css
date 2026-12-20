@@ -150,6 +150,7 @@ h1+#app{margin-top:1.5rem}
 .tp-card.pole          {background:linear-gradient(135deg,#047857,#065f46)}
 .tp-card.ia-pdf        {background:linear-gradient(135deg,#15803d,#166534)}
 .tp-card.moyennes      {background:linear-gradient(135deg,#4d7c0f,#3f6212)}
+.tp-card.moyenne-playlab{background:linear-gradient(135deg,#65730a,#4d5908)}
 .tp-card.suivi-playlab {background:linear-gradient(135deg,#a16207,#854d0e)}
 .tp-card.fractionne    {background:linear-gradient(135deg,#c2410c,#9a3412)}
 .tp-card.images        {background:linear-gradient(135deg,#b91c1c,#991b1b)}
