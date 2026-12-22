@@ -17,6 +17,7 @@ const SUPABASE_URL = 'https://obsqakmhtvfuwnoxoksr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu';
 const CLE_FILE = 'mermozlab-sceaux-en-attente';
 const FILE_MAX = 50;
+const LONGUEUR_MAX = 30;   // longueur maximale d'un mot à recoller
 
 /* ---------- 1. Mots du texte (même règle à l'impression et à la vérification) ---------- */
 
@@ -50,16 +51,53 @@ export async function sha256Hex(texte) {
   return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Empreinte d'un texte : { mots: {hash8: nombre}, nb, sha256 }. */
-export async function empreinteTexte(texte) {
+/**
+ * Recolle les mots que la lecture du PDF a coupés (texte à lettres espacées : « T A B L E U R »,
+ * césures, ligatures). Des morceaux consécutifs ne sont réunis que si tous sont en trop par
+ * rapport au registre ET si leur assemblage est un mot enregistré qui manque : un texte
+ * réellement ajouté reste donc signalé.
+ */
+export function recoller(liste, registre) {
+  const solde = {};   // hash → lus - enregistrés (> 0 : en trop, < 0 : manquant)
+  for (const h of Object.keys(registre)) solde[h] = -registre[h];
+  for (const m of liste) { const h = hacher32(m); solde[h] = (solde[h] || 0) + 1; }
+
+  const sortie = [];
+  for (let i = 0; i < liste.length; i++) {
+    let mot = liste[i], fin = 0, trouve = '';
+    const pris = {};
+    for (let j = i; j < liste.length && j - i < LONGUEUR_MAX; j++) {
+      const h = hacher32(liste[j]);
+      pris[h] = (pris[h] || 0) + 1;
+      if (pris[h] > (solde[h] || 0)) break;   // morceau attendu tel quel : on ne l'absorbe pas
+      if (j === i) continue;
+      mot += liste[j];
+      if (mot.length > LONGUEUR_MAX) break;
+      if ((solde[hacher32(mot)] || 0) < 0) { fin = j; trouve = mot; break; }
+    }
+    if (!trouve) { sortie.push(liste[i]); continue; }
+    for (let j = i; j <= fin; j++) solde[hacher32(liste[j])]--;
+    solde[hacher32(trouve)]++;
+    sortie.push(trouve);
+    i = fin;
+  }
+  return sortie;
+}
+
+/** Empreinte d'une liste de mots : { mots: {hash8: nombre}, nb, sha256 }. */
+async function empreinteListe(liste) {
   const mots = {};
-  const liste = jetons(texte);
   for (const m of liste) {
     const h = hacher32(m);
     mots[h] = (mots[h] || 0) + 1;
   }
   const canon = Object.keys(mots).sort().map(h => h + ':' + mots[h]).join('|');
   return { mots, nb: liste.length, sha256: await sha256Hex(canon) };
+}
+
+/** Empreinte d'un texte (utilisée à l'impression). */
+export async function empreinteTexte(texte) {
+  return empreinteListe(jetons(texte));
 }
 
 /* ---------- 2. Texte réellement imprimé (même sous @media print) ---------- */
@@ -209,10 +247,10 @@ export async function verifierTexte(texte, nomFichier = '', info = {}) {
   if (!ligne) return { niveau: 'neutre', id, titre: 'PDF non enregistré',
     detail: 'Aucune empreinte pour cet identifiant : PDF antérieur à la mise en place du contrôle, impression hors ligne non synchronisée, ou PDF non généré par Mermoz Lab.' };
 
-  const emp = await empreinteTexte(texte);
   const reg = ligne.mots || {};
+  const motsPdf = recoller(jetons(texte), reg);
+  const emp = await empreinteListe(motsPdf);
   const compte = {}, hach = {};
-  const motsPdf = jetons(texte);
   for (const m of motsPdf) { const k = hacher32(m); hach[m] = k; compte[k] = (compte[k] || 0) + 1; }
   let ajoutes = 0, manquants = 0;
   for (const k of Object.keys(compte)) ajoutes += Math.max(0, compte[k] - (reg[k] || 0));
