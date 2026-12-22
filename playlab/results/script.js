@@ -288,6 +288,12 @@ function sortGroups(groups) {
 // ==============================
 //   RENDU
 // ==============================
+// Les noms et titres viennent de la base : ils sont affichés comme texte, jamais comme HTML.
+function escapeHtml(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function moyClass(m) {
   if (m >= 7) return "good";
   if (m >= 5) return "mid";
@@ -312,11 +318,11 @@ function renderTable(groups) {
   groups.forEach((g) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${g.nom}</td>
-      <td>${g.prenom}</td>
-      <td>${g.activite}</td>
-      <td><span class="pill">${g.code}</span></td>
-      <td>${g.intitule}</td>
+      <td>${escapeHtml(g.nom)}</td>
+      <td>${escapeHtml(g.prenom)}</td>
+      <td>${escapeHtml(g.activite)}</td>
+      <td><span class="pill">${escapeHtml(g.code)}</span></td>
+      <td>${escapeHtml(g.intitule)}</td>
       <td>${g.tentatives}</td>
       <td><span class="moy ${moyClass(g.moyenne)}">${g.moyenne.toFixed(2)} / 10</span></td>
       <td class="detail-scores">${g.scores.map((s) => s.toFixed(1)).join(" · ")}</td>
