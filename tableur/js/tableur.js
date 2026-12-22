@@ -52,6 +52,12 @@
   var FR = {}, EN = {};
   T.ajouterNom = function (fr, en) { FR[fr] = en; EN[en] = fr; };
   Object.keys(FR_EN).forEach(function (fr) { T.ajouterNom(fr, FR_EN[fr]); });
+  // fonctions statistiques absentes des menus « Formule » : noms français pour l'affichage et le PDF
+  [['COEFFICIENT.DETERMINATION', 'RSQ'], ['ECARTYPE.PEARSON', 'STDEVP'], ['VAR.P.N', 'VARP'],
+    ['COVARIANCE.PEARSON', 'COVAR'], ['LOI.BINOMIALE', 'BINOMDIST'], ['LOI.NORMALE', 'NORMDIST'],
+    ['LOI.NORMALE.STANDARD', 'NORMSDIST'], ['LOI.NORMALE.INVERSE', 'NORMINV'], ['CENTREE.REDUITE', 'STANDARDIZE'],
+    ['PERMUTATION', 'PERMUT'], ['FREQUENCE', 'FREQUENCY']
+  ].forEach(function (p) { T.ajouterNom(p[0], p[1]); });
   var NOM_FN = /[A-Za-zÀ-ÿ_][\wÀ-ÿ.]*(?=\s*\()/g;
   function horsTexte(s, fn) { return s.split(/("[^"]*")/).map(function (p, i) { return i % 2 ? p : fn(p); }).join(''); }
   function nomsFrancais(s) {

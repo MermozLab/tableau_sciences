@@ -218,7 +218,7 @@ function sectionFormules(feuille, snap) {
       const brut = data[y][x];
       if (!estFormule(brut)) continue;
       total++;
-      if (lignes.length < MAX_FORMULES) lignes.push([nomCellule(y, x), String(brut), texteAffiche(feuille, y, x, '') || '—']);
+      if (lignes.length < MAX_FORMULES) lignes.push([nomCellule(y, x), T.util.versLocal(String(brut)), texteAffiche(feuille, y, x, '') || '—']);
     }
   }
   if (!lignes.length) return [];
