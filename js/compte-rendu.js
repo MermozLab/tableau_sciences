@@ -429,6 +429,7 @@ function construireDocument(config, eleve, corps) {
       <div><span class="cr-label">Prénom</span><span class="cr-valeur">${e(eleve.prenom)}</span></div>
       <div><span class="cr-label">Classe</span><span class="cr-valeur">${e(eleve.classe)}</span></div>
       <div><span class="cr-label">Date</span><span class="cr-valeur">${e(eleve.date)}</span></div>
+      <div><span class="cr-label">Identifiant</span><span class="cr-valeur cr-id-pdf no-typo" data-id-pdf></span></div>
     </div>
     ${corps}
     <footer class="cr-pied"><span>${marque.nom} — Mermoz Lab</span><span>${e(config.tp || '')}</span></footer>`;

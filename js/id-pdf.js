@@ -71,8 +71,9 @@ function nommerPagesParentes(doc) {
 export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   const id = 'id=' + genererIdPdf();
 
-  // 1. Pied de page visible : un élément fixe est répété sur chaque page imprimée
-  //    (l'identifiant reste imprimé sur le PDF, même s'il n'est plus dans le nom du fichier)
+  // 1. Pied de page transparent : un élément fixe est répété sur chaque page imprimée.
+  //    Invisible à l'œil, il reste dans le texte du PDF et sert de référence à la
+  //    vérification d'intégrité (comparaison avec l'identifiant visible près de la date).
   if (!doc.getElementById('id-pdf-style')) {
     const style = doc.createElement('style');
     style.id = 'id-pdf-style';
@@ -82,7 +83,7 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
         .id-pdf-parent { padding-bottom: 12mm; }
         #id-pdf-pied {
           display: block; position: fixed; bottom: 4mm; right: 10mm;
-          font: 8pt/1 monospace; color: #555; z-index: 9999;
+          font: 8pt/1 monospace; color: transparent; z-index: 9999;
         }
       }`;
     doc.head.appendChild(style);
@@ -95,6 +96,10 @@ export function marquerPdf(doc, titre = 'Compte-rendu', parent = doc.body) {
   }
   parent.appendChild(pied);
   pied.textContent = id;
+
+  // Identifiant visible (rubrique « Identifiant », à côté de la date). À remplir
+  // avant sceller() pour qu'il fasse partie du contenu enregistré.
+  doc.querySelectorAll('[data-id-pdf]').forEach((el) => { el.textContent = id; });
 
   // 2. Titre du PDF (métadonnée) et nom de fichier proposé :
   //    le navigateur reprend le titre de la page à l'impression.

@@ -56,8 +56,8 @@ const STYLE = `
 @media print {
   .${ID_FOND} { display: none !important; }
   #${ID_BLOC} {
-    display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 8mm; padding: 6px 10px;
-    font: 11pt Arial, Helvetica, sans-serif; color: #000; border: 1px solid #243b73;
+    display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 12px; margin: 0 0 8mm; padding: 6px 10px;
+    font: 9.5pt Arial, Helvetica, sans-serif; color: #000; border: 1px solid #243b73;
     break-inside: avoid;
   }
 }`;
@@ -201,11 +201,19 @@ function poserBloc(identite) {
     ['Prénom', identite.prenom],
     ['Classe', identite.classe],
     ['Date', dateFr(identite.date)],
+    ['Identifiant', ''], // rempli par marquerPdf (id-pdf.js)
   ].forEach(([libelle, valeur]) => {
     const span = document.createElement('span');
     const fort = document.createElement('strong');
     fort.textContent = `${libelle} : `;
-    span.append(fort, valeur || '………………');
+    if (libelle === 'Identifiant') {
+      const id = document.createElement('span');
+      id.className = 'no-typo';
+      id.setAttribute('data-id-pdf', '');
+      span.append(fort, id);
+    } else {
+      span.append(fort, valeur || '………………');
+    }
     bloc.appendChild(span);
   });
   return bloc;

@@ -235,7 +235,13 @@ async function chercherSceau(id) {
  *   neutre = vérification impossible (pas d'identifiant, PDF non enregistré, réseau).
  */
 export async function verifierTexte(texte, nomFichier = '', info = {}) {
-  const idPdf = /id\s*=\s*([0-9a-f]{8})/i.exec(texte)?.[1]?.toLowerCase();
+  // Tous les identifiants du PDF : près de la date, pied de page transparent
+  // (et titre repris par le navigateur). Ils doivent être identiques.
+  const lus = Array.from(String(texte).matchAll(/id\s*=\s*([0-9a-f]{8})(?![0-9a-f])/gi), m => m[1].toLowerCase());
+  const distincts = [...new Set(lus)];
+  if (distincts.length > 1) return { niveau: 'ko', id: distincts.join(' / '), titre: 'Identifiants différents',
+    detail: 'L’identifiant placé à côté de la date et celui du pied de page ne concordent pas : PDF modifié ou assemblé à partir de plusieurs documents.' };
+  const idPdf = distincts[0];
   const idNom = /id[_=]?([0-9a-f]{8})/i.exec(nomFichier)?.[1]?.toLowerCase();
   const id = idPdf || idNom;
   if (!id) return { niveau: 'neutre', titre: 'Intégrité non vérifiable',
@@ -271,6 +277,11 @@ export async function verifierTexte(texte, nomFichier = '', info = {}) {
   } else {
     niveau = 'ko'; titre = 'Contenu modifié';
     detail = 'Le texte du PDF ne correspond pas à celui enregistré lors de l’impression.';
+  }
+  // La rubrique « Identifiant » est présente mais un seul identifiant subsiste : l'un des deux a disparu.
+  if (niveau === 'ok' && lus.length < 2 && /i\s*d\s*e\s*n\s*t\s*i\s*f\s*i\s*a\s*n\s*t/i.test(texte)) {
+    niveau = 'doute'; titre = 'Identifiant manquant : à contrôler';
+    detail = 'Un seul identifiant lu : celui près de la date ou celui du pied de page est absent.';
   }
   return {
     niveau, titre, detail, id,
