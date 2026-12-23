@@ -2,13 +2,11 @@
    Réutilise le même projet Supabase que le reste de PlayLab (js/supabase.js). */
 
 // ==============================
-//   CONFIG — à ajuster si besoin
+//   ACCÈS
 // ==============================
-const SUPABASE_URL = "https://obsqakmhtvfuwnoxoksr.supabase.co";
-const SUPABASE_KEY = "sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu";
-// Les données élèves ne sont plus lisibles directement : la page appelle la
-// fonction serveur quiz_resultats_prof, protégée par le code enseignant.
-const CODE_PROF_CLE = "psci_code_prof";
+// Page réservée à l'administrateur connecté à TechLab (même onglet) : aucun code à saisir.
+// Le contrôle réel est fait par Supabase (fonction quiz_resultats_admin).
+const ADMIN_EMAIL = "patrick.pruvost@ac-normandie.fr";
 
 // Seuls les statuts listés ici sont pris en compte dans les moyennes
 // (une session en cours ou abandonnée n'a pas de score exploitable).
@@ -31,7 +29,6 @@ const COLS = {
   scoreTotal: ["total", "score_total", "note_sur", "total_questions", "nb_questions", "nombre_questions"],
 };
 
-let supabaseClient = null;
 let allRows = [];
 let refreshTimer = null;
 
@@ -123,11 +120,23 @@ function rowDate(row) {
 // ==============================
 //   CHARGEMENT DES DONNÉES
 // ==============================
-async function initSupabase() {
-  if (!supabaseClient) {
-    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Renvoie le client TechLab si l'administrateur est connecté, sinon null.
+async function clientAdmin() {
+  if (!sessionStorage.getItem("techlab-auth")) return null;
+  try {
+    const { sb } = await import("../../techlab/js/supabase-client.js");
+    const { data: { session } } = await sb.auth.getSession();
+    const email = (session?.user?.email || "").toLowerCase();
+    return email === ADMIN_EMAIL ? sb : null;
+  } catch (e) {
+    console.error("Session TechLab illisible", e);
+    return null;
   }
-  return supabaseClient;
+}
+
+// Page masquée pour tous les autres utilisateurs
+function refuserAcces() {
+  window.location.replace("../index.html");
 }
 
 async function loadData() {
@@ -140,20 +149,12 @@ async function loadData() {
   table.style.display = "none";
 
   try {
-    const client = await initSupabase();
+    const client = await clientAdmin();
+    if (!client) return refuserAcces();
+    document.body.style.display = "";
 
-    let code = sessionStorage.getItem(CODE_PROF_CLE);
-    if (!code) {
-      code = window.prompt("Code enseignant :");
-      if (!code) throw new Error("code enseignant requis");
-    }
-
-    const { data, error } = await client.rpc("quiz_resultats_prof", { p_code: code });
-    if (error) {
-      sessionStorage.removeItem(CODE_PROF_CLE);
-      throw error;
-    }
-    sessionStorage.setItem(CODE_PROF_CLE, code);
+    const { data, error } = await client.rpc("quiz_resultats_admin");
+    if (error) throw error;
 
     allRows = (data || []).filter(isStatutValide).filter((r) => parseScoreSur10(r) !== null);
 
@@ -162,9 +163,7 @@ async function loadData() {
   } catch (err) {
     console.error(err);
     errorMsg.textContent =
-      "Impossible de charger les résultats (" +
-      (err.message || err) +
-      "). Rechargez la page pour saisir à nouveau le code enseignant.";
+      "Impossible de charger les résultats (" + (err.message || err) + ").";
     errorMsg.style.display = "block";
   } finally {
     loadingMsg.style.display = "none";
