@@ -286,25 +286,21 @@
     return avg >= s.tbm ? '4' : avg >= s.satisfaisante ? '3' : avg >= s.fragile ? '2' : '1';
   }
 
-  /* Cohérence compétences ↔ note : décale la cotation moyenne de chaque compétence (échelle 0 à 2) pour que leur moyenne
-     rejoigne la note /20 ÷ 10. Le profil (points forts / points faibles) est conservé ; les valeurs butent sur 0 et 2 ;
-     le décalage est plafonné à CFG.coherence.ecartMax pour ne pas contredire les copies analysées. */
-  function aligner(avgs, cible, ecartMax) {
-    const codes = Object.keys(avgs).filter(k => avgs[k] != null);
-    if (!codes.length) return { vals: { ...avgs }, delta: 0, plafonne: false };
-    const fin = Object.fromEntries(codes.map(k => [k, avgs[k]]));
-    const m0 = moy(codes.map(k => fin[k]));
-    const voulu = cible - m0;
-    let reste = Math.max(-ecartMax, Math.min(ecartMax, voulu));
-    for (let i = 0; i < 8 && Math.abs(reste) >= 0.005; i++) {
-      const libres = codes.filter(k => reste > 0 ? fin[k] < 2 : fin[k] > 0);
-      if (!libres.length) break;
-      const part = reste * codes.length / libres.length;
-      let applique = 0;
-      for (const k of libres) { const n = Math.max(0, Math.min(2, fin[k] + part)); applique += n - fin[k]; fin[k] = n; }
-      reste -= applique / codes.length;
-    }
-    return { vals: { ...avgs, ...fin }, delta: moy(codes.map(k => fin[k])) - m0, plafonne: Math.abs(voulu) > ecartMax + 0.005 };
+  /* Cohérence compétences ↔ note : la SOMME des niveaux (1 à 4) des 5 compétences égale la note /20 arrondie
+     (un niveau = 5 points sur 20). Ex. : 12 → 3 3 2 2 2 ; 10 → 2 2 2 2 2 ; 8 → 2 2 2 1 1.
+     Les copies analysées décident quelles compétences reçoivent le niveau le plus haut.
+     Un niveau saisi à la main est conservé et les autres compensent ; A, D et N ne sont pas comptés. */
+  function repartirNiveaux(bruts, note, manuels) {
+    const comptees = Object.keys(bruts).filter(k => !['A', 'D', 'N'].includes(manuels[k]));
+    const libres = comptees.filter(k => !manuels[k]);
+    if (!libres.length) return {};
+    const fixe = comptees.filter(k => manuels[k]).reduce((t, k) => t + Number(manuels[k]), 0);
+    const total = Math.max(libres.length, Math.min(4 * libres.length, Math.round(note * comptees.length / 5) - fixe));
+    const base = Math.floor(total / libres.length), enPlus = total - base * libres.length;
+    const connus = Object.values(bruts).filter(v => v != null);
+    const defaut = connus.length ? moy(connus) : 0;   // compétence sans réponse cotée : rang « moyen »
+    const rang = [...libres].sort((a, b) => (bruts[b] ?? defaut) - (bruts[a] ?? defaut));   // tri stable
+    return Object.fromEntries(rang.map((k, i) => [k, base + (i < enPlus ? 1 : 0)]));
   }
 
   function calculer(e) {
@@ -372,20 +368,20 @@
     const forcee = !complete && prov != null && state.forcees.has(e.cle);
     const coh = CFG.coherence || { actif: true, ecartMax: 1 };
     const bruts = Object.fromEntries(CFG.competences.map(c => [c.code, moy(vals[c.code])]));
-    const alignement = (complete || forcee) && coh.actif !== false && prov != null ? aligner(bruts, prov / 10, coh.ecartMax ?? 1) : null;
+    const manuels = Object.fromEntries(CFG.competences.map(c => [c.code, state.manuel.get(`${e.cle}|${c.code}`)]));
+    const niveaux = (complete || forcee) && coh.actif !== false && prov != null ? repartirNiveaux(bruts, prov, manuels) : null;
     const competences = {};
     for (const c of CFG.competences) {
-      const brut = bruts[c.code];
-      /* Compétence sans réponse cotée : complétée avec la cotation correspondant à la moyenne (note /20 ÷ 10) */
-      const completee = !!alignement && brut == null;
-      const avg = completee ? prov / 10 : alignement ? alignement.vals[c.code] : brut;
-      const manuel = state.manuel.get(`${e.cle}|${c.code}`);
-      competences[c.code] = { avg, brut, n: vals[c.code].length, auto: niveauDepuis(avg), niveau: manuel || niveauDepuis(avg), manuel: !!manuel, completee,
-        aligne: !!alignement && brut != null && Math.abs(avg - brut) >= 0.005 };
+      const brut = bruts[c.code], manuel = manuels[c.code];
+      const reparti = niveaux ? niveaux[c.code] : undefined;
+      const avg = reparti != null ? reparti / 2 : brut;   // niveau 1 à 4 → 0,5 à 2 (même échelle que les copies)
+      const auto = niveauDepuis(avg);
+      competences[c.code] = { avg, brut, n: vals[c.code].length, auto, niveau: manuel || auto, manuel: !!manuel,
+        completee: reparti != null && brut == null,
+        aligne: reparti != null && brut != null && Math.abs(avg - brut) >= 0.005 };
     }
     return { comps, prov, sansReste, nbFait, total: comptes.length, complete, forcee,
       statut: complete ? 'complete' : forcee ? 'forcee' : 'provisoire',
-      alignement: alignement ? { delta: alignement.delta, plafonne: alignement.plafonne } : null,
       reste: comptes.filter(c => !c.complet).map(c => c.reste), competences };
   }
 
@@ -576,7 +572,7 @@
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
       ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la composante est la moyenne de toutes les productions de l’élève sur le chapitre (Tableur, PyLab, NumWorks, GéoGébra, y compris les annexes des comptes rendus : réalisation, démarche, conclusion) ; elle valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : cliquer sur A, B ou C pour saisir à la main la note d’un sujet ; moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
-      : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Une compétence sans réponse cotée est complétée d’après la moyenne. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle, aligne et complète les compétences (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée (tant que la moyenne est provisoire). Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
+      : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la somme des niveaux (1 à 4) des 5 compétences égale la note /20 arrondie (12 → 3, 3, 2, 2, 2) ; les copies analysées désignent les compétences les plus fortes. Un niveau corrigé à la main reste prioritaire et les autres compensent. Sous 5/20, tous les niveaux restent à 1. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle et applique la répartition (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée (tant que la moyenne est provisoire). Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
   /* ---------- menu de correction d'un niveau ---------- */

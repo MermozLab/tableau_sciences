@@ -31,10 +31,10 @@ window.CHAPITRES_CONFIG = {
   /* Passage de la moyenne des cotations (0 à 2) au niveau de maîtrise */
   seuils: { tbm: 1.6, satisfaisante: 1.2, fragile: 0.8 },
 
-  /* Cohérence compétences ↔ note : si la série est complète (ou la cotation forcée), la cotation moyenne de chaque
-     compétence est décalée pour que leur moyenne (0 à 2) égale la note /20 ÷ 10, sans dépasser ±ecartMax.
-     actif: false = ancien comportement (compétences = copies analysées seules). */
-  coherence: { actif: true, ecartMax: 1 },
+  /* Cohérence compétences ↔ note : si la série est complète (ou la cotation forcée), la somme des niveaux (1 à 4)
+     des 5 compétences égale la note /20 arrondie (voir repartirNiveaux dans chapitres.js).
+     actif: false = compétences d'après les copies analysées seules. */
+  coherence: { actif: true },
 
   /* Légende des niveaux (identique à la grille d'évaluation) */
   niveaux: [
