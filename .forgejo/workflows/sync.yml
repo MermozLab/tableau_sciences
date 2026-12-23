@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   pages:
-    runs-on: codeberg-tiny
+    runs-on: codeberg-small
     timeout-minutes: 20
     steps:
       - name: Récupérer tout l'historique
