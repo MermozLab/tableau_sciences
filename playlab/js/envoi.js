@@ -249,81 +249,6 @@ async function envoyerScore(prenom, score){
 
 
 // =============================
-// ENVOI EMAIL RESULTAT (Edge Function Supabase + Resend)
-// Remplace l'ancien envoi via EmailJS.
-// =============================
-async function envoyerEmailResultat({
-  nom,
-  prenom,
-  quiz,
-  score,
-  total,
-  detailsRecap
-}) {
-
-  if (!SUPABASE_URL || !SUPABASE_KEY) {
-
-    throw new Error(
-      "Variables Supabase absentes"
-    );
-
-  }
-
-  const body = {
-
-    nom: nom || "",
-
-    prenom: prenom || "",
-
-    quiz: quiz || "",
-
-    score,
-
-    total,
-
-    // L'Edge Function attend un tableau d'objets {question, reponse, correct}.
-    // On y glisse le récapitulatif texte déjà construit par sendResults().
-    details: detailsRecap
-      ? [{
-          question: "Détail des réponses",
-          reponse: detailsRecap,
-          correct: true
-        }]
-      : []
-
-  };
-
-  const res = await fetch(
-    `${SUPABASE_URL}/functions/v1/send-quiz-results`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`
-      },
-      body: JSON.stringify(body)
-    }
-  );
-
-  if (!res.ok) {
-
-    throw new Error(
-      await res.text()
-    );
-
-  }
-
-  console.log(
-    "Email de résultat envoyé avec succès"
-  );
-
-  return true;
-
-}
-
-
-// =============================
 // ENVOI RESULTATS
 // =============================
 async function sendResults(
@@ -363,36 +288,6 @@ async function sendResults(
   }
 
 
-  // =============================
-  // RECAP QUESTIONS
-  // =============================
-  let recap = "";
-
-  (questions || []).forEach((q, i) => {
-
-    recap +=
-      `Q${i + 1}: ${q?.question || ""}\n`;
-
-    recap +=
-      `Réponse élève : ${q?.userAnswer || "Aucune"}\n`;
-
-    recap +=
-      `Bonne réponse : ${q?.bonne_reponse || ""}\n\n`;
-
-  });
-
-
-  const emailPromise =
-    envoyerEmailResultat({
-      nom: user?.nom || "",
-      prenom,
-      quiz: titreQuiz,
-      score,
-      total,
-      detailsRecap: recap
-    });
-
-
   const savePromise =
     envoyerScore(
       prenom,
@@ -403,11 +298,8 @@ async function sendResults(
   try {
 
     const [
-      emailRes,
       saveRes
     ] = await Promise.allSettled([
-
-      emailPromise,
       savePromise
 
     ]);
@@ -424,26 +316,6 @@ async function sendResults(
 
       console.log(
         "Cooldown mis à jour"
-      );
-
-    }
-
-
-    if (
-      emailRes.status === "fulfilled"
-    ) {
-
-      console.log(
-        "Email envoyé avec succès"
-      );
-
-    }
-
-    else {
-
-      console.error(
-        "Erreur envoi email :",
-        emailRes.reason
       );
 
     }
@@ -478,24 +350,10 @@ async function sendResults(
     }
 
 
-    if (
-      emailRes.status === "fulfilled"
-      &&
-      saveRes.status === "fulfilled"
-    ) {
-
-      alert(
-        "✅ Résultats envoyés et classement mis à jour !"
-      );
-
-    }
-
-    else {
-
-      alert(
-        "⚠️ Résultats partiellement envoyés."
-      );
-
+    if (saveRes.status === "fulfilled") {
+      alert("✅ Score enregistré et classement mis à jour !");
+    } else {
+      alert("⚠️ Le score n'a pas pu être enregistré.");
     }
 
   }
