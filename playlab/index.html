@@ -139,5 +139,18 @@
   <script src="js/leaderboard.js"></script>
   <script src="js/smileys.js"></script>
 
+<script>
+  // Masque le jeu Memory quand il est suspendu depuis TechLab
+  fetch("https://obsqakmhtvfuwnoxoksr.supabase.co/rest/v1/modules_etat?module=eq.memory&select=actif",
+    { headers: { apikey: "sb_publishable_6FzuHhDBYOOSiAR9J-CiCA_KBfcyfhu" } })
+    .then((r) => (r.ok ? r.json() : []))
+    .then((l) => {
+      if (l[0] && l[0].actif === false) {
+        const a = document.querySelector('a[href="memory/index.html"]');
+        if (a) a.closest(".section").hidden = true;
+      }
+    })
+    .catch(() => {});
+</script>
 </body>
 </html>
