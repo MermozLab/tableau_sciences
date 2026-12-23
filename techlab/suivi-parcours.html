@@ -23,13 +23,13 @@
       <button role="tab" id="t-results" aria-selected="true" aria-controls="cadre"><i class="fas fa-trophy" aria-hidden="true"></i> Résultats</button>
       <button role="tab" id="t-suivi" aria-selected="false" aria-controls="cadre"><i class="fas fa-user-check" aria-hidden="true"></i> Suivi des élèves</button>
     </div>
-    <iframe id="cadre" class="cadre" title="Tableau de suivi PlayLab" src="https://mermoz.codeberg.page/sciences/playlab/results/"></iframe>
-    <p><a id="ouvrir" class="btn secondaire" href="https://mermoz.codeberg.page/sciences/playlab/results/" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> Ouvrir dans un nouvel onglet</a></p>
+    <iframe id="cadre" class="cadre" title="Tableau de suivi PlayLab" src="../playlab/results/index.html"></iframe>
+    <p><a id="ouvrir" class="btn secondaire" href="../playlab/results/index.html" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square" aria-hidden="true"></i> Ouvrir dans un nouvel onglet</a></p>
   </main>
   <script>
     const URLS = {
-      "t-results": "https://mermoz.codeberg.page/sciences/playlab/results/",
-      "t-suivi": "https://mermozlab.codeberg.page/sciences/playlab/suivi/index.html"
+      "t-results": "../playlab/results/index.html",
+      "t-suivi": "../playlab/suivi/index.html"
     };
     document.querySelectorAll("[role=tab]").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll("[role=tab]").forEach(x => x.setAttribute("aria-selected", x === b));
