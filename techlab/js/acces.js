@@ -76,10 +76,64 @@ async function demarrer() {
     await deconnecter();
     return vueConnexion("Ce compte n’est pas un compte enseignant TechLab.");
   }
+  // Mot de passe provisoire : il doit être remplacé avant tout accès
+  const { data: compte } = await sb.auth.getUser();
+  if (String(compte?.user?.user_metadata?.mdp_provisoire) === "true") return vueNouveauMdp();
   signaler(session);   // déverrouille le menu de l'accueil + exempte l'enseignant de l'anti-triche
   cartesAdmin(session);
   zone.replaceChildren();
   accueil.hidden = false;
+  interrupteurMemory().catch(() => {});
+}
+
+function vueNouveauMdp() {
+  accueil.hidden = true;
+  const msg = el("div", { role: "status", className: "message" });
+  const champ = (id) => el("input", { id, type: "password", required: true, minLength: 12, autocomplete: "new-password" });
+  const mdp1 = champ("mdp-nouveau"), mdp2 = champ("mdp-confirme");
+  const bouton = el("button", { className: "btn", type: "submit" }, "Changer mon mot de passe");
+  const form = el("form", { className: "panneau connexion" },
+    el("h2", { textContent: "Choisissez votre mot de passe" }),
+    el("p", { className: "sous-titre", textContent: "Votre mot de passe est provisoire. Choisissez-en un nouveau (12 caractères au minimum)." }),
+    el("label", { htmlFor: "mdp-nouveau", textContent: "Nouveau mot de passe" }), mdp1,
+    el("label", { htmlFor: "mdp-confirme", textContent: "Confirmez le mot de passe" }), mdp2,
+    el("p", {}, bouton), msg
+  );
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (mdp1.value !== mdp2.value) return message(msg, "Les deux mots de passe sont différents.");
+    bouton.disabled = true;
+    try {
+      const { error } = await sb.auth.updateUser({ password: mdp1.value, data: { mdp_provisoire: false } });
+      if (error) return message(msg, "Mot de passe refusé : choisissez-en un autre, plus long et différent du provisoire.");
+      await demarrer();
+    } catch (err) {
+      message(msg, "Changement impossible pour le moment. Réessayez.");
+    } finally {
+      bouton.disabled = false;
+    }
+  });
+  zone.replaceChildren(form);
+  mdp1.focus();
+}
+
+// Suspension ou réactivation du jeu Memory (table modules_etat)
+async function interrupteurMemory() {
+  const { data, error } = await sb.from("modules_etat").select("actif").eq("module", "memory").maybeSingle();
+  if (error || !data || $("#btn-memory")) return;
+  let actif = data.actif;
+  const bouton = el("button", { id: "btn-memory", className: "btn secondaire", type: "button" });
+  const afficher = () => { bouton.textContent = actif ? "Jeu Memory : actif (cliquer pour suspendre)" : "Jeu Memory : suspendu (cliquer pour réactiver)"; };
+  bouton.addEventListener("click", async () => {
+    bouton.disabled = true;
+    const r = await sb.from("modules_etat").update({ actif: !actif, maj: new Date().toISOString() }).eq("module", "memory").select("actif").maybeSingle();
+    bouton.disabled = false;
+    if (r.error || !r.data) { bouton.textContent = "Modification impossible, réessayez."; return; }
+    actif = r.data.actif;
+    afficher();
+  });
+  afficher();
+  $("#btn-deconnexion").parentElement.before(el("p", {}, bouton));
 }
 
 $("#btn-deconnexion").addEventListener("click", async () => {
