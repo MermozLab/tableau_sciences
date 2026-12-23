@@ -1004,6 +1004,26 @@ async function ouvrirDepuisSession(id) {
   render();
 }
 
-const idConfirmee = identiteConfirmee();
-if (idConfirmee) ouvrirDepuisSession(idConfirmee); else render();
+// Élève du pôle déjà identifié sur l'accueil : accès direct, sans formulaire ni date de naissance.
+function identitePole() {
+  if (!cloud || !cloud.disponible()) return null;
+  const id = cloud.identiteAccueil();
+  return id && cloud.estPole(id.classe) ? id : null;
+}
+
+async function ouvrirPole(id) {
+  try {
+    const res = await cloud.ouvrirSessionPole(id);
+    await ouvrirDepuisSession(Object.assign({}, id, { prenom: res.prenom || id.prenom }));
+  } catch (e) {
+    state.cloudMsg = e.message || "Connexion impossible pour le moment. Réessaie dans un instant.";
+    render();
+  }
+}
+
+const idPole = identitePole();
+const idConfirmee = idPole ? null : identiteConfirmee();
+if (idPole) ouvrirPole(idPole);
+else if (idConfirmee) ouvrirDepuisSession(idConfirmee);
+else render();
 if (jeuDepuisHash()) ouvrirJeu(jeuDepuisHash());
