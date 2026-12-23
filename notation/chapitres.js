@@ -376,9 +376,11 @@
     const competences = {};
     for (const c of CFG.competences) {
       const brut = bruts[c.code];
-      const avg = alignement ? alignement.vals[c.code] : brut;
+      /* Compétence sans réponse cotée : complétée avec la cotation correspondant à la moyenne (note /20 ÷ 10) */
+      const completee = !!alignement && brut == null;
+      const avg = completee ? prov / 10 : alignement ? alignement.vals[c.code] : brut;
       const manuel = state.manuel.get(`${e.cle}|${c.code}`);
-      competences[c.code] = { avg, brut, n: vals[c.code].length, auto: niveauDepuis(avg), niveau: manuel || niveauDepuis(avg), manuel: !!manuel,
+      competences[c.code] = { avg, brut, n: vals[c.code].length, auto: niveauDepuis(avg), niveau: manuel || niveauDepuis(avg), manuel: !!manuel, completee,
         aligne: !!alignement && brut != null && Math.abs(avg - brut) >= 0.005 };
     }
     return { comps, prov, sansReste, nbFait, total: comptes.length, complete, forcee,
@@ -435,7 +437,7 @@
 
   function ligneDetail(e, colspan) {
     const li = e.res.comps.filter(c => c.compte || c.note != null || c.absent).map(c => `<li><strong>${esc(c.def.libelle)}</strong> : ${c.detail}</li>`).join('');
-    const co = CFG.competences.map(c => { const x = e.res.competences[c.code]; return `${esc(c.nom)} : ${x.avg == null ? 'non évalué' : fmt(x.avg, 2) + '/2'}${x.aligne ? ' (copies : ' + fmt(x.brut, 2) + ', alignée sur la note)' : ''}${x.manuel ? ' (corrigé : ' + esc(libNiveau(x.niveau)) + ')' : ''}`; }).join(' · ');
+    const co = CFG.competences.map(c => { const x = e.res.competences[c.code]; return `${esc(c.nom)} : ${x.avg == null ? 'non évalué' : fmt(x.avg, 2) + '/2'}${x.aligne ? ' (copies : ' + fmt(x.brut, 2) + ', alignée sur la note)' : ''}${x.completee ? ' (complétée d’après la moyenne)' : ''}${x.manuel ? ' (corrigé : ' + esc(libNiveau(x.niveau)) + ')' : ''}`; }).join(' · ');
     return `<tr class="detail"><td colspan="${colspan}"><ul>${li}</ul><p class="petit">Classe ${esc(NIVEAU_LIB[e.niveau] || 'non détectée')} — cotation moyenne par compétence : ${co}</p></td></tr>`;
   }
 
@@ -494,7 +496,7 @@
         <td><button type="button" class="nom" data-detail="${esc(e.cle)}" aria-expanded="${ouvert}">${esc(e.nom)}</button></td>
         <td>${esc(e.classe) || '–'}</td>
         ${CFG.competences.map(c => { const x = e.res.competences[c.code];
-          return `<td><button type="button" class="cellule-niv${x.manuel ? ' manuel' : ''}" data-niveau="${esc(e.cle)}|${c.code}" title="${esc(c.nom)} : ${esc(libNiveau(x.niveau))}${x.avg != null ? ' (' + fmt(x.avg, 2) + '/2' + (x.aligne ? ', copies : ' + fmt(x.brut, 2) + ', alignée sur la note' : '') + ')' : ''}${x.manuel ? ' — saisi à la main' : ''}. Cliquer pour modifier." aria-haspopup="menu">${sym(x.niveau)}<span class="val">${x.niveau}</span><span class="petit">${esc(libNiveau(x.niveau))}</span></button></td>`; }).join('')}
+          return `<td><button type="button" class="cellule-niv${x.manuel ? ' manuel' : ''}" data-niveau="${esc(e.cle)}|${c.code}" title="${esc(c.nom)} : ${esc(libNiveau(x.niveau))}${x.avg != null ? ' (' + fmt(x.avg, 2) + '/2' + (x.aligne ? ', copies : ' + fmt(x.brut, 2) + ', alignée sur la note' : '') + (x.completee ? ', complétée d’après la moyenne' : '') + ')' : ''}${x.manuel ? ' — saisi à la main' : ''}. Cliquer pour modifier." aria-haspopup="menu">${sym(x.niveau)}<span class="val">${x.niveau}</span><span class="petit">${esc(libNiveau(x.niveau))}</span></button></td>`; }).join('')}
         <td>${cotationCompetences(e)}</td>
       </tr>${ouvert ? ligneDetail(e, colspan) : ''}`;
     }).join('');
@@ -574,7 +576,7 @@
     const pz = chap.composantes.find(c => c.type === 'puzzle');
     $('#aide').innerHTML = state.vue === 'moyennes'
       ? `<p><strong>Calcul :</strong> chaque composante est notée sur 10 ; la note finale sur 20 est la moyenne des composantes concernées × 2. « Provisoire » = moyenne des seules activités déjà faites ; « si le reste = 0 » compte les activités manquantes comme 0. Les onglets d’une autre classe (« autre niveau ») et les onglets facultatifs ne sont pas exigés. ★ Productions : la note de la composante est la moyenne de toutes les productions de l’élève sur le chapitre (Tableur, PyLab, NumWorks, GéoGébra, y compris les annexes des comptes rendus : réalisation, démarche, conclusion) ; elle valorise le chapitre — elle compte dans la moyenne seulement si elle dépasse la moyenne des autres composantes. Saisir « A » à la place d’une note (clic sur la case) = élève absent : la composante n’est ni comptée ni « à faire ».${pz ? ` Puzzle : cliquer sur A, B ou C pour saisir à la main la note d’un sujet ; moyenne des sujets réalisés, ${pz.sujetsRequis} sujet(s) à réaliser au minimum.` : ''}</p>`
-      : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle et aligne les compétences dessus (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée. Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
+      : `<p><strong>Cohérence avec la note</strong> : quand la série est complète, la cotation moyenne de chaque compétence (copies analysées) est décalée d’une même valeur pour que leur moyenne corresponde à la note /20 ÷ 10 ; le profil (forces / faiblesses) est conservé, l’écart est plafonné à ±${(CFG.coherence || {}).ecartMax ?? 1} et un niveau corrigé à la main reste prioritaire. Une compétence sans réponse cotée est complétée d’après la moyenne. Tant que la moyenne est provisoire, les niveaux viennent des seules copies ; « Forcer la cotation » accepte la moyenne actuelle, aligne et complète les compétences (réversible).</p><p><strong>Niveaux</strong> (cotation moyenne 0 à 2 sur toutes les copies du chapitre) : ${sym('4')} 4 ≥ ${CFG.seuils.tbm} · ${sym('3')} 3 ≥ ${CFG.seuils.satisfaisante} · ${sym('2')} 2 ≥ ${CFG.seuils.fragile} · ${sym('1')} 1 en dessous · ${sym('N')} N = aucune réponse cotée (tant que la moyenne est provisoire). Cliquez sur un niveau pour le corriger ou indiquer Absent / Dispensé.</p>`;
   }
 
   /* ---------- menu de correction d'un niveau ---------- */
