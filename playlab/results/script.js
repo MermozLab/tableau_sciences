@@ -407,7 +407,8 @@ function setupAutoRefresh() {
   function apply() {
     if (refreshTimer) clearInterval(refreshTimer);
     if (checkbox.checked) {
-      refreshTimer = setInterval(loadData, 30000);
+      // Économie de trafic : toutes les 5 min, et seulement si l'onglet est visible
+    refreshTimer = setInterval(() => { if (document.visibilityState === "visible") loadData(); }, 300000);
     }
   }
   checkbox.addEventListener("change", apply);
