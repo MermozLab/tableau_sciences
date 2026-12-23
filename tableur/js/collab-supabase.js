@@ -46,7 +46,7 @@
     var etatTimer = null, etatDernier = 0;
     function envoyerEtat() {
       if (!joint) { return; }
-      var attente = 1000 - (Date.now() - etatDernier);
+      var attente = 3000 - (Date.now() - etatDernier);
       if (attente <= 0) {
         etatDernier = Date.now();
         envoyer('etat', { de: moi, etat: local });
@@ -60,7 +60,7 @@
     var majFile = [], majTimer = null;
     function viderMaj() {
       majTimer = null;
-      if (!majFile.length) { return; }
+      if (!joint || !majFile.length) { return; } // hors ligne : on garde les modifications en attente
       var lot = majFile; majFile = [];
       envoyerMaj(lot.length > 1 && typeof Y.mergeUpdates === 'function' ? Y.mergeUpdates(lot) : lot[0]);
       if (lot.length > 1 && typeof Y.mergeUpdates !== 'function') { for (var k = 1; k < lot.length; k++) { envoyerMaj(lot[k]); } }
@@ -116,10 +116,18 @@
       Y.applyUpdate(doc, depuisB64(r.parts.join('')), self);
       if (c.pour) { declarerPret(); }
     });
-    var dejaServi = {};
+    var dejaServi = {}, essaisVus = {};
     canal.on('broadcast', { event: 'demande' }, function (m) {
       if (!pret) { return; }
       var qui = m.payload.de, t = Date.now();
+      // Économie de trafic : un seul poste répond (le plus petit identifiant prêt).
+      // Si la demande est répétée trois fois sans succès, les autres répondent aussi.
+      essaisVus[qui] = (essaisVus[qui] || 0) + 1;
+      var p = canal.presenceState();
+      var plusPetit = Object.keys(p).every(function (k) {
+        return k === qui || Number(moi) <= Number(k) || !p[k].some(function (x) { return x.pret; });
+      });
+      if (!plusPetit && essaisVus[qui] < 3) { return; }
       if (dejaServi[qui] && t - dejaServi[qui] < 3000) { return; }
       dejaServi[qui] = t;
       envoyerMaj(Y.encodeStateAsUpdate(doc, depuisB64(m.payload.sv)), qui);
@@ -141,7 +149,7 @@
       canal.track({ pret: pret });
       envoyerEtat();
       if (pret) { // reconnexion : échanger ce qui a manqué
-        demander(); envoyerMaj(Y.encodeStateAsUpdate(doc));
+        demander(); viderMaj(); // seulement ce qui a été saisi pendant la coupure
       } else {
         clearTimeout(minuteur);
         var essais = 0;
