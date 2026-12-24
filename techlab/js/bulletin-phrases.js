@@ -303,7 +303,8 @@ window.BANQUE_BULLETIN = {
 
 // ------------------------------------------------------------------
 // Complément : travail, régularité, engagement dans la formation
-// Commun aux maths et aux sciences, ajouté aux listes ci-dessus.
+// Commun aux maths et aux sciences. À choisir à la main : ces phrases
+// affirment des faits (absences, bavardages...) et ne sont pas attribuées automatiquement.
 // ------------------------------------------------------------------
 window.BANQUE_BULLETIN_THEMES = {
  A: {
@@ -443,10 +444,6 @@ window.BANQUE_BULLETIN_AXES = {
  function ajouter(cible, liste) {
   liste.forEach(function (p) { if (cible.indexOf(p) === -1) cible.push(p); });
  }
- Object.keys(window.BANQUE_BULLETIN_THEMES).forEach(function (niveau) {
-  var themes = window.BANQUE_BULLETIN_THEMES[niveau];
-  ajouter(banque[niveau].phrases, [].concat(themes.travail, themes.regularite, themes.engagement));
- });
  Object.keys(window.BANQUE_BULLETIN_AXES).forEach(function (niveau) {
   ajouter(banque[niveau].axes, window.BANQUE_BULLETIN_AXES[niveau]);
  });
