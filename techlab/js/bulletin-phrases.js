@@ -8,7 +8,7 @@ window.BANQUE_BULLETIN = {
     "Travail sérieux et régulier, les compétences sont toutes acquises.",
     "Très bonne maîtrise des techniques de calcul et du raisonnement logique.",
     "Résultats excellents, poursuivez ainsi.",
-    "Élève brillant(e), capable d'expliquer sa démarche avec clarté.",
+    "La démarche est expliquée avec une grande clarté, bravo.",
     "Maîtrise solide des notions abordées, félicitations.",
     "Grande aisance dans la résolution de problèmes complexes.",
     "Ensemble du programme parfaitement assimilé.",
@@ -76,7 +76,7 @@ window.BANQUE_BULLETIN = {
     "Les bases ne sont pas suffisamment installées pour aborder sereinement la suite du programme.",
     "Difficultés persistantes dans la résolution de problèmes.",
     "Élève qui a besoin d'un accompagnement individualisé pour progresser.",
-    "Le manque de méthode explique en partie les difficultés rencontrées.",
+    "Construire une méthode de travail aidera à surmonter les difficultés.",
     "Des efforts réguliers sont attendus pour consolider les acquis fragiles.",
     "Élève en difficulté, mais capable de progrès avec un travail ciblé.",
     "Les notions de base ne sont pas encore stabilisées.",
@@ -85,7 +85,7 @@ window.BANQUE_BULLETIN = {
     "Le rythme de travail ne permet pas encore de suivre le programme sereinement.",
     "Des difficultés de compréhension freinent la progression.",
     "Élève en difficulté qui gagnerait à solliciter davantage d'aide.",
-    "Les résultats traduisent un manque de maîtrise des prérequis.",
+    "Retravailler les prérequis permettra d'améliorer les résultats.",
     "Difficultés à mobiliser les connaissances en autonomie.",
     "Élève qui a besoin de temps supplémentaire pour assimiler les notions.",
     "Un travail de fond est nécessaire pour rattraper les lacunes."
@@ -103,29 +103,29 @@ window.BANQUE_BULLETIN = {
   },
   "D": {
    "phrases": [
-    "Le manque d'investissement ne permet pas à l'élève de progresser.",
-    "Élève trop peu impliqué(e) dans son travail, les résultats en pâtissent.",
-    "Le travail personnel est insuffisant, un investissement plus régulier est indispensable.",
-    "Manque de motivation visible, le potentiel de l'élève n'est pas exploité.",
-    "Élève dissipé(e) en classe, l'attention doit être renforcée.",
-    "Trop d'occasions manquées de progresser par manque de sérieux.",
-    "L'investissement en classe reste insuffisant pour espérer progresser.",
-    "Élève peu concerné(e) par les apprentissages proposés.",
+    "Un investissement plus soutenu permettra de progresser.",
+    "S'impliquer davantage dans le travail améliorera les résultats.",
+    "Un travail personnel plus régulier est indispensable : commencer par revoir chaque leçon.",
+    "Retrouver de la motivation permettra d'exploiter de réelles capacités.",
+    "L'attention en classe doit être renforcée.",
+    "Plus de sérieux permettra de saisir les occasions de progresser.",
+    "Pour progresser, il faut s'investir davantage en classe.",
+    "S'intéresser davantage aux apprentissages proposés aidera à progresser.",
     "Le travail fourni ne correspond pas aux capacités de l'élève.",
-    "Manque d'attention et de concentration en classe, à corriger rapidement.",
-    "Élève capable de mieux faire, mais l'investissement fait défaut.",
-    "Trop de désinvolture face au travail demandé.",
-    "Les devoirs ne sont pas faits ou faits superficiellement.",
-    "Élève passif(ve) en classe, la participation est trop rare.",
-    "Un manque d'intérêt évident freine toute progression.",
+    "Retrouver rapidement attention et concentration en classe.",
+    "Les capacités sont réelles : un investissement plus soutenu les révélera.",
+    "Aborder le travail demandé avec davantage de sérieux.",
+    "Les devoirs doivent être faits régulièrement et complètement.",
+    "Oser participer davantage en classe.",
+    "Retrouver de l'intérêt pour la matière relancera la progression.",
     "L'élève doit se ressaisir rapidement pour éviter un décrochage.",
     "Peu d'efforts fournis ce trimestre, un sursaut est attendu.",
-    "Élève qui se disperse facilement, le travail en pâtit.",
-    "Le sérieux fait défaut, un changement d'attitude est nécessaire.",
-    "Manque de rigueur et d'application dans le travail rendu.",
-    "Élève qui n'exploite pas son potentiel, dommage.",
+    "Se concentrer sur la tâche demandée pour gagner en efficacité.",
+    "Une attitude plus sérieuse est nécessaire pour avancer.",
+    "Apporter plus de rigueur et d'application au travail rendu.",
+    "Le potentiel est là : fournir un travail régulier pour l'exploiter.",
     "L'investissement doit être revu en profondeur pour ce nouveau trimestre.",
-    "Trop d'oublis de matériel et de travail non fait.",
+    "Apporter son matériel et faire le travail demandé.",
     "Élève en retrait, la participation active est attendue.",
     "Un travail plus soutenu et régulier est indispensable pour progresser."
    ],
@@ -160,7 +160,7 @@ window.BANQUE_BULLETIN = {
     "Élève curieux(se) et rigoureux(se), l'analyse des résultats est précise.",
     "Excellente capacité d'observation et d'interprétation des phénomènes étudiés.",
     "Compétences scientifiques solidement acquises, félicitations.",
-    "Élève brillant(e), sait exploiter un protocole expérimental avec méthode.",
+    "Le protocole expérimental est exploité avec méthode et aisance.",
     "Très belle maîtrise des notions du programme, bravo.",
     "Grande aisance dans l'analyse de documents scientifiques.",
     "Résultats remarquables, associés à une réelle curiosité scientifique.",
@@ -225,7 +225,7 @@ window.BANQUE_BULLETIN = {
     "Les bases ne sont pas suffisamment installées pour aborder sereinement la suite du programme.",
     "Difficultés persistantes dans l'analyse des résultats expérimentaux.",
     "Élève qui a besoin d'un accompagnement individualisé pour progresser.",
-    "Le manque de méthode explique en partie les difficultés rencontrées.",
+    "Construire une méthode de travail aidera à surmonter les difficultés.",
     "Des efforts réguliers sont attendus pour consolider les acquis fragiles.",
     "Élève en difficulté, mais capable de progrès avec un travail ciblé.",
     "Les notions de base ne sont pas encore stabilisées.",
@@ -234,7 +234,7 @@ window.BANQUE_BULLETIN = {
     "Le rythme de travail ne permet pas encore de suivre le programme sereinement.",
     "Des difficultés de compréhension freinent la progression.",
     "Élève en difficulté qui gagnerait à solliciter davantage d'aide.",
-    "Les résultats traduisent un manque de maîtrise des prérequis.",
+    "Retravailler les prérequis permettra d'améliorer les résultats.",
     "Difficultés à mobiliser les connaissances en autonomie lors des évaluations.",
     "Élève qui a besoin de temps supplémentaire pour assimiler les notions.",
     "Un travail de fond est nécessaire pour rattraper les lacunes."
@@ -252,29 +252,29 @@ window.BANQUE_BULLETIN = {
   },
   "D": {
    "phrases": [
-    "Le manque d'investissement ne permet pas à l'élève de progresser.",
-    "Élève trop peu impliqué(e) dans les activités proposées.",
-    "Le travail personnel est insuffisant, un investissement plus régulier est indispensable.",
-    "Manque de motivation visible, le potentiel de l'élève n'est pas exploité.",
-    "Élève dissipé(e) lors des séances, l'attention doit être renforcée.",
-    "Trop d'occasions manquées de progresser par manque de sérieux.",
-    "L'investissement en classe reste insuffisant pour espérer progresser.",
-    "Élève peu concerné(e) par les apprentissages scientifiques proposés.",
+    "Un investissement plus soutenu permettra de progresser.",
+    "Prendre une part plus active aux activités proposées.",
+    "Un travail personnel plus régulier est indispensable : commencer par revoir chaque leçon.",
+    "Retrouver de la motivation permettra d'exploiter de réelles capacités.",
+    "L'attention pendant les séances doit être renforcée.",
+    "Plus de sérieux permettra de saisir les occasions de progresser.",
+    "Pour progresser, il faut s'investir davantage en classe.",
+    "S'engager davantage dans les apprentissages scientifiques aidera à progresser.",
     "Le travail fourni ne correspond pas aux capacités de l'élève.",
-    "Manque d'attention et de concentration lors des activités pratiques.",
-    "Élève capable de mieux faire, mais l'investissement fait défaut.",
-    "Trop de désinvolture face au travail demandé.",
-    "Les comptes rendus ne sont pas faits ou faits superficiellement.",
-    "Élève passif(ve) en classe, la participation est trop rare.",
-    "Un manque d'intérêt évident freine toute progression.",
+    "Rester attentif et concentré lors des activités pratiques.",
+    "Les capacités sont réelles : un investissement plus soutenu les révélera.",
+    "Aborder le travail demandé avec davantage de sérieux.",
+    "Les comptes rendus doivent être rendus et détaillés.",
+    "Oser participer davantage en classe.",
+    "Retrouver de l'intérêt pour la matière relancera la progression.",
     "L'élève doit se ressaisir rapidement pour éviter un décrochage.",
     "Peu d'efforts fournis ce trimestre, un sursaut est attendu.",
-    "Élève qui se disperse facilement lors des manipulations.",
-    "Le sérieux fait défaut, un changement d'attitude est nécessaire.",
-    "Manque de rigueur et d'application dans le travail rendu.",
-    "Élève qui n'exploite pas son potentiel, dommage.",
+    "Rester concentré sur le protocole lors des manipulations.",
+    "Une attitude plus sérieuse est nécessaire pour avancer.",
+    "Apporter plus de rigueur et d'application au travail rendu.",
+    "Le potentiel est là : fournir un travail régulier pour l'exploiter.",
     "L'investissement doit être revu en profondeur pour ce nouveau trimestre.",
-    "Trop d'oublis de matériel et de travail non fait.",
+    "Apporter son matériel et faire le travail demandé.",
     "Élève en retrait, la participation active est attendue.",
     "Un travail plus soutenu et régulier est indispensable pour progresser."
    ],
@@ -300,3 +300,154 @@ window.BANQUE_BULLETIN = {
   }
  }
 };
+
+// ------------------------------------------------------------------
+// Complément : travail, régularité, engagement dans la formation
+// Commun aux maths et aux sciences, ajouté aux listes ci-dessus.
+// ------------------------------------------------------------------
+window.BANQUE_BULLETIN_THEMES = {
+ A: {
+  travail: [
+   "Un travail approfondi et soigné, au service d'excellents résultats.",
+   "Le travail personnel est sérieux, complet et efficace.",
+   "Les leçons sont apprises et réinvesties avec pertinence.",
+   "La qualité des productions écrites est remarquable.",
+   "Une organisation efficace permet une réelle autonomie.",
+   "Le travail dépasse souvent les attentes, félicitations.",
+   "Les erreurs sont analysées et corrigées avec méthode.",
+   "Le soin et la précision du travail sont exemplaires."
+  ],
+  regularite: [
+   "Un travail d'une grande constance tout au long de la période.",
+   "La régularité des efforts garantit la solidité des acquis.",
+   "Un excellent niveau, maintenu à chaque évaluation.",
+   "Le travail est toujours rendu dans les délais et avec soin.",
+   "Une implication sans relâche depuis le début de l'année.",
+   "Très bonne continuité dans le travail, à conserver en vue de l'examen.",
+   "Les progrès amorcés se confirment pleinement."
+  ],
+  engagement: [
+   "Un engagement exemplaire dans la formation.",
+   "La participation, pertinente et régulière, est un atout pour la classe.",
+   "L'entraide avec les camarades est appréciée.",
+   "Une réelle curiosité et une belle prise d'initiative.",
+   "Le lien entre les enseignements et le métier préparé est bien perçu.",
+   "Une attitude très positive, qui ouvre de belles perspectives de poursuite d'études.",
+   "Un investissement remarquable dans les projets et la co-intervention.",
+   "Les retours de PFMP sont bien réinvestis en classe."
+  ]
+ },
+ B: {
+  travail: [
+   "Le travail est sérieux ; approfondir les révisions permettra de gagner en aisance.",
+   "Le travail fourni est satisfaisant, la rédaction peut encore gagner en précision.",
+   "Les exercices sont réalisés avec application.",
+   "Le cahier ou classeur est bien tenu et utile aux révisions.",
+   "Des méthodes de travail qui deviennent efficaces.",
+   "Du potentiel : un travail personnel plus poussé permettrait de viser plus haut.",
+   "Les efforts sont réels ; veiller à relire et vérifier les réponses."
+  ],
+  regularite: [
+   "Un travail régulier, à maintenir pour confirmer les acquis.",
+   "Un ensemble satisfaisant, malgré quelques irrégularités.",
+   "De bons moments de travail, qui gagneraient à être plus constants.",
+   "Une nette progression au fil de la période.",
+   "Un bon début de période, l'effort est à soutenir jusqu'au bout.",
+   "Une reprise encourageante en fin de période, à confirmer.",
+   "Les résultats sont satisfaisants mais varient selon les chapitres."
+  ],
+  engagement: [
+   "Un engagement sincère dans la formation.",
+   "Une participation positive, à développer encore à l'oral.",
+   "Un travail discret mais sérieux ; oser davantage prendre la parole.",
+   "Une bonne implication dans les activités de groupe.",
+   "Une participation enthousiaste, à mieux canaliser pour gagner en efficacité.",
+   "Un intérêt réel pour les applications professionnelles.",
+   "Une implication en hausse, les encouragements sont mérités.",
+   "Un comportement constructif qui favorise les apprentissages."
+  ]
+ },
+ C: {
+  travail: [
+   "Le travail est sérieux, mais les méthodes restent à construire pour gagner en efficacité.",
+   "Des efforts réels, qui ne se traduisent pas encore dans les résultats : persévérez.",
+   "L'apprentissage des leçons doit être plus approfondi.",
+   "Les exercices sont souvent inachevés ; aller au bout de la recherche.",
+   "Le travail écrit doit gagner en soin et en organisation.",
+   "La volonté de bien faire est un appui solide pour progresser.",
+   "La correction des erreurs doit devenir une habitude."
+  ],
+  regularite: [
+   "Des résultats fragiles, liés à un travail encore irrégulier.",
+   "Des efforts ponctuels à transformer en travail durable.",
+   "Une période en dents de scie ; la constance est la priorité.",
+   "Un début encourageant, suivi d'un relâchement à corriger.",
+   "Un léger mieux en fin de période, à poursuivre.",
+   "Les absences rendent le suivi des apprentissages difficile.",
+   "Le rattrapage des cours manqués doit être systématique."
+  ],
+  engagement: [
+   "Un engagement positif malgré les difficultés, à poursuivre.",
+   "La participation est encore timide : n'hésitez pas à poser des questions.",
+   "La confiance en soi est à renforcer, les progrès sont possibles.",
+   "Une implication réelle en travaux pratiques, à étendre aux temps d'écrit.",
+   "L'aide proposée est à saisir plus souvent.",
+   "La concentration doit être plus soutenue pour consolider les acquis.",
+   "Faire davantage le lien avec le métier préparé aidera à s'investir."
+  ]
+ },
+ D: {
+  travail: [
+   "Réaliser systématiquement le travail demandé.",
+   "Les leçons ne sont pas suffisamment apprises.",
+   "Veiller à rendre des travaux complets.",
+   "Le matériel nécessaire fait fréquemment défaut.",
+   "Une mise au travail immédiate en classe est attendue.",
+   "Préparer les évaluations en revoyant leçons et exercices."
+  ],
+  regularite: [
+   "Un travail régulier permettra des progrès durables.",
+   "Un relâchement marqué au cours de la période, à corriger sans attendre.",
+   "Des absences fréquentes compromettent les apprentissages.",
+   "Les retards répétés perturbent l'entrée dans le travail.",
+   "Les travaux ne sont pas rendus dans les délais.",
+   "Une assiduité indispensable à retrouver pour préparer l'examen."
+  ],
+  engagement: [
+   "S'engager davantage dans la formation, pas à pas.",
+   "Une attitude en retrait, qui limite les progrès.",
+   "Les bavardages nuisent à la concentration et aux apprentissages.",
+   "Des capacités réelles, à mettre au service d'un investissement plus soutenu.",
+   "Un échange est souhaitable pour redonner du sens au projet de formation.",
+   "Une reprise en main est nécessaire ; l'équipe reste disponible pour l'accompagner."
+  ]
+ }
+};
+
+window.BANQUE_BULLETIN_AXES = {
+ A: [
+  "Approfondir par des problèmes ouverts et des situations plus complexes.",
+  "Travailler l'argumentation orale et écrite en vue de la poursuite d'études.",
+  "Mettre ses compétences au service du groupe par le tutorat."
+ ],
+ B: [
+  "Planifier des révisions régulières, sans attendre la veille des évaluations.",
+  "Justifier chaque réponse et vérifier la cohérence des résultats.",
+  "Prendre davantage d'initiatives à l'oral et dans les recherches."
+ ]
+};
+
+// Fusion dans les listes existantes, sans doublon
+["maths", "sciences"].forEach(function (matiere) {
+ var banque = window.BANQUE_BULLETIN[matiere];
+ function ajouter(cible, liste) {
+  liste.forEach(function (p) { if (cible.indexOf(p) === -1) cible.push(p); });
+ }
+ Object.keys(window.BANQUE_BULLETIN_THEMES).forEach(function (niveau) {
+  var themes = window.BANQUE_BULLETIN_THEMES[niveau];
+  ajouter(banque[niveau].phrases, [].concat(themes.travail, themes.regularite, themes.engagement));
+ });
+ Object.keys(window.BANQUE_BULLETIN_AXES).forEach(function (niveau) {
+  ajouter(banque[niveau].axes, window.BANQUE_BULLETIN_AXES[niveau]);
+ });
+});
