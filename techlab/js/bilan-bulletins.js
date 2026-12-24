@@ -9,6 +9,18 @@ const classeNorm = (c) => String(c || "").toUpperCase().replace(/\s+/g, "");
 const disc = (chap) => norm(chap.groupe).startsWith("math") ? "maths" : "sciences";
 let eleves = [], lignes = [];
 
+// Tableau collé depuis Pronote : « NOM Prénom » puis la moyenne (1re valeur numérique).
+// La moyenne est reprise telle quelle : coefficients, Abs et N.Not sont déjà traités par Pronote.
+function moyennesPronote() {
+  const m = new Map();
+  for (const ligne of $("#pronote").value.split(/\r?\n/)) {
+    const r = ligne.match(/^\s*"?([^\t;"\d]+?)"?[\t; ]+"?(\d{1,2}(?:[.,]\d+)?)(?![\d\/])/);
+    if (r && !/^(moyenne|classe)/i.test(r[1].trim())) m.set(cle(r[1], ""), Number(r[2].replace(",", ".")));
+  }
+  return m;
+}
+const note20 = (v) => v.toFixed(2).replace(".", ",");
+
 async function tout(requete) {
   const out = [];
   for (let i = 0; ; i += 1000) {
@@ -99,9 +111,14 @@ function afficher() {
   if (!attendus.length) { $("#statut").textContent = "Pas assez de travaux sur cette période pour établir un bilan."; return; }
   $("#statut").textContent = `${groupe.length} élèves · ${attendus.length} travaux attendus`;
 
+  const pronote = moyennesPronote();
+  if (pronote.size) $("#statut").textContent += ` · ${groupe.filter((e) => pronote.has(e.cle)).length} moyennes Pronote associées sur ${pronote.size} lues`;
+
   groupe.sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((e, i) => {
     const notes = [...e.travaux.values()];
-    const moyenne = notes.length ? 2 * notes.reduce((s, n) => s + n, 0) / notes.length : null;
+    const locale = notes.length ? 2 * notes.reduce((s, n) => s + n, 0) / notes.length : null;
+    const source = pronote.has(e.cle) ? "Pronote" : "Mermoz Lab";
+    const moyenne = pronote.get(e.cle) ?? locale;
     const faits = attendus.filter((t) => e.travaux.has(t)).length, reg = faits / attendus.length;
     const l = { nom: e.nom, classe, matiere: $("#matiere").value, moyenne, faits, attendus: attendus.length, niveau: proposer(moyenne, reg), rang: i };
     l.texte = rediger(l);
@@ -112,7 +129,7 @@ function afficher() {
     fiche.innerHTML = `<div class="infos"><b></b><span></span><label>Niveau <select></select></label>
       <button type="button" class="btn secondaire no-print">Autre phrase</button></div><textarea aria-label="Appréciation"></textarea>`;
     fiche.querySelector("b").textContent = l.nom;
-    fiche.querySelector("span").textContent = `Moyenne : ${moyenne == null ? "–" : moyenne.toFixed(1).replace(".", ",") + " /20"} · Régularité : ${faits}/${attendus.length} (${Math.round(reg * 100)} %)`;
+    fiche.querySelector("span").textContent = `Moyenne ${source} : ${moyenne == null ? "–" : note20(moyenne) + " /20"} · Régularité : ${faits}/${attendus.length} (${Math.round(reg * 100)} %)`;
     const sel = fiche.querySelector("select"), zone = fiche.querySelector("textarea");
     Object.keys(BANQUE[l.matiere]).forEach((n) => sel.add(new Option(n, n)));
     sel.value = l.niveau;
@@ -128,7 +145,7 @@ function afficher() {
 function exporter() {
   const q = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
   const contenu = [["Élève", "Classe", "Moyenne /20", "Travaux", "Niveau", "Appréciation"],
-    ...lignes.map((l) => [l.nom, l.classe, l.moyenne?.toFixed(1).replace(".", ",") ?? "", `${l.faits} sur ${l.attendus}`, l.niveau, l.texte])]
+    ...lignes.map((l) => [l.nom, l.classe, l.moyenne == null ? "" : note20(l.moyenne), `${l.faits} sur ${l.attendus}`, l.niveau, l.texte])]
     .map((r) => r.map(q).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + contenu], { type: "text/csv;charset=utf-8" }));
@@ -139,7 +156,7 @@ function exporter() {
 
 $("#au").value = new Date().toLocaleDateString("sv-SE");
 $("#charger").onclick = charger;
-$("#classe").onchange = afficher;
+$("#classe").onchange = $("#pronote").onchange = afficher;
 $("#matiere").onchange = $("#quiz").onchange = $("#du").onchange = $("#au").onchange = charger;
 $("#csv").onclick = exporter;
 $("#imprimer").onclick = () => window.print();
