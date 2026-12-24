@@ -451,3 +451,72 @@ window.BANQUE_BULLETIN_AXES = {
   ajouter(banque[niveau].axes, window.BANQUE_BULLETIN_AXES[niveau]);
  });
 });
+
+// ------------------------------------------------------------------
+// Livret scolaire Bac Pro : 5 compétences notées 1 à 4 (ou "N")
+// puis une appréciation par discipline.
+// 1 = non maîtrisées, 2 = insuffisamment, 3 = maîtrisées, 4 = bien maîtrisées
+// ------------------------------------------------------------------
+window.BANQUE_LIVRET_BACPRO = {
+ competences: {
+  sapproprier: { nom: "s'approprier", conseil: "Surligner les données utiles et reformuler la question avant de chercher." },
+  analyser:    { nom: "analyser/raisonner", conseil: "Écrire la démarche envisagée avant de se lancer dans les calculs." },
+  realiser:    { nom: "réaliser", conseil: "S'entraîner régulièrement sur les techniques et les outils numériques." },
+  valider:     { nom: "valider", conseil: "Vérifier l'ordre de grandeur, l'unité et la cohérence de chaque résultat." },
+  communiquer: { nom: "communiquer", conseil: "Rédiger une phrase réponse complète avec le vocabulaire du cours." }
+ },
+ // Appréciation complémentaire, au choix
+ bilan: {
+  implication: [
+   "Une implication exemplaire, moteur pour le groupe.",
+   "Une implication sérieuse et constructive.",
+   "Une bonne volonté et des efforts à souligner.",
+   "Une implication à renforcer pour mettre en valeur les capacités."
+  ],
+  engagement: [
+   "Un engagement remarquable dans la formation.",
+   "Un engagement réel dans la formation.",
+   "Un engagement positif malgré les difficultés.",
+   "Des possibilités qu'un engagement plus suivi permettra d'exploiter."
+  ],
+  assiduite: [
+   "Une assiduité et une constance exemplaires.",
+   "Un travail suivi et une présence active.",
+   "Une présence qui permet de construire les acquis.",
+   "Une assiduité plus régulière permettrait d'exprimer les capacités."
+  ],
+  progres: [
+   "Un excellent niveau, consolidé sur l'année.",
+   "Des progrès nets au cours de l'année.",
+   "Des progrès encourageants, fruit de la persévérance.",
+   "Des capacités qu'un travail soutenu permettra de confirmer à l'examen."
+  ]
+ }
+};
+
+// Exemple : composerAppreciationLivret(
+//   { sapproprier: 4, analyser: 2, realiser: 3, valider: "N", communiquer: 3 },
+//   "Des progrès nets au cours de l'année.")
+window.composerAppreciationLivret = function (notes, bilan) {
+ var comp = window.BANQUE_LIVRET_BACPRO.competences;
+ function noms(niveau) {
+  return Object.keys(comp)
+   .filter(function (c) { return Number(notes[c]) === niveau; })
+   .map(function (c) { return comp[c].nom; }).join(", ");
+ }
+ var phrases = [];
+ if (noms(4)) phrases.push("Compétences bien maîtrisées : " + noms(4) + ".");
+ if (noms(3)) phrases.push("Compétences maîtrisées : " + noms(3) + ".");
+ if (noms(2)) phrases.push("À consolider : " + noms(2) + ".");
+ if (noms(1)) phrases.push("À construire en priorité : " + noms(1) + ".");
+
+ // Un seul conseil, sur la compétence la moins maîtrisée (note 1 ou 2)
+ var cible = null;
+ Object.keys(comp).forEach(function (c) {
+  var n = Number(notes[c]);
+  if ((n === 1 || n === 2) && (cible === null || n < Number(notes[cible]))) cible = c;
+ });
+ if (cible) phrases.push(comp[cible].conseil);
+ if (bilan) phrases.push(bilan);
+ return phrases.join(" ");
+};
