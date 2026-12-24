@@ -113,6 +113,10 @@ function afficher() {
 
   const pronote = moyennesPronote();
   if (pronote.size) $("#statut").textContent += ` · ${groupe.filter((e) => pronote.has(e.cle)).length} moyennes Pronote associées sur ${pronote.size} lues`;
+  const cles = new Set(groupe.map((e) => e.cle));
+  const absents = $("#pronote").value.split(/\r?\n/).map((l) => l.split(/[;\t]/)[0].replace(/"/g, "").trim())
+    .filter((n) => pronote.has(cle(n, "")) && !cles.has(cle(n, "")));
+  if (pronote.size && absents.length) $("#statut").textContent += ` · sans fiche dans cette classe : ${absents.join(", ")}`;
 
   groupe.sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((e, i) => {
     const notes = [...e.travaux.values()];
@@ -158,6 +162,13 @@ $("#au").value = new Date().toLocaleDateString("sv-SE");
 $("#charger").onclick = charger;
 $("#classe").onchange = $("#pronote").onchange = afficher;
 $("#matiere").onchange = $("#quiz").onchange = $("#du").onchange = $("#au").onchange = charger;
+$("#fichier-pronote").onchange = async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  $("#pronote").value = await f.text();
+  ev.target.value = ""; // permet de recharger le même fichier
+  afficher();
+};
 $("#csv").onclick = exporter;
 $("#imprimer").onclick = () => window.print();
 charger();
