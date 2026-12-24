@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script src="js/garde.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bilan Bulletins — TechLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="css/techlab.css">
+  <style>
+    .page{max-width:1100px;margin:auto;padding:1rem}
+    .fiche{background:#fff;border:1px solid #cbd9ee;border-radius:12px;padding:1rem;margin-bottom:1rem}
+    .fiche textarea{width:100%;box-sizing:border-box;min-height:5.5rem;font:inherit;padding:.5rem}
+    .infos{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:.5rem}
+    @media print{.barre,.no-print{display:none!important}.fiche{break-inside:avoid}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <p class="no-print"><a href="index.html">← TechLab</a></p>
+    <h1><i class="fas fa-clipboard-list" aria-hidden="true"></i> Bilan Bulletins</h1>
+    <div class="barre">
+      <label>Du <input type="date" id="du" value="2026-09-01"></label>
+      <label>au <input type="date" id="au"></label>
+      <label>Discipline <select id="matiere"><option value="maths">Mathématiques</option><option value="sciences">Physique-Chimie</option></select></label>
+      <label>Classe <select id="classe"></select></label>
+      <label><input type="checkbox" id="quiz" checked> Inclure les quiz PlayLab</label>
+      <button class="btn" id="charger" type="button">Calculer</button>
+      <button class="btn secondaire" id="csv" type="button">Exporter CSV</button>
+      <button class="btn secondaire" id="imprimer" type="button">Imprimer</button>
+    </div>
+    <p class="no-print">Niveaux proposés : <b>A</b> moyenne ≥ 15 et régularité ≥ 75 % ; <b>B</b> moyenne ≥ 10 ; <b>C</b> moyenne &lt; 10 mais travail régulier ; <b>D</b> régularité &lt; 50 % ; <b>E</b> arrivée en cours d’année (à choisir). Relisez chaque appréciation avant de la reporter.</p>
+    <p id="statut" role="status"></p>
+    <div id="liste"></div>
+  </main>
+  <script src="../notation/chapitres-config.js"></script>
+  <script src="js/bulletin-phrases.js"></script>
+  <script type="module" src="js/bilan-bulletins.js"></script>
+</body>
+</html>
