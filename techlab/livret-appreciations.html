@@ -1,157 +1,35 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Appréciations du livret scolaire Bac Pro</title>
-<style>
-:root{color-scheme:light dark;--fond:#f4f6f8;--carte:#fff;--texte:#1c2733;--trait:#c5ced8;--accent:#1f5fae;--sur:#fff}
-@media (prefers-color-scheme:dark){:root{--fond:#17202a;--carte:#202c38;--texte:#e8eef4;--trait:#425366;--accent:#8cbcf5;--sur:#10202f}}
-body{margin:0;padding:1rem;background:var(--fond);color:var(--texte);font:1rem/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
-main{max-width:46rem;margin:auto}
-h1{font-size:1.4rem}
-fieldset{border:0;border-bottom:1px solid var(--trait);margin:0;padding:.6rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+  <script src="js/garde.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Livret appréciations — TechLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+  <link rel="stylesheet" href="css/techlab.css">
+  <style>
+    .page{max-width:800px;margin:auto;padding:1rem}
+fieldset{border:0;border-bottom:1px solid var(--bord);margin:0;padding:.6rem 0;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
 legend{float:left;width:100%;font-weight:700;text-transform:none;padding:0;margin-bottom:.3rem}
 label.n input{position:absolute;opacity:0}
-label.n span{display:block;padding:.4rem .7rem;border:1px solid var(--trait);border-radius:6px;background:var(--carte);cursor:pointer}
-label.n input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--sur)}
-label.n input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
-select,textarea,button{font:inherit;color:inherit;background:var(--carte);border:1px solid var(--trait);border-radius:6px;padding:.5rem;box-sizing:border-box}
-select,textarea{width:100%}
-p label{font-weight:700}
-button{cursor:pointer;margin-right:.5rem}
-#copier{background:var(--accent);color:var(--sur)}
-</style>
+label.n span{display:block;padding:.4rem .7rem;border:1px solid var(--bord);border-radius:6px;background:var(--carte);cursor:pointer}
+label.n input:checked+span{background:var(--bleu-clair);border-color:var(--bleu-clair);color:#fff}
+label.n input:focus-visible+span{outline:3px solid var(--bleu-clair);outline-offset:2px}
+    select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:.5rem;border:1px solid var(--bord);border-radius:6px}
+  </style>
 </head>
 <body>
-<main>
-<h1>Appréciation du livret scolaire Bac Pro</h1>
-<div id="grille"></div>
+  <main class="page">
+    <p><a href="index.html">← TechLab</a></p>
+    <h1><i class="fas fa-book-bookmark" aria-hidden="true"></i> Livret appréciations</h1>
+    <div id="grille"></div>
 <p><label for="bilan">Dernière phrase</label><select id="bilan"></select></p>
 <p><label for="texte">Appréciation (modifiable)</label><textarea id="texte" rows="6"></textarea><span id="compte"></span></p>
-<button id="copier" type="button">Copier l’appréciation</button>
-<button id="effacer" type="button">Élève suivant</button>
+<button id="copier" class="btn" type="button">Copier l’appréciation</button>
+<button id="effacer" class="btn secondaire" type="button">Élève suivant</button>
 <span id="etat" role="status"></span>
-</main>
-<script>
-// ------------------------------------------------------------------
-// Livret scolaire Bac Pro : 5 compétences notées 1 à 4 (ou "N")
-// puis une appréciation par discipline.
-// 1 = non maîtrisées, 2 = insuffisamment, 3 = maîtrisées, 4 = bien maîtrisées
-// ------------------------------------------------------------------
-window.BANQUE_LIVRET_BACPRO = {
- competences: {
-  sapproprier: { nom: "s'approprier", conseil: "Surligner les données utiles et reformuler la question avant de chercher." },
-  analyser:    { nom: "analyser/raisonner", conseil: "Écrire la démarche envisagée avant de se lancer dans les calculs." },
-  realiser:    { nom: "réaliser", conseil: "S'entraîner régulièrement sur les techniques et les outils numériques." },
-  valider:     { nom: "valider", conseil: "Vérifier l'ordre de grandeur, l'unité et la cohérence de chaque résultat." },
-  communiquer: { nom: "communiquer", conseil: "Rédiger une phrase réponse complète avec le vocabulaire du cours." }
- },
- // Appréciation complémentaire, au choix
- bilan: {
-  implication: [
-   "Une implication exemplaire, moteur pour le groupe.",
-   "Une implication sérieuse et constructive.",
-   "Une bonne volonté et des efforts à souligner.",
-   "Une implication à renforcer pour mettre en valeur les capacités."
-  ],
-  engagement: [
-   "Un engagement remarquable dans la formation.",
-   "Un engagement réel dans la formation.",
-   "Un engagement positif malgré les difficultés.",
-   "Des possibilités qu'un engagement plus suivi permettra d'exploiter."
-  ],
-  assiduite: [
-   "Une assiduité et une constance exemplaires.",
-   "Un travail suivi et une présence active.",
-   "Une présence qui permet de construire les acquis.",
-   "Une assiduité plus régulière permettrait d'exprimer les capacités."
-  ],
-  progres: [
-   "Un excellent niveau, consolidé sur l'année.",
-   "Des progrès nets au cours de l'année.",
-   "Des progrès encourageants, fruit de la persévérance.",
-   "Des capacités qu'un travail soutenu permettra de confirmer à l'examen."
-  ]
- }
-};
-
-// Exemple : composerAppreciationLivret(
-//   { sapproprier: 4, analyser: 2, realiser: 3, valider: "N", communiquer: 3 },
-//   "Des progrès nets au cours de l'année.")
-window.composerAppreciationLivret = function (notes, bilan) {
- var comp = window.BANQUE_LIVRET_BACPRO.competences;
- function noms(niveau) {
-  return Object.keys(comp)
-   .filter(function (c) { return Number(notes[c]) === niveau; })
-   .map(function (c) { return comp[c].nom; }).join(", ");
- }
- var phrases = [];
- if (noms(4)) phrases.push("Compétences bien maîtrisées : " + noms(4) + ".");
- if (noms(3)) phrases.push("Compétences maîtrisées : " + noms(3) + ".");
- if (noms(2)) phrases.push("À consolider : " + noms(2) + ".");
- if (noms(1)) phrases.push("À construire en priorité : " + noms(1) + ".");
-
- // Un seul conseil, sur la compétence la moins maîtrisée (note 1 ou 2)
- var cible = null;
- Object.keys(comp).forEach(function (c) {
-  var n = Number(notes[c]);
-  if ((n === 1 || n === 2) && (cible === null || n < Number(notes[cible]))) cible = c;
- });
- if (cible) phrases.push(comp[cible].conseil);
- if (bilan) phrases.push(bilan);
- return phrases.join(" ");
-};
-
-</script>
-<script>
-var banque = window.BANQUE_LIVRET_BACPRO;
-var niveaux = [["1","1 · Non maîtrisées"],["2","2 · Insuffisamment"],["3","3 · Maîtrisées"],["4","4 · Bien maîtrisées"],["N","N · Non évaluée"]];
-var grille = document.getElementById("grille"), bilan = document.getElementById("bilan"),
-    texte = document.getElementById("texte"), etat = document.getElementById("etat");
-
-Object.keys(banque.competences).forEach(function (c) {
-  var nom = banque.competences[c].nom;
-  grille.insertAdjacentHTML("beforeend", "<fieldset><legend>" + nom.charAt(0).toUpperCase() + nom.slice(1) + "</legend>" +
-    niveaux.map(function (n) {
-      return '<label class="n"><input type="radio" name="' + c + '" value="' + n[0] + '"' + (n[0] === "N" ? " checked" : "") + '><span>' + n[1] + '</span></label>';
-    }).join("") + "</fieldset>");
-});
-
-bilan.add(new Option("Aucune", ""));
-var titres = { implication: "Implication", engagement: "Engagement", assiduite: "Assiduité", progres: "Progrès" };
-Object.keys(banque.bilan).forEach(function (cle) {
-  var groupe = document.createElement("optgroup");
-  groupe.label = titres[cle];
-  banque.bilan[cle].forEach(function (p) { groupe.appendChild(new Option(p, p)); });
-  bilan.appendChild(groupe);
-});
-
-function compter() { document.getElementById("compte").textContent = texte.value.length + " caractères"; }
-function composer() {
-  var notes = {};
-  Object.keys(banque.competences).forEach(function (c) {
-    notes[c] = document.querySelector('input[name="' + c + '"]:checked').value;
-  });
-  texte.value = window.composerAppreciationLivret(notes, bilan.value);
-  etat.textContent = "";
-  compter();
-}
-grille.addEventListener("change", composer);
-bilan.addEventListener("change", composer);
-texte.addEventListener("input", compter);
-document.getElementById("copier").addEventListener("click", function () {
-  if (!texte.value) { etat.textContent = "Choisissez d’abord un niveau."; return; }
-  function secours() { texte.select(); etat.textContent = document.execCommand("copy") ? "Appréciation copiée." : "Copiez avec Ctrl+C."; }
-  if (navigator.clipboard) navigator.clipboard.writeText(texte.value).then(function () { etat.textContent = "Appréciation copiée."; }, secours);
-  else secours();
-});
-document.getElementById("effacer").addEventListener("click", function () {
-  document.querySelectorAll('input[value="N"]').forEach(function (r) { r.checked = true; });
-  bilan.value = "";
-  composer();
-});
-compter();
-</script>
+  </main>
+  <script src="js/bulletin-phrases.js"></script>
+  <script src="js/livret-appreciations.js"></script>
 </body>
 </html>
