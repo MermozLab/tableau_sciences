@@ -156,12 +156,12 @@ export async function lignesDepuisPdf(doc) {
           courant.s += (colle ? "" : " ") + it.s;
           courant.fin = it.x + it.w;
         } else {
-          courant = { s: it.s, fin: it.x + it.w };
+          courant = { s: it.s, x: it.x, fin: it.x + it.w };
           cellules.push(courant);
         }
       }
       const cs = cellules.map(c => reparerCellule(recollerLettresEspacees(c.s.replace(/\s+/g, " ").trim())));
-      lignes.push({ texte: cs.join(" ").replace(/\s+/g, " ").trim(), cellules: cs, page: p });
+      lignes.push({ texte: cs.join(" ").replace(/\s+/g, " ").trim(), cellules: cs, xs: cellules.map(c => c.x), page: p });
     }
   }
   return lignes;
@@ -180,6 +180,9 @@ function niveauDepuis(texte) {
 }
 
 function dateISO(s) {
+  const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  const l = /(\d{1,2})(?:er)?\s+([a-z]+)\s+(\d{4})/.exec(sansAccent(s || "").toLowerCase());
+  if (l && MOIS.includes(l[2])) return `${l[3]}-${String(MOIS.indexOf(l[2]) + 1).padStart(2, "0")}-${l[1].padStart(2, "0")}`;
   const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || "");
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 }
@@ -344,6 +347,78 @@ export function analyserAnnexe(annexe, nomFichier = "") {
   return res;
 }
 
+/* ---------- Comptes rendus « Activités Puzzle » : questions sans « Q1. » ----------
+   Chaque question est repérée par son badge « COM NOTE » (les cases 0 1 2 sont dessinées, sans texte). */
+const RE_BADGE_SEUL = /^(.*?)\s*\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E(?:\s+0\s+1\s+2)?\s*$/;
+const RE_FIN_QUESTIONS = /^(R[ée]sum[ée] du T[DP]|Auto-?[ée]valuation|B\s*A\s*R\s*[ÈE]\s*M\s*E)\b/i;
+
+function lireQuestionsSansNumero(L) {
+  const questions = [];
+  let q = null, phase = "";
+  for (const l of L) {
+    if (RE_FIN_QUESTIONS.test(l.texte)) { if (q) break; else continue; }
+    const b = RE_BADGE_SEUL.exec(l.texte);
+    if (b && b[1]) {
+      const sujet = (/^Sujet\s+[ABC]\b/i.exec(b[1]) || [""])[0];
+      q = { code: `Q${questions.length + 1}`, numero: questions.length + 1, sujet, competence: b[2], enonce: b[1], reponse: [] };
+      questions.push(q);
+      phase = sujet || TERMINAISON.test(b[1]) ? "reponse" : "enonce";
+      continue;
+    }
+    if (!q) continue;
+    const pb = /^Probl[ée]matique\s*:\s*(.+)$/i.exec(l.texte);
+    if (pb && !q.reponse.length) { q.problematique = pb[1]; phase = "reponse"; continue; }
+    if (phase === "enonce") {
+      q.enonce += " " + l.texte;
+      if (TERMINAISON.test(l.texte)) phase = "reponse";
+      continue;
+    }
+    q.reponse.push(l.texte);
+  }
+  const lues = questions.map(x => {
+    let reponse = retirerIdPdf(x.reponse.join("\n"));
+    if (/^\(pas de r[ée]ponse saisie\)$/i.test(reponse)) reponse = "";
+    const enonce = x.problematique ? `${x.enonce} — Problématique : ${x.problematique}` : x.enonce;
+    return { ...x, enonce: nettoyer(enonce), reponse };
+  });
+  // L'élève a traité son sujet : les questions générales restées vides ne le pénalisent pas (non comptées).
+  if (lues.some(x => x.sujet && x.reponse)) lues.forEach(x => { if (!x.sujet && !x.reponse) x.facultatif = true; });
+  return lues;
+}
+
+/** Ligne « sigle … ✔ » de l'auto-évaluation : le niveau est la colonne 0 / 1 / 2 la plus proche de la coche. */
+function lireAutoEvaluation(L, iAuto) {
+  const lignes = [];
+  let colonnes = null;
+  for (let i = iAuto + 1; i < L.length; i++) {
+    if (/^Radar/i.test(L[i].texte)) break;
+    const c = L[i].cellules, xs = L[i].xs || [];
+    if (/^DOMAINE\b/i.test(L[i].texte)) {
+      const pos = ["0", "1", "2"].map(n => xs[c.lastIndexOf(n)]);
+      if (pos.every(Number.isFinite)) colonnes = pos;
+      continue;
+    }
+    const k = c.findIndex(x => COMPETENCES[x]);
+    if (k < 0) continue;
+    const marque = c[c.length - 1];
+    let niveau = parseInt(marque, 10);
+    const coche = /^[✔✓✗✕xX]$/.test(marque);
+    const tiret = /^[—–-]$/.test(marque);
+    if (coche && colonnes) {
+      const x = xs[c.length - 1];
+      niveau = colonnes.reduce((best, col, n) => Math.abs(col - x) < Math.abs(colonnes[best] - x) ? n : best, 0);
+    }
+    // Compétence non renseignée (« — », ou aucune case cochée dans le tableau 0 / 1 / 2) : notée 0
+    const nonCochee = tiret || (colonnes && !coche && !Number.isFinite(niveau));
+    if (nonCochee) niveau = 0;
+    if (!Number.isFinite(niveau) && !(k === 1 && c.length >= 4)) continue;   // lignes déjà lues auparavant : conservées
+    let capacite = c.slice(k + 1, coche || tiret || /^[012]$/.test(marque) || !nonCochee ? -1 : undefined).join(" ");
+    if (!capacite) capacite = [L[i - 1], L[i + 1]].filter(v => v && v.cellules.length === 1).map(v => v.texte).join(" ");
+    lignes.push({ sigle: c[k], capacite, niveau });
+  }
+  return lignes;
+}
+
 /** Ordre habituel des compétences des questions Q1…Q5 des TD MathiLab (repris du tableau d'auto-évaluation). */
 const ORDRE_MATHILAB = ["APP", "REA", "ANA", "VAL", "COM"];
 
@@ -387,7 +462,7 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
     let m;
     if ((m = /Bac\s*Pro\s*[—–-]\s*(.+)$/i.exec(t))) res.matiere = nettoyer(m[1]);
     else if ((m = /^(.+?)\s*[—–-]\s*(T[DP]\s?\d+[A-Z]?\.?\d*)\s*(.*)$/i.exec(t))) {
-      res.domaine = nettoyer(m[1]);
+      res.domaine = nettoyer(m[1]).replace(/^(ALG[ÈE]BRE)\s*[—–-]\s*ANALYSE$/i, "$1");
       res.codeTd = nettoyer(m[2]).replace(/\s/g, "");
       res.niveau = niveauDepuis(m[3]);
       const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
@@ -504,16 +579,22 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
   const avecProb = res.questions.find(x => x.problematique);
   if (avecProb) res.problematique = avecProb.problematique;
 
-  // --- Auto-évaluation
-  if (iAuto >= 0) {
-    for (let i = iAuto + 1; i < L.length; i++) {
-      if (/^Radar/i.test(L[i].texte)) break;
-      const c = L[i].cellules;
-      if (c.length >= 4 && COMPETENCES[c[1]]) {
-        res.autoevaluation.push({ sigle: c[1], capacite: c[2], niveau: parseInt(c[c.length - 1], 10) });
-      }
+  // --- Activités Puzzle : aucune question « Q1. », on les repère par leurs badges
+  if (!res.questions.length && !options.outil) {
+    res.questions = lireQuestionsSansNumero(L.slice(iNom >= 0 ? iNom + 2 : 0));
+    const sujet = res.questions.find(x => x.sujet);
+    // « Sujet C — … » en tête de la problématique : classe la copie en puzzle:C dans « Moyenne par chapitre »
+    if (sujet) res.problematique = `${sujet.sujet} — ${nettoyer(sujet.problematique || sujet.enonce)}`;
+    const iRes = L.findIndex(l => /^R[ée]sum[ée] du T[DP]$/i.test(l.texte));
+    if (iRes >= 0) {
+      const fin = iAuto > iRes ? iAuto : L.length;
+      const resume = L.slice(iRes + 1, fin).map(l => l.texte).join(" ");
+      if (resume) res.avertissements.push(`Résumé de l’élève (non coté) : « ${nettoyer(resume)} »`);
     }
   }
+
+  // --- Auto-évaluation
+  if (iAuto >= 0) res.autoevaluation = lireAutoEvaluation(L, iAuto);
 
   // --- PDF sans couche texte : badges de compétence parfois illisibles
   if (scan) {

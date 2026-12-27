@@ -355,6 +355,9 @@ function blocRattachement(c) {
 
 /* ============================ Note et commentaires ============================ */
 
+/** Question vide d'un sujet Puzzle : ni envoyée à l'IA ni comptée (sauf si l'enseignant la cote). */
+const neutre = q => q.facultatif && !String(q.reponse || "").trim();
+
 /** Éléments qui comptent dans la note : questions + rubriques cotées. L'auto-évaluation peut être exclue (case à cocher) ;
  *  une rubrique facultative restée vide (pas de grille pour ce TP) n'est pas comptée. */
 function elementsNotes(c) {
@@ -379,7 +382,7 @@ function commentaireLocal(c) {
   const reelles = questionsReelles(c);
   const bien = reelles.filter(q => q.cotation === 2).map(q => NOM_COMP[q.competence]).filter(Boolean);
   const aTravailler = reelles.filter(q => q.cotation < 2).map(q => NOM_COMP[q.competence]).filter(Boolean);
-  const vides = reelles.filter(q => !String(q.reponse).trim()).length;
+  const vides = reelles.filter(q => !neutre(q) && !String(q.reponse).trim()).length;
   const parts = [];
   if (ratio >= 0.8) parts.push("Très bon travail : tu as bien compris ce qui était demandé.");
   else if (ratio >= 0.5) parts.push("Tu as de bonnes idées et tu as compris l’essentiel.");
@@ -398,7 +401,7 @@ const racines = s => new Set((s.toLowerCase().normalize("NFD").replace(/[\u0300-
 
 function preAnalyse(c) {
   const ref = racines([c.contexte, c.problematique, c.manipulation].join(" "));
-  questionsReelles(c).forEach(q => {
+  questionsReelles(c).filter(q => !neutre(q)).forEach(q => {
     const rep = String(q.reponse || "").trim();
     const mots = rep ? rep.split(/\s+/).length : 0;
     const refQ = new Set([...ref, ...racines(q.enonce)]);
@@ -507,7 +510,7 @@ async function analyserCopie(c, { lot = false, attenteQuota = false } = {}) {
   const charge = {
     domaine: c.domaine, titre: c.titre, niveau: c.niveau, filiere: c.filiere, contexte: c.contexte,
     problematique: c.problematique, manipulation: c.manipulation,
-    questions: questionsReelles(c).map(q => ({ code: q.code, competence: q.competence, enonce: q.enonce, reponse: q.reponse }))
+    questions: questionsReelles(c).filter(q => !neutre(q)).map(q => ({ code: q.code, competence: q.competence, enonce: q.enonce, reponse: q.reponse }))
   };
   try {
     const data = await appelerAvecReprises(charge, { attenteQuota, msg });
@@ -519,7 +522,7 @@ async function analyserCopie(c, { lot = false, attenteQuota = false } = {}) {
       q.cotation = q.cotationIA = x.cotation; q.signal = !!x.signal_ia; q.justification = x.justification || "";
     });
     c.analysePar = data.modele || "IA";
-    if (questionsReelles(c).some(q => q.cotation === null)) throw new Error("cotation incomplète");
+    if (questionsReelles(c).some(q => !neutre(q) && q.cotation === null)) throw new Error("cotation incomplète");
     appliquerControles(c, "ia");         // plafonne à 1 les réponses avec erreur certaine ; cote matériel, valeurs, auto-évaluation
     c.commentaireNote = data.commentaire_note || commentaireLocal(c);
     compterAnalyse(data.fournisseur);
@@ -682,7 +685,7 @@ function ligneRubrique(c, q, i) {
 function ligneQuestion(c, q, i) {
   if (q.rubrique) return ligneRubrique(c, q, i);
   const idq = `c${c.uid}-q${i}`;
-  const opts = ["", 0, 1, 2].map(v => `<option value="${v}" ${String(q.cotation ?? "") === String(v) ? "selected" : ""}>${v === "" ? "— à coter —" : LIBELLE_COT[v]}</option>`).join("");
+  const opts = ["", 0, 1, 2].map(v => `<option value="${v}" ${String(q.cotation ?? "") === String(v) ? "selected" : ""}>${v === "" ? (q.facultatif ? "— non comptée —" : "— à coter —") : LIBELLE_COT[v]}</option>`).join("");
   return `<tr data-i="${i}">
     <td><span class="q-code">${esc(q.code)}</span><br><small>${esc(q.competence ? NOM_COMP[q.competence] || q.competence : "?")}</small></td>
     <td><span class="q-enonce">${esc(q.enonce)}</span>
