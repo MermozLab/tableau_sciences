@@ -1,0 +1,593 @@
+/* ==========================================================================
+   notation/analyse-parser.js — Lecture des comptes rendus PDF de Mermoz Lab
+   (MathiLab, SciLab, …) : en-tête élève, titre du TD/TP, contexte professionnel,
+   questions Q1…Qn avec leur compétence (APP/ANA/REA/VAL/COM), réponses de l'élève,
+   problématique et auto-évaluation.
+   Fonctionne dans le navigateur (pdf.js) comme sous Node (tests).
+   ========================================================================== */
+
+export const COMPETENCES = {
+  APP: "S’approprier",
+  ANA: "Analyser / Raisonner",
+  REA: "Réaliser",
+  VAL: "Valider",
+  COM: "Communiquer"
+};
+
+const RE_BADGE = /\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E\s+0\s+1\s+2\b/;
+const RE_BADGE_G = /\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E\s+0\s+1\s+2\b/g;
+const RE_PIED = [
+  /^id=[0-9a-f]+\s*$/i,
+  /^https?:\/\/\S+(\s+\d+\/\d+)?\s*$/i,
+  /^\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}\b/,                                  // date/heure d'impression (« 17/12/2026, 08:57 »)
+  /^\d+\s+sur\s+\d+\s*$/i,                                                          // pagination du navigateur (« 1 sur 2 »)
+  /^\d+\s+sur\s+\d+\s+\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}\b/i,               // pagination + date sur la même ligne
+  /^MermozLab_\S*(\s+about:\S+)?\s*$/i,                                              // titre du document + URL (« MermozLab_… about:srcdoc »)
+  /^about:(srcdoc|blank)\s*$/i,
+  /^MathiLab\s+—\s+Mermoz Lab/i,
+  /^SciLab\s+—\s+Mermoz Lab/i,
+  /^PyLab\s+—\s+Mermoz Lab/i,
+  /^B\s*A\s*R\s*[ÈE]\s*M\s*E\s*T\s*O\s*T\s*A\s*L\s*N\s*O\s*T\s*E\b/i,                                   // bloc « BARÈME TOTAL NOTE » du pied de page
+  /^0\s*=\s*non trait[ée]\b/i,                        // « 0 = non traité · 1 = partiel · 2 = réussi …… / 10 …… / 20 »
+  /^TOTAL\s+NOTE\s*$/i
+];
+/* Identifiant de pied de page « id=71d54f6b » (ajouté par js/id-pdf.js) : ne doit jamais faire partie d'une réponse. */
+const RE_ID = /(?:^|\s)id\s*=\s*[0-9a-f]{6,}\b/i;
+const RE_ID_G = /(?:^|\s)id\s*=\s*[0-9a-f]{6,}\b/gi;
+
+/* Bloc de barème imprimé en bas du compte rendu : « BARÈME TOTAL NOTE 0 = non traité · 1 = partiel · 2 = réussi …… / 10 …… / 20 ».
+   Il ne fait jamais partie d'une réponse : tout ce qui suit son début est supprimé. */
+const RE_BAREME = /(?:^|\s)B\s*A\s*R\s*[ÈE]\s*M\s*E\s*T\s*O\s*T\s*A\s*L\s*N\s*O\s*T\s*E[\s\S]*$/i;   // tolérant aux lettres espacées par pdf.js (« B ARÈ M E TO TAL NO TE »)
+const RE_BAREME_LEGENDE = /(?:^|\s)0\s*=\s*non\s+trait[ée]\s*[·.•-]?\s*1\s*=\s*partiel[\s\S]*$/i;
+
+/* En-têtes / pieds de page ajoutés par le navigateur lors de l'impression en PDF (réglage « En-têtes et pieds de page ») :
+   « 1 sur 2 17/12/2026, 08:57 » et « MermozLab_anti-triche_17122026 about:srcdoc ». Ils ne font jamais partie d'une réponse. */
+const RE_ENTETE_NAVIGATEUR_G = /(?:^|\s)(?:\d+\s+sur\s+\d+\s+)?\d{1,2}\/\d{1,2}\/\d{4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?=\s|$)|(?:^|\s)MermozLab_\S*(?:\s+about:\S+)?|(?:^|\s)about:(?:srcdoc|blank)\b/gi;
+const RE_LIGNE_PAGINATION = /^\d+\s+sur\s+\d+$/i;
+
+/** Retire de n'importe quel texte les identifiants « id=xxxxxxxx », le bloc « BARÈME TOTAL NOTE… » et les lignes devenues vides. */
+export function retirerIdPdf(texte) {
+  return String(texte ?? "")
+    .replace(RE_BAREME, "")
+    .replace(RE_BAREME_LEGENDE, "")
+    .split("\n")
+    .map(l => l.replace(RE_ID_G, "").replace(RE_ENTETE_NAVIGATEUR_G, "").replace(/[ \t]+$/g, ""))
+    .filter(l => !RE_LIGNE_PAGINATION.test(l.trim()))
+    .filter((l, i, a) => l.trim() !== "" || a.length === 1)
+    .join("\n")
+    .trim();
+}
+
+const RE_QUESTION = /^(?:(Sujet\s+[ABC])\s*[—–-]\s*)?Q\s?(\d+)\s*[.)]\s*(.*)$/i;
+const TERMINAISON = /[.?!:;…)»"]\s*$/;
+
+/* ---------- 1. Extraction des lignes (pdf.js) ---------- */
+
+/** Regroupe en mots les lettres espacées d'un titre (« G É O M É T R I E »). */
+function recollerLettresEspacees(s) {
+  const t = s.split(" ");
+  const sortie = [];
+  let run = [];
+  const vider = () => {
+    if (run.length >= 3) sortie.push(run.join(""));
+    else sortie.push(...run);
+    run = [];
+  };
+  for (const m of t) {
+    if (m.length === 1 && m !== "—" && m !== "–" && m !== "-") run.push(m);
+    else { vider(); sortie.push(m); }
+  }
+  vider();
+  return sortie.join(" ");
+}
+
+/* ---------- 1 bis. Réparation des mots coupés par pdf.js ----------
+   Les PDF imprimés par le navigateur (notamment via l'anti-triche) contiennent parfois des espaces parasites
+   dans les titres à lettres espacées : « N OM », « PRÉ N OM », « AP P », « N OTE », « P RO B LÉM AT IQUE »,
+   « ALG ÈB R E — T D0 2 », « Mathém atiques », « 1 7 /1 2 /2 02 6 ». Sans réparation, la ligne NOM/PRÉNOM et les
+   badges de compétence (APP NOTE 0 1 2…) ne sont pas reconnus : élève « — () » et « compétence non détectée ». */
+const MOTS_CONNUS = [
+  "NOM", "PRÉNOM", "CLASSE", "DATE", "NOTE", "TOTAL", "BARÈME", "PROBLÉMATIQUE",
+  "APP", "ANA", "REA", "VAL", "COM",
+  "ALGÈBRE", "GÉOMÉTRIE", "STATISTIQUES", "PROBABILITÉS", "AUTOMATISMES",
+  "CHIMIE", "PHYSIQUE", "MÉCANIQUE", "ACOUSTIQUE", "OPTIQUE", "ÉLECTRICITÉ", "THERMODYNAMIQUE",
+  "Mathématiques", "Compte-rendu", "généré", "Contexte", "professionnel", "Manipulation", "Auto-évaluation"
+];
+const sansAccent = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const MOTS_INDEX = new Map(MOTS_CONNUS.map(m => [sansAccent(m).toLowerCase(), m]));
+const EST_MAJ = s => s === s.toUpperCase() && /[A-ZÀ-Ý]/.test(s);
+
+/** Recolle les fragments d'un mot connu (au moins 2 fragments) : « PRÉ N OM » → « PRÉNOM ». */
+export function reparerMotsCoupes(texte) {
+  const t = String(texte ?? "").split(" ");
+  if (t.length < 2) return String(texte ?? "");
+  const sortie = [];
+  for (let i = 0; i < t.length;) {
+    let trouve = false;
+    for (let n = Math.min(6, t.length - i); n >= 2 && !trouve; n--) {
+      const frag = t.slice(i, i + n);
+      if (frag.some(f => f === "")) continue;
+      const colle = frag.join("");
+      const mot = MOTS_INDEX.get(sansAccent(colle).toLowerCase());
+      if (!mot) continue;
+      // un mot connu en capitales n'est recollé que si tous les fragments sont en capitales (évite de toucher au texte de l'élève)
+      if (EST_MAJ(mot) && !frag.every(f => EST_MAJ(f.replace(/[^A-Za-zÀ-ÿ]/g, "") || "A"))) continue;
+      sortie.push(mot);
+      i += n;
+      trouve = true;
+    }
+    if (!trouve) { sortie.push(t[i]); i++; }
+  }
+  return sortie.join(" ");
+}
+
+/** Répare une cellule : mots connus, code « T D0 2 » → « TD02 », date « 1 7 /1 2 /2 02 6 » → « 17/12/2026 » (en-tête seulement). */
+function reparerCellule(c) {
+  let s = reparerMotsCoupes(c);
+  s = s.replace(/([—–-]\s*)T\s*([DP])\s*(\d(?:\s?\d){0,2})(?=\s|$)/, (m, a, b, d) => `${a}T${b}${d.replace(/\s/g, "")}`);
+  if (/g[ée]n[ée]r[ée]\s+le\b/i.test(s)) s = s.replace(/(g[ée]n[ée]r[ée]\s+le\s+)([\d\s/]+)$/i, (m, a, d) => a + d.replace(/\s+/g, ""));
+  return s;
+}
+
+/** Lit toutes les pages et renvoie une liste de lignes { texte, cellules[] }. */
+export async function lignesDepuisPdf(doc) {
+  const lignes = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const contenu = await page.getTextContent();
+    const items = contenu.items
+      .filter(i => typeof i.str === "string" && i.str.trim() !== "")
+      .map(i => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 }))
+      .sort((a, b) => b.y - a.y || a.x - b.x);
+
+    const rangees = [];
+    for (const it of items) {
+      const r = rangees[rangees.length - 1];
+      if (r && Math.abs(r.y - it.y) <= 5) r.items.push(it);
+      else rangees.push({ y: it.y, items: [it] });
+    }
+    for (const r of rangees) {
+      r.items.sort((a, b) => a.x - b.x);
+      const cellules = [];
+      let courant = null;
+      for (const it of r.items) {
+        if (courant && it.x - courant.fin < 4) {          // même mot ou même cellule
+          const colle = it.x - courant.fin < 0.5;
+          courant.s += (colle ? "" : " ") + it.s;
+          courant.fin = it.x + it.w;
+        } else {
+          courant = { s: it.s, fin: it.x + it.w };
+          cellules.push(courant);
+        }
+      }
+      const cs = cellules.map(c => reparerCellule(recollerLettresEspacees(c.s.replace(/\s+/g, " ").trim())));
+      lignes.push({ texte: cs.join(" ").replace(/\s+/g, " ").trim(), cellules: cs, page: p });
+    }
+  }
+  return lignes;
+}
+
+/* ---------- 2. Analyse de la structure ---------- */
+
+const nettoyer = s => (s || "").replace(/\s+/g, " ").trim();
+
+function niveauDepuis(texte) {
+  const t = (texte || "").toLowerCase();
+  if (/\b(2nde|2de|seconde)\b/.test(t) || /^2[a-z]/.test(t)) return "2nde";
+  if (/\b(1ère|1ere|1re|première|premiere)\b/.test(t) || /^1[a-z]/.test(t)) return "1ère";
+  if (/\b(tle|terminale|term)\b/.test(t) || /^t[a-z]/.test(t)) return "Terminale";
+  return "";
+}
+
+function dateISO(s) {
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || "");
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+
+/** Nom, prénom, id lus dans le nom de fichier MermozLab_Nom_Prénom_id…pdf (secours). */
+function depuisNomFichier(nom) {
+  const m = /^MermozLab_([^_]+)_([^_]+)_id[_=]?([0-9a-f]+)/i.exec(nom || "");
+  return m ? { nom: m[1], prenom: m[2], pdfId: m[3] } : {};
+}
+
+/* ---------- Comptes rendus « outil » : PyLab (programme Python), GéoGébra, NumWorks ----------
+   Pas de questions Q1…Qn : une seule réalisation à coter (compétence « Réaliser » par défaut),
+   à rattacher à un chapitre et à un onglet dans l'analyse. */
+export const OUTILS = {
+  tableur: "Réalisation sous tableur",
+  pylab: "Programme Python (PyLab)",
+  geogebra: "Réalisation GéoGébra",
+  numworks: "Écran de la calculatrice NumWorks"
+};
+
+function detecterOutil(L) {
+  const t = L.map(l => l.texte).join("\n");
+  if (/R[ée]alisation sous tableur/i.test(t)) return "tableur";
+  if (/PYTHON\s*[—–-]\s*PROGRAMME/i.test(t) || (/^PyLab\b/im.test(t) && /[ÉE]diteur Python/i.test(t))) return "pylab";
+  if (/G[ÉE]OG[ÉE]BRA/i.test(t) && /R[ée]alisation sous/i.test(t)) return "geogebra";
+  if (/NUMWORKS/i.test(t) && /[ÉE]cran de la calculatrice/i.test(t)) return "numworks";
+  return "";
+}
+
+/* Chapitre choisi par l'élève dans le menu déroulant du compte rendu (Tableur, PyLab, NumWorks) :
+   rubrique « Chapitre » dont la valeur est « A03 — Étudier des fonctions ». Renvoie l'identifiant (« A03 »). */
+function lireChapitreEleve(lignes) {
+  const i = lignes.findIndex(l => /^Chapitre$/i.test(l.texte));
+  if (i < 0) return "";
+  for (const l of lignes.slice(i + 1, i + 4)) {
+    const m = /(?:^|\s)((?:AL|[ACGSEMOT])\d{1,2})\s*[—–-]\s*\S/.exec(l.texte);
+    if (m) return m[1].toUpperCase();
+  }
+  return "";
+}
+
+/* Questions cotées d'une production : la réalisation (lue dans le PDF) puis, si l'élève les a écrites,
+   la démarche et la conclusion (zone de commentaire libre). Même barème 0 / 1 / 2 que les autres copies. */
+export const ENONCES_PRODUCTION = {
+  demarche: "Démarche : l’élève explique ce qu’il a fait et pourquoi (étapes, outil, formules ou instructions utilisées).",
+  conclusion: "Conclusion : l’élève interprète le résultat obtenu et répond à la question posée par le chapitre."
+};
+
+function questionsProduction(outil, reponseRealisation, commentaire) {
+  const com = String(commentaire || "").trim();
+  const q1 = { code: "Q1", numero: 1, sujet: "", competence: "REA", enonce: `Réalisation — ${OUTILS[outil]}`, reponse: reponseRealisation };
+  if (outil === "geogebra" && !com) return [q1];      // le compte rendu GéoGébra n'a pas (encore) de zone de commentaire
+  return [
+    q1,
+    { code: "Q2", numero: 2, sujet: "", competence: "ANA", enonce: ENONCES_PRODUCTION.demarche, reponse: com },
+    { code: "Q3", numero: 3, sujet: "", competence: "VAL", enonce: ENONCES_PRODUCTION.conclusion, reponse: com }
+  ];
+}
+
+function lireOutil(outil, lignesOutil, res) {
+  // Commentaire libre de l'élève (fin du compte rendu) : isolé pour ne pas se mêler à la console.
+  const iCom = lignesOutil.findIndex(l => /^Commentaire de l.élève sur sa production/i.test(l.texte));
+  const L = iCom >= 0 ? lignesOutil.slice(0, iCom) : lignesOutil;
+  const commentaire = iCom >= 0 ? lignesOutil.slice(iCom + 1).map(l => l.texte).join("\n").trim() : "";
+  const idx = re => L.findIndex(l => re.test(l.texte));
+  res.outil = outil;
+  res.titre = OUTILS[outil];
+  res.chapitreEleve = lireChapitreEleve(L);
+  let reponse = "";
+  let resume = "";
+  if (outil === "pylab") {
+    const iProg = idx(/^[ÉE]diteur Python/i), iRes = idx(/^R[ée]sultat\s*[—–-]\s*Console/i), iGraph = idx(/^Graphique$/i);
+    const finProg = iRes >= 0 ? iRes : iGraph >= 0 ? iGraph : L.length;
+    const prog = iProg >= 0 ? L.slice(iProg + 1, finProg).map(l => l.texte) : [];
+    const cons = iRes >= 0 ? L.slice(iRes + 1, iGraph > iRes ? iGraph : L.length).map(l => l.texte) : [];
+    const consVide = !cons.length || cons.every(x => /^\(console vide\)$/i.test(x));
+    res.outilDonnees = { programme: prog.join("\n"), console: consVide ? "" : cons.join("\n"), graphique: iGraph >= 0 };
+    reponse = `Programme :\n${prog.join("\n") || "(vide)"}\n\nConsole : ${consVide ? "(vide)" : "\n" + cons.join("\n")}\n\nGraphique : ${iGraph >= 0 ? "oui" : "non"}`;
+    resume = `Programme Python de ${prog.length} ligne(s)${consVide ? ", console vide" : ", résultat affiché dans la console"}${iGraph >= 0 ? ", graphique produit" : ""}.`;
+  } else if (outil === "geogebra") {
+    const iCons = idx(/^Construction$/i);
+    const objets = [];
+    if (iCons >= 0) {
+      for (const l of L.slice(iCons + 1)) {
+        if (/^Objet\b/i.test(l.texte)) continue;
+        if (l.cellules.length >= 3) objets.push({ objet: l.cellules[0], type: l.cellules[1], definition: l.cellules[2], valeur: l.cellules[3] || "" });
+      }
+    }
+    res.outilDonnees = { figure: idx(/^Figure$/i) >= 0, objets };
+    reponse = `Figure : ${res.outilDonnees.figure ? "oui" : "non"}\nConstruction (${objets.length} objet${objets.length > 1 ? "s" : ""}) :\n` +
+      (objets.map(o => `${o.objet} — ${o.type} — ${o.definition} — ${o.valeur}`).join("\n") || "(aucun objet)");
+    resume = `Figure GéoGébra de ${objets.length} objet(s) construit(s)${res.outilDonnees.figure ? ", figure présente" : ""}.`;
+  } else if (outil === "tableur") {
+    // Sections du PDF : « Feuille « … » » (tableaux), « Graphique n », « Objets insérés », « Formules saisies »
+    const iForm = idx(/^Formules saisies/i);
+    const formules = [];
+    if (iForm >= 0) {
+      for (const l of L.slice(iForm + 1)) {
+        if (/^(Cellule|…)/.test(l.texte)) continue;
+        if (l.cellules.length >= 3) formules.push({ cellule: l.cellules[0], formule: l.cellules[1], resultat: l.cellules[2] });
+      }
+    }
+    const feuilles = L.filter(l => /^Feuille\s*«/i.test(l.texte)).length;
+    const graphiques = L.filter(l => /^Graphique\s+\d+/i.test(l.texte)).length;
+    const objets = idx(/^Objets insérés/i) >= 0;
+    res.outilDonnees = { feuilles, formules, graphiques, objets };
+    reponse = `Tableaux : ${feuilles}\nFormules saisies : ${formules.length}\n` +
+      (formules.slice(0, 15).map(f => `${f.cellule} : ${f.formule} → ${f.resultat}`).join("\n") || "(aucune formule)") +
+      `\nGraphiques : ${graphiques}${objets ? "\nObjets insérés : oui" : ""}`;
+    resume = `Classeur de ${feuilles} tableau(x), ${formules.length} formule(s), ${graphiques} graphique(s).`;
+  } else {
+    res.outilDonnees = {};
+    reponse = "(capture d’écran de la calculatrice : à consulter dans le PDF)";
+    resume = "Capture d’écran de la calculatrice NumWorks (image non lue automatiquement).";
+    res.avertissements.push("Capture d’écran NumWorks : le contenu de l’image n’est pas lu automatiquement ; la réalisation reste à coter vous-même (la démarche et la conclusion de l’élève sont cotées).");
+  }
+  res.outilDonnees.commentaire = commentaire;
+  res.outilDonnees.resume = resume;
+  if (commentaire) res.avertissements = res.avertissements.filter(a => !/Aucune question détectée/.test(a));
+  res.questions = questionsProduction(outil, reponse, commentaire);
+}
+
+/* ---------- Annexes du compte rendu d'un module (documents d'outils, voir js/compte-rendu.js) ---------- */
+
+const RE_TITRE_ANNEXE = /^Annexe\s+\d+\s*[—–-]\s*(.+)$/i;
+
+/** Lignes situées après « Annexes au compte rendu » → [{ titre, lignes }], une entrée par « Annexe n — titre ». */
+function decouperAnnexes(lignes) {
+  const annexes = [];
+  for (const l of lignes) {
+    const m = RE_TITRE_ANNEXE.exec(l.texte);
+    if (m) { annexes.push({ titre: nettoyer(m[1]), lignes: [] }); continue; }
+    if (!annexes.length || /^Document imprim[ée] le\b/i.test(l.texte)) continue;
+    annexes[annexes.length - 1].lignes.push(l);
+  }
+  return annexes;
+}
+
+/** Outil d'une annexe, d'après son titre (celui du compte rendu de l'outil) puis son contenu. */
+function outilDeAnnexe(annexe) {
+  const t = annexe.titre;
+  if (/tableur/i.test(t)) return "tableur";
+  if (/python|pylab/i.test(t)) return "pylab";
+  if (/g[ée]og[ée]bra/i.test(t)) return "geogebra";
+  if (/numworks|calculatrice/i.test(t)) return "numworks";
+  const texte = annexe.lignes.map(l => l.texte).join("\n");
+  if (/^[ÉE]diteur Python/im.test(texte)) return "pylab";
+  if (/^Feuille\s*«/im.test(texte) || /^Formules saisies/im.test(texte)) return "tableur";
+  if (/^Construction$/im.test(texte)) return "geogebra";
+  return "";
+}
+
+/**
+ * Analyse une annexe comme une production d'outil (même lecture que le PDF de l'outil : réalisation, chapitre,
+ * commentaire de l'élève). Renvoie null si l'outil n'est pas reconnu.
+ */
+export function analyserAnnexe(annexe, nomFichier = "") {
+  const outil = outilDeAnnexe(annexe);
+  if (!outil) return null;
+  const res = analyserLignes(annexe.lignes, nomFichier, { outil });
+  res.titreAnnexe = annexe.titre;
+  return res;
+}
+
+/** Ordre habituel des compétences des questions Q1…Q5 des TD MathiLab (repris du tableau d'auto-évaluation). */
+const ORDRE_MATHILAB = ["APP", "REA", "ANA", "VAL", "COM"];
+
+/* ---------- Comptes rendus « Activités Puzzle » sans numéros Q1…Qn ----------
+   Trois blocs repérés par leur intitulé : sujet traité (COM), réponse à la problématique (VAL),
+   puis « Sujet A / B / C — titre » avec le travail du groupe. Utilisé seulement si aucune question Qn n'est trouvée. */
+const RE_BLOC_PUZZLE = /^(?:(Indiquer le sujet trait[ée])|(R[ée]pondre [àa] la probl[ée]matique)|Sujet\s+([ABC])\s*[—–-]\s*\S)/i;
+const RE_BADGE_PUZZLE = /(?:^|\s)(APP|ANA|REA|VAL|COM)(?:\s+N\s?O\s?T\s?E\b[^A-Za-zÀ-ÿ]{0,16})?\s*$/;
+const RE_NOTE_SEULE = /(?:^|\s)N\s?O\s?T\s?E\b[^A-Za-zÀ-ÿ]{0,16}$/;
+const COMPETENCE_SUJET = { A: "REA", B: "ANA", C: "VAL" };
+
+function questionsPuzzle(L, res) {
+  const blocs = [];
+  let q = null, enEnonce = false;
+  for (const l of L) {
+    let t = l.texte;
+    if (/^R[ée]sum[ée] du T[DP]\b|^Auto-?[ée]valuation/i.test(t)) break;
+    const badge = RE_BADGE_PUZZLE.exec(t);
+    t = nettoyer(t.replace(RE_BADGE_PUZZLE, "").replace(RE_NOTE_SEULE, ""));
+    const m = RE_BLOC_PUZZLE.exec(t);
+    if (m) {
+      const lettre = (m[3] || "").toUpperCase();
+      q = { code: `Q${blocs.length + 1}`, numero: blocs.length + 1, sujet: lettre ? `Sujet ${lettre}` : "",
+            competence: "", defaut: m[1] ? "COM" : m[2] ? "VAL" : COMPETENCE_SUJET[lettre], enonce: t, reponse: [] };
+      if (badge) q.competence = badge[1];
+      enEnonce = !lettre && !TERMINAISON.test(t);
+      blocs.push(q);
+      continue;
+    }
+    if (!q) continue;
+    if (badge && !q.competence && !q.reponse.length) q.competence = badge[1];
+    if (!t) continue;
+    if (enEnonce) { q.enonce += " " + t; enEnonce = !TERMINAISON.test(t); continue; }
+    q.reponse.push(t);
+  }
+  if (!blocs.length) return;
+  for (const b of blocs) {
+    b.competence ||= b.defaut;
+    delete b.defaut;
+    b.enonce = nettoyer(retirerIdPdf(b.enonce));
+    b.reponse = retirerIdPdf(b.reponse.join("\n"));
+    if (/^\(pas de r[ée]ponse saisie\)$/i.test(b.reponse)) b.reponse = "";
+  }
+  res.questions = blocs;
+  // « Sujet X — … » en tête de la problématique : « Moyenne par chapitre » range ainsi la copie dans le bon sujet du puzzle.
+  const sujet = blocs.find(b => b.sujet);
+  if (sujet) {
+    const prob = /^Probl[ée]matique\s*:\s*(.+)$/im.exec(sujet.reponse);
+    res.problematique = `${sujet.sujet} — ${prob ? nettoyer(prob[1]) : nettoyer(sujet.enonce.replace(/^Sujet\s+[ABC]\s*[—–-]\s*/i, ""))}`;
+    sujet.problematique = res.problematique;
+  }
+}
+
+/** options.scan : "ia" | "ocr" quand le PDF n'a pas de couche texte (lignes issues de analyse-scan.js). */
+export function analyserLignes(lignes, nomFichier = "", options = {}) {
+  const scan = options.scan || "";
+  lignes = lignes.map(l => {   // réparation idempotente des mots coupés (aussi pour des lignes fournies sans passer par lignesDepuisPdf)
+    const cellules = l.cellules.map(reparerCellule);
+    return { ...l, cellules, texte: cellules.join(" ").replace(/\s+/g, " ").trim() };
+  });
+  const fich = depuisNomFichier(nomFichier);
+  // l'id est lu d'abord (n'importe où dans une ligne), puis retiré de toutes les lignes avant l'analyse
+  const idTrouve = lignes.map(l => /(?:^|\s)id\s*=\s*([0-9a-f]{6,})\b/i.exec(l.texte)).find(Boolean);
+  const sansId = lignes
+    .map(l => RE_ID.test(l.texte)
+      ? { ...l, texte: l.texte.replace(RE_ID_G, "").trim(),
+          cellules: l.cellules.map(c => c.replace(RE_ID_G, "").trim()).filter(Boolean) }
+      : l)
+    .filter(l => l.texte !== "");
+  const Lcomplet = sansId.filter(l => !RE_PIED.some(re => re.test(l.texte)));
+  // Les « Annexes au compte rendu » (documents Tableur, NumWorks, PyLab… joints au module par js/compte-rendu.js)
+  // sont écartées de l'analyse du module (sinon il serait pris pour une production d'outil) et renvoyées dans
+  // res.annexes : chacune est ensuite analysée comme une production (analyserAnnexe), valorisée dans « Productions ».
+  const iAnnexes = Lcomplet.findIndex(l => /^Annexes\s+au\s+compte[\s-]rendu$/i.test(l.texte));
+  const L = iAnnexes >= 0 ? Lcomplet.slice(0, iAnnexes) : Lcomplet;
+  const res = {
+    annexes: iAnnexes >= 0 ? decouperAnnexes(Lcomplet.slice(iAnnexes + 1)) : [],
+    outil: "", outilDonnees: null,
+    matiere: "", domaine: "", codeTd: "", titre: "", niveau: "", classe: "",
+    nom: fich.nom || "", prenom: fich.prenom || "", dateCopie: "", pdfId: fich.pdfId || "",
+    filiere: "", contexte: "", manipulation: "", problematique: "",
+    questions: [], autoevaluation: [], avertissements: []
+  };
+  if (idTrouve) res.pdfId = idTrouve[1];
+
+  // --- En-tête : matière, domaine, titre
+  const iNom = L.findIndex(l => /^NOM\b/.test(l.texte) && /PR[ÉE]NOM/.test(l.texte));
+  const entete = L.slice(0, iNom >= 0 ? iNom : 8);
+  for (let i = 0; i < entete.length; i++) {
+    const t = entete[i].texte;
+    let m;
+    if ((m = /Bac\s*Pro\s*[—–-]\s*(.+)$/i.exec(t))) res.matiere = nettoyer(m[1]);
+    else if ((m = /^(.+?)\s*[—–-]\s*(T[DP]\s?\d+[A-Z]?\.?\d*)\s*(.*)$/i.exec(t))) {
+      res.domaine = nettoyer(m[1]).replace(/^(ALG[ÈE]BRE)\s*[—–-].*$/i, "$1");   // « ALGÈBRE – ANALYSE » : le chapitre est rangé sous ALGÈBRE
+      res.codeTd = nettoyer(m[2]).replace(/\s/g, "");
+      res.niveau = niveauDepuis(m[3]);
+      const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
+      res.titre = sous ? `${res.codeTd} — ${sous}` : res.codeTd;
+    }
+  }
+
+  if (scan && !res.titre) {      // pastille « DOMAINE — TDxx » illisible : le titre est la ligne de texte qui précède le bloc NOM
+    const cand = entete.map(l => l.texte).find(t => !/Compte|MathiLab|SciLab|PyLab|Bac\s*Pro|\d{1,2}\/\d{1,2}\/\d{4}/i.test(t)
+      && /[A-Za-zÀ-ÿ]{4,}\s+\S+\s+[A-Za-zÀ-ÿ]{3,}/.test(t));
+    if (cand) res.titre = nettoyer(cand);
+  }
+
+  // --- Élève : ligne d'étiquettes puis ligne de valeurs (4 cellules)
+  if (iNom >= 0 && L[iNom + 1]) {
+    const v = L[iNom + 1].cellules;
+    if (v.length >= 4) {
+      [res.nom, res.prenom, res.classe] = [v[0], v[1], v[2]];
+      res.dateCopie = dateISO(v[3]);
+    } else {
+      res.avertissements.push("Identité de l’élève : lecture incomplète, à vérifier.");
+      const d = /(\d{1,2}\/\d{1,2}\/\d{4})/.exec(L[iNom + 1].texte);
+      if (d) res.dateCopie = dateISO(d[1]);
+    }
+  }
+  if (!res.dateCopie) {
+    const g = lignes.map(l => /généré le\s+(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(l.texte)).find(Boolean);
+    if (g) res.dateCopie = dateISO(g[1]);
+  }
+  if (!res.niveau) res.niveau = niveauDepuis(res.classe);
+
+  // --- Contexte professionnel (jusqu'à « Manipulation » ou Q1)
+  const iCtx = L.findIndex(l => /^Contexte professionnel/i.test(l.texte));
+  const iPremQ = L.findIndex(l => RE_QUESTION.test(l.texte.replace(RE_BADGE, "").trim()));
+  const iManip = L.findIndex((l, i) => i > iCtx && /^(Manipulation|Activité|Expérience|Protocole)\b/i.test(l.texte));
+  if (iCtx >= 0) {
+    const fin = [iManip, iPremQ].filter(i => i > iCtx).sort((a, b) => a - b)[0] ?? L.length;
+    const bloc = L.slice(iCtx + 1, fin).map(l => l.texte);
+    // la filière tient sur 1 ou 2 lignes (« 2nde — … » puis suite) : la ligne contenant « — » ouvre, la suivante courte la ferme
+    const fil = [];
+    const ctx = [];
+    let filOuverte = false;
+    bloc.forEach(t => {
+      if (/^Fili[èe]re$/i.test(t)) { return; }
+      t = t.replace(/^Fili[èe]re\s+(?=(?:2nde|1[èe]re|Tle|Terminale)\s*[—–-])/i, "");   // « Filière » et sa valeur sur la même ligne
+      if (!filOuverte && ctx.length === 0 && fil.length === 0 && /^(2nde|1[èe]re|Tle|Terminale)\s*[—–-]/i.test(t)) { fil.push(t); filOuverte = true; return; }
+      if (filOuverte && fil.length === 1 && t.length < 60 && !/[.?!]$/.test(t)) { fil.push(t); filOuverte = false; return; }
+      filOuverte = false;
+      ctx.push(t);
+    });
+    res.filiere = nettoyer(fil.join(" "));
+    res.contexte = nettoyer(ctx.join(" "));
+    if (res.filiere && !res.niveau) res.niveau = niveauDepuis(res.filiere);
+  }
+  if (iManip >= 0 && iPremQ > iManip) {
+    res.manipulation = L.slice(iManip, iPremQ).map(l => l.texte).filter(t => !/^R[ée]sultat$/i.test(t)).join("\n");
+  }
+
+  // --- Questions
+  const iAuto = L.findIndex(l => /^Auto-?[ée]valuation/i.test(l.texte));
+  const finQ = iAuto >= 0 ? iAuto : L.length;
+  let badgeEnAttente = "";
+  let q = null;
+  let phase = "";           // "enonce" | "reponse" | "problematique"
+  let probLignes = [];
+  const clore = () => {
+    if (!q) return;
+    q.enonce = nettoyer(retirerIdPdf(q.enonce));
+    q.reponse = retirerIdPdf(q.reponse.join("\n")).replace(/\n{2,}/g, "\n").trim();
+    if (/^\(pas de r[ée]ponse saisie\)$/i.test(q.reponse)) q.reponse = "";
+    res.questions.push(q);
+    q = null;
+  };
+  for (let i = Math.max(iPremQ, 0); i < finQ && iPremQ >= 0; i++) {
+    let t = L[i].texte;
+    const badge = RE_BADGE.exec(t);
+    if (badge) t = nettoyer(t.replace(RE_BADGE_G, ""));
+    const m = RE_QUESTION.exec(t);
+    if (m) {
+      clore();
+      q = { code: `${m[1] ? m[1].replace(/\s+/g, "") + "-" : ""}Q${m[2]}`, numero: +m[2], sujet: m[1] || "",
+            competence: "", enonce: m[3] || "", reponse: [] };
+      phase = TERMINAISON.test(q.enonce) ? "reponse" : "enonce";
+      if (badge) q.competence = badge[1];
+      else if (badgeEnAttente) q.competence = badgeEnAttente;
+      badgeEnAttente = "";
+      continue;
+    }
+    if (!q) { if (badge) badgeEnAttente = badge[1]; continue; }
+    if (badge && t === "") {                      // ligne réduite au badge
+      if (!q.competence && q.reponse.length === 0) q.competence = badge[1];
+      else badgeEnAttente = badge[1];
+      continue;
+    }
+    if (badge && !q.competence && q.reponse.length === 0) q.competence = badge[1];
+    else if (badge) badgeEnAttente = badge[1];
+    if (!t) continue;
+    if (/^PROBL[ÉE]MATIQUE$/i.test(t)) { phase = "problematique"; probLignes = []; continue; }
+    if (phase === "problematique") {
+      probLignes.push(t);
+      if (/\?\s*$/.test(t)) { q.problematique = nettoyer(probLignes.join(" ")); phase = "reponse"; }
+      continue;
+    }
+    if (phase === "enonce") {
+      q.enonce += " " + t;
+      if (TERMINAISON.test(t)) phase = "reponse";
+      continue;
+    }
+    q.reponse.push(t);
+  }
+  if (phase === "problematique" && q && probLignes.length) q.problematique = nettoyer(probLignes[0]);
+  clore();
+  res.questions.forEach(x => { if (x.problematique) x.problematique = nettoyer(retirerIdPdf(x.problematique)); });
+  const avecProb = res.questions.find(x => x.problematique);
+  if (avecProb) res.problematique = avecProb.problematique;
+
+  if (!res.questions.length) questionsPuzzle(iNom >= 0 ? L.slice(iNom + 2) : L, res);
+
+  // --- Auto-évaluation
+  if (iAuto >= 0) {
+    for (let i = iAuto + 1; i < L.length; i++) {
+      if (/^Radar/i.test(L[i].texte)) break;
+      const c = L[i].cellules;
+      if (c.length >= 3 && COMPETENCES[c[1]]) {
+        const lu = c.length >= 4 ? parseInt(c[c.length - 1], 10) : NaN;   // même lecture du chiffre qu’auparavant
+        const niveau = Number.isFinite(lu) ? lu : null;                  // null : coche ✔, relue sur l’image
+        res.autoevaluation.push({ sigle: c[1], capacite: c[2], niveau });
+      }
+    }
+  }
+
+  // --- PDF sans couche texte : badges de compétence parfois illisibles
+  if (scan) {
+    const standard = /math/i.test(res.matiere) && res.questions.length > 0 && res.questions.every(x => !x.sujet && x.numero >= 1 && x.numero <= 5);
+    let deduites = 0;
+    res.questions.forEach(x => { if (!x.competence && standard) { x.competence = ORDRE_MATHILAB[x.numero - 1]; deduites++; } });
+    if (deduites) res.avertissements.push("Compétences déduites de l’ordre habituel des questions MathiLab (badges illisibles sur le PDF sans texte).");
+    res.avertissements.push(scan === "ia"
+      ? "PDF sans texte : transcrit par l’IA (vision). Vérifier les chiffres et les réponses avant de valider."
+      : "PDF sans texte : lu par OCR local, moins fiable (chiffres souvent mal lus, 0 lu 6, 9 ou ©). Vérifier les réponses avant de valider.");
+    res.scan = scan;
+  }
+
+  // --- Comptes rendus « outil » (PyLab, GéoGébra, NumWorks)
+  const outil = options.outil || detecterOutil(L);
+  if (outil) lireOutil(outil, L, res);
+
+  // --- Contrôles
+  if (!res.nom || !res.prenom) res.avertissements.push("Nom ou prénom introuvable : à saisir.");
+  if (!res.questions.length) res.avertissements.push("Aucune question détectée : ce PDF n’a peut-être pas le format Mermoz Lab.");
+  res.questions.forEach(x => { if (!x.competence) res.avertissements.push(`${x.code} : compétence non détectée.`); });
+  return res;
+}
