@@ -386,6 +386,49 @@ function lireQuestionsSansNumero(L) {
   return lues;
 }
 
+/* ---------- Ancien format : « Fiche puzzle — <thème> » placées après le « Résumé du TD » ----------
+   Sans « Sujet A/B/C » dans le titre, la lettre suit l'ordre des fiches (1re = A, 2e = B, 3e = C). */
+const RE_FICHE = /^Fiche puzzle\s*[—–-]\s*(.+)$/i;
+const RE_SYNTHESE = /^Synth[èe]se puzzle\b/i;
+const RE_VIDE = /^\(pas de r[ée]ponse(?: saisie)?\)$/i;
+
+function lireFichesPuzzle(L) {
+  const debut = L.findIndex(l => RE_FICHE.test(l.texte));
+  if (debut < 0) return { fiches: [], synthese: "", reste: L };
+  let fin = L.findIndex((l, i) => i > debut && /^(Auto-?[ée]valuation|B\s*A\s*R\s*[ÈE]\s*M\s*E)\b/i.test(l.texte));
+  if (fin < 0) fin = L.length;
+  const blocs = [];
+  for (const l of L.slice(debut, fin)) {
+    const m = RE_FICHE.exec(l.texte);
+    if (m) blocs.push({ titre: nettoyer(m[1]), lignes: [] });
+    else if (RE_SYNTHESE.test(l.texte)) blocs.push({ synthese: true, lignes: [] });
+    else if (blocs.length) blocs[blocs.length - 1].lignes.push(l.texte);
+  }
+  const reponse = b => { const r = retirerIdPdf(b.lignes.join("\n")); return RE_VIDE.test(r) ? "" : r; };
+  const fiches = blocs.filter(b => !b.synthese).map((b, i) => {
+    const s = /\bSujet\s+([ABC])\b/i.exec(b.titre);
+    return { lettre: s ? s[1].toUpperCase() : "ABC"[i] || "?", titre: b.titre, reponse: reponse(b) };
+  });
+  const syn = blocs.find(b => b.synthese);
+  return { fiches, synthese: syn ? reponse(syn) : "", reste: [...L.slice(0, debut), ...L.slice(fin)] };
+}
+
+/** Ajoute à la copie les fiches puzzle traitées par l'élève et la classe en « Sujet X ». */
+function ajouterFichesPuzzle(res, { fiches, synthese }) {
+  const traitees = fiches.filter(f => f.reponse);
+  if (!traitees.length) return;
+  const ajouter = (sujet, competence, enonce, reponse) => {
+    const numero = res.questions.length + 1;
+    res.questions.push({ code: `Q${numero}`, numero, sujet, competence, enonce, reponse });
+  };
+  // Questions générales restées vides : non comptées, l'élève a traité le puzzle
+  res.questions.forEach(x => { if (!x.sujet && !x.reponse) x.facultatif = true; });
+  traitees.forEach(f => ajouter(`Sujet ${f.lettre}`, "REA", `Sujet ${f.lettre} — Fiche puzzle : ${f.titre}`, f.reponse));
+  if (synthese) ajouter(`Sujet ${traitees[0].lettre}`, "COM", "Synthèse puzzle (Séance 2)", synthese);
+  res.problematique = `Sujet ${traitees[0].lettre} — Fiche puzzle : ${traitees[0].titre}`;
+  if (traitees.length > 1) res.avertissements.push(`Plusieurs fiches puzzle remplies : copie classée au sujet ${traitees[0].lettre}.`);
+}
+
 /** Ligne « sigle … ✔ » de l'auto-évaluation : le niveau est la colonne 0 / 1 / 2 la plus proche de la coche. */
 function lireAutoEvaluation(L, iAuto) {
   const lignes = [];
@@ -465,6 +508,13 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
       res.domaine = nettoyer(m[1]).replace(/^(ALG[ÈE]BRE)\s*[—–-]\s*ANALYSE$/i, "$1");
       res.codeTd = nettoyer(m[2]).replace(/\s/g, "");
       res.niveau = niveauDepuis(m[3]);
+      const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
+      res.titre = sous ? `${res.codeTd} — ${sous}` : res.codeTd;
+    }
+    // Ancien format : « STATISTIQUES — S4 » (code du chapitre au lieu de « TD04 »)
+    else if ((m = /^((?:STATISTIQUE|ALG[ÈE]BRE|G[ÉE]OM[ÉE]TRIE|ALGORITHM)\S*(?:\s*[—–-]\s*ANALYSE)?)\s*[—–-]\s*(?:AL|S|A|G)\s?0?(\d{1,2})$/i.exec(t))) {
+      res.domaine = nettoyer(m[1]).replace(/^(ALG[ÈE]BRE)\s*[—–-]\s*ANALYSE$/i, "$1");
+      res.codeTd = `TD${m[2].padStart(2, "0")}`;
       const sous = entete[i + 1] && !/^(NOM|Compte)/i.test(entete[i + 1].texte) ? nettoyer(entete[i + 1].texte) : "";
       res.titre = sous ? `${res.codeTd} — ${sous}` : res.codeTd;
     }
@@ -581,16 +631,19 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
 
   // --- Activités Puzzle : aucune question « Q1. », on les repère par leurs badges
   if (!res.questions.length && !options.outil) {
-    res.questions = lireQuestionsSansNumero(L.slice(iNom >= 0 ? iNom + 2 : 0));
+    const puzzle = lireFichesPuzzle(L.slice(iNom >= 0 ? iNom + 2 : 0));
+    res.questions = lireQuestionsSansNumero(puzzle.reste);
     const sujet = res.questions.find(x => x.sujet);
     // « Sujet C — … » en tête de la problématique : classe la copie en puzzle:C dans « Moyenne par chapitre »
     if (sujet) res.problematique = `${sujet.sujet} — ${nettoyer(sujet.problematique || sujet.enonce)}`;
     const iRes = L.findIndex(l => /^R[ée]sum[ée] du T[DP]$/i.test(l.texte));
     if (iRes >= 0) {
-      const fin = iAuto > iRes ? iAuto : L.length;
-      const resume = L.slice(iRes + 1, fin).map(l => l.texte).join(" ");
-      if (resume) res.avertissements.push(`Résumé de l’élève (non coté) : « ${nettoyer(resume)} »`);
+      const iFiche = L.findIndex((l, i) => i > iRes && RE_FICHE.test(l.texte));
+      const fin = iFiche > iRes ? iFiche : iAuto > iRes ? iAuto : L.length;
+      const resume = L.slice(iRes + 1, fin).map(l => l.texte).join(" ").trim();
+      if (resume && !RE_VIDE.test(resume)) res.avertissements.push(`Résumé de l’élève (non coté) : « ${nettoyer(resume)} »`);
     }
+    ajouterFichesPuzzle(res, puzzle);
   }
 
   // --- Auto-évaluation
