@@ -12,7 +12,18 @@
     .fiche{background:#fff;border:1px solid #cbd9ee;border-radius:12px;padding:1rem;margin-bottom:1rem}
     .fiche textarea{width:100%;box-sizing:border-box;min-height:5.5rem;font:inherit;padding:.5rem}
     .infos{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:.5rem}
-    @media print{.barre,.no-print{display:none!important}.fiche{break-inside:avoid}}
+    .sousmenu{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+    .infos label select,.fiche select{width:auto}
+    .compte{color:var(--texte-doux);font-size:.9rem}
+    dialog{width:min(760px,94vw);max-height:88vh;border:2px solid var(--bord);border-radius:14px;padding:0;color:var(--texte)}
+    dialog::backdrop{background:rgba(18,38,58,.55)}
+    dialog header,dialog footer{position:sticky;background:#fff;padding:.8rem 1rem;z-index:1}
+    dialog header{top:0;border-bottom:1px solid var(--bord)} dialog header h2{margin:0;font-size:1.15rem}
+    dialog footer{bottom:0;border-top:1px solid var(--bord);display:flex;gap:.5rem;justify-content:flex-end}
+    dialog fieldset{border:0;margin:0;padding:.6rem 1rem} dialog legend{font-weight:700}
+    dialog label{display:flex;gap:.6rem;align-items:flex-start;padding:.25rem 0;cursor:pointer}
+    dialog input{width:auto;margin-top:.3rem}
+    @media print{.barre,.sousmenu,.no-print{display:none!important}.fiche{break-inside:avoid}}
   </style>
 </head>
 <body>
@@ -35,9 +46,24 @@
       <p>Ou copiez la liste dans Pronote, collez-la ci-dessous, puis cliquez en dehors de la zone.</p>
       <textarea id="pronote" rows="6" style="width:100%;box-sizing:border-box" placeholder="AUMONT--PERRELLE Nolan&#9;9,75"></textarea>
     </details>
+    <nav class="sousmenu" id="sousmenu" aria-label="Type de document">
+      <button type="button" class="btn" data-vue="bulletin" aria-pressed="true">Bulletin de notes</button>
+      <button type="button" class="btn secondaire" data-vue="livret" aria-pressed="false">Livret scolaire</button>
+      <button type="button" class="btn secondaire" data-vue="avenir" aria-pressed="false">Fiche Avenir (Parcoursup)</button>
+    </nav>
     <p class="no-print">Niveaux proposés : <b>A</b> moyenne ≥ 15 et régularité ≥ 75 % ; <b>B</b> moyenne ≥ 10 ; <b>C</b> moyenne &lt; 10 mais travail régulier ; <b>D</b> régularité &lt; 50 % ; <b>E</b> arrivée en cours d’année (à choisir). Relisez chaque appréciation avant de la reporter.</p>
     <p id="statut" role="status"></p>
     <div id="liste"></div>
+    <dialog id="boite" aria-labelledby="boite-titre">
+      <form method="dialog">
+        <header><h2 id="boite-titre"></h2></header>
+        <div id="boite-corps"></div>
+        <footer>
+          <button class="btn secondaire" value="annuler">Annuler</button>
+          <button class="btn" value="valider">Valider le choix</button>
+        </footer>
+      </form>
+    </dialog>
   </main>
   <script src="../notation/chapitres-config.js"></script>
   <script src="js/bulletin-phrases.js"></script>
