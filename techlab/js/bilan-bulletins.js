@@ -95,8 +95,117 @@ function rediger(l) {
   const bloc = BANQUE[l.matiere][l.niveau];
   if (!bloc) return "";
   const phrase = bloc.phrases[l.rang % bloc.phrases.length];
-  const conseil = bloc.axes.length ? " Conseil : " + bloc.axes[l.rang % bloc.axes.length] : "";
-  return phrase + conseil;
+  const piste = bloc.axes.length ? " " + bloc.axes[l.rang % bloc.axes.length] : "";
+  return phrase + piste;
+}
+
+const VUES = {
+  bulletin: { titre: "Bulletin de notes", colonne: "Appréciation" },
+  livret: { titre: "Livret scolaire", colonne: "Compétences" },
+  avenir: { titre: "Fiche Avenir", colonne: "Avis" },
+};
+const ACQUIS = "Niveau de compétences : acquis.", NON_ACQUIS = "Niveau de compétences : non acquis.";
+let vue = "bulletin";
+const saisies = new Map(); // conserve les choix quand on change d'onglet (jusqu'au rechargement de la page)
+
+const el = (balise, attributs = {}, ...enfants) => {
+  const e = Object.assign(document.createElement(balise), attributs);
+  e.append(...enfants);
+  return e;
+};
+
+// Boîte contextuelle : groupes = [{ titre, phrases, unique, choisies }]. Renvoie les choix, ou null si annulé.
+function choisir(titre, groupes) {
+  const boite = $("#boite"), corps = $("#boite-corps");
+  $("#boite-titre").textContent = titre;
+  corps.replaceChildren(...groupes.map((g, i) => el("fieldset", {}, el("legend", { textContent: g.titre }),
+    ...g.phrases.map((p) => el("label", {},
+      el("input", { type: g.unique ? "radio" : "checkbox", name: "g" + i, value: p, checked: g.choisies.includes(p) }),
+      el("span", { textContent: p }))))));
+  boite.returnValue = "";
+  boite.showModal();
+  boite.scrollTop = 0;
+  return new Promise((fin) => {
+    boite.onclose = () => fin(boite.returnValue !== "valider" ? null
+      : groupes.map((_, i) => [...corps.querySelectorAll(`input[name="g${i}"]:checked`)].map((c) => c.value)));
+  });
+}
+
+function groupesBulletin(l) {
+  const bloc = BANQUE[l.matiere][l.niveau], themes = (window.BANQUE_BULLETIN_THEMES || {})[l.niveau] || {};
+  return [
+    ["Résultats", bloc.phrases], ["Travail", themes.travail], ["Régularité", themes.regularite],
+    ["Engagement dans la formation", themes.engagement], ["Pour progresser", bloc.axes],
+    ["Lycée professionnel", (window.BANQUE_BULLETIN_LP || {})[l.niveau]],
+    ["Comportement", window.BULLETIN_ATTITUDE],
+  ].filter(([, p]) => p && p.length).map(([titre, phrases]) => ({ titre, phrases, choisies: phrases.filter((x) => l.bulletin.includes(x)) }));
+}
+
+async function propositionsBulletin(l) {
+  const groupes = groupesBulletin(l);
+  const choix = await choisir(`${l.nom} : catégorie ${l.niveau}`, groupes);
+  if (!choix) return false;
+  // le texte saisi à la main (hors banque) est conservé
+  let reste = l.bulletin;
+  groupes.flatMap((g) => g.phrases).sort((a, b) => b.length - a.length).forEach((p) => { reste = reste.split(p).join(""); });
+  l.bulletin = [...new Set(choix.flat()), reste.replace(/\s+/g, " ").trim()].filter(Boolean).join(" ");
+  return true;
+}
+
+async function propositionsAvenir(l) {
+  const rang = { A: 0, B: 1, C: 2, D: 3 }[l.niveau];
+  const groupes = Object.entries(window.BANQUE_AVENIR).map(([titre, phrases]) => {
+    const deja = phrases.filter((p) => l.avenir.includes(p));
+    return { titre, phrases, unique: true, choisies: deja.length || rang === undefined ? deja : [phrases[rang]] };
+  });
+  const choix = await choisir(`${l.nom} : fiche Avenir`, groupes);
+  if (!choix) return false;
+  l.avenir = groupes.map((g, i) => choix[i][0] || "").filter(Boolean).join("\n");
+  return true;
+}
+
+// Moyennes de la classe, minimale et maximale (demandées par la circulaire de 1999)
+function reperes() {
+  const n = lignes.map((l) => l.moyenne).filter((m) => m != null);
+  return n.length ? ` · classe : moyenne ${note20(n.reduce((a, b) => a + b, 0) / n.length)}, min ${note20(Math.min(...n))}, max ${note20(Math.max(...n))}` : "";
+}
+
+function dessiner() {
+  $("#liste").replaceChildren(...lignes.map((l) => {
+    const fiche = el("section", { className: "fiche" });
+    const stats = `Moyenne ${l.source} : ${l.moyenne == null ? "–" : note20(l.moyenne) + " /20"} · Régularité : ${l.faits}/${l.attendus} (${Math.round(l.faits / l.attendus * 100)} %)`;
+    const infos = el("div", { className: "infos" }, el("b", { textContent: l.nom }), el("span", { textContent: stats }));
+    const zone = el("textarea", { ariaLabel: VUES[vue].colonne, value: l[vue] });
+    const compte = el("span", { className: "compte no-print" });
+    const maj = () => { zone.value = l[vue]; compte.textContent = `${l[vue].length} caractères`; };
+    zone.oninput = () => { l[vue] = zone.value; compte.textContent = `${zone.value.length} caractères`; };
+
+    if (vue === "bulletin") {
+      const sel = el("select");
+      Object.keys(BANQUE[l.matiere]).forEach((n) => sel.add(new Option(n, n)));
+      sel.value = l.niveau;
+      sel.onchange = () => { l.niveau = sel.value; l.bulletin = rediger(l); maj(); };
+      infos.append(el("label", {}, "Catégorie ", sel),
+        el("button", { type: "button", className: "btn secondaire no-print", textContent: "Autre phrase",
+          onclick: () => { l.rang++; l.bulletin = rediger(l); maj(); } }),
+        el("button", { type: "button", className: "btn no-print", textContent: "Autres propositions…",
+          onclick: async () => { if (await propositionsBulletin(l)) maj(); } }));
+    } else if (vue === "livret") {
+      const sel = el("select");
+      [["", "à choisir"], [ACQUIS, "Acquis"], [NON_ACQUIS, "Non acquis"]].forEach(([v, t]) => sel.add(new Option(t, v)));
+      sel.value = l.livret;
+      sel.onchange = () => { l.livret = sel.value; maj(); };
+      infos.append(el("label", {}, "Compétences ", sel));
+      zone.readOnly = true;
+      zone.style.minHeight = "3rem";
+    } else {
+      infos.append(el("button", { type: "button", className: "btn no-print", textContent: "Choisir et valider…",
+        onclick: async () => { if (await propositionsAvenir(l)) maj(); } }));
+    }
+    maj();
+    fiche.append(infos, zone, compte);
+    return fiche;
+  }));
 }
 
 function afficher() {
@@ -118,46 +227,50 @@ function afficher() {
     .filter((n) => pronote.has(cle(n, "")) && !cles.has(cle(n, "")));
   if (pronote.size && absents.length) $("#statut").textContent += ` · sans fiche dans cette classe : ${absents.join(", ")}`;
 
+  const matiere = $("#matiere").value;
   groupe.sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((e, i) => {
     const notes = [...e.travaux.values()];
     const locale = notes.length ? 2 * notes.reduce((s, n) => s + n, 0) / notes.length : null;
     const source = pronote.has(e.cle) ? "Pronote" : "Mermoz Lab";
     const moyenne = pronote.get(e.cle) ?? locale;
-    const faits = attendus.filter((t) => e.travaux.has(t)).length, reg = faits / attendus.length;
-    const l = { nom: e.nom, classe, matiere: $("#matiere").value, moyenne, faits, attendus: attendus.length, niveau: proposer(moyenne, reg), rang: i };
-    l.texte = rediger(l);
+    const faits = attendus.filter((t) => e.travaux.has(t)).length;
+    const id = [matiere, classe, $("#du").value, $("#au").value, e.cle].join("|");
+    let l = saisies.get(id);
+    if (!l) {
+      l = { nom: e.nom, classe, matiere, niveau: proposer(moyenne, faits / attendus.length), rang: i, avenir: "",
+        livret: moyenne == null ? "" : moyenne >= 10 ? ACQUIS : NON_ACQUIS };
+      l.bulletin = rediger(l);
+      saisies.set(id, l);
+    }
+    Object.assign(l, { moyenne, source, faits, attendus: attendus.length });
     lignes.push(l);
-
-    const fiche = document.createElement("section");
-    fiche.className = "fiche";
-    fiche.innerHTML = `<div class="infos"><b></b><span></span><label>Niveau <select></select></label>
-      <button type="button" class="btn secondaire no-print">Autre phrase</button></div><textarea aria-label="Appréciation"></textarea>`;
-    fiche.querySelector("b").textContent = l.nom;
-    fiche.querySelector("span").textContent = `Moyenne ${source} : ${moyenne == null ? "–" : note20(moyenne) + " /20"} · Régularité : ${faits}/${attendus.length} (${Math.round(reg * 100)} %)`;
-    const sel = fiche.querySelector("select"), zone = fiche.querySelector("textarea");
-    Object.keys(BANQUE[l.matiere]).forEach((n) => sel.add(new Option(n, n)));
-    sel.value = l.niveau;
-    zone.value = l.texte;
-    const maj = () => { l.texte = zone.value = rediger(l); };
-    sel.onchange = () => { l.niveau = sel.value; maj(); };
-    fiche.querySelector("button").onclick = () => { l.rang++; maj(); };
-    zone.oninput = () => { l.texte = zone.value; };
-    $("#liste").append(fiche);
   });
+  $("#statut").textContent += reperes();
+  dessiner();
 }
 
 function exporter() {
   const q = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const contenu = [["Élève", "Classe", "Moyenne /20", "Travaux", "Niveau", "Appréciation"],
-    ...lignes.map((l) => [l.nom, l.classe, l.moyenne == null ? "" : note20(l.moyenne), `${l.faits} sur ${l.attendus}`, l.niveau, l.texte])]
+  const contenu = [["Élève", "Classe", "Moyenne /20", "Travaux", "Niveau", VUES[vue].colonne],
+    ...lignes.map((l) => [l.nom, l.classe, l.moyenne == null ? "" : note20(l.moyenne), `${l.faits} sur ${l.attendus}`, l.niveau, l[vue]])]
     .map((r) => r.map(q).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + contenu], { type: "text/csv;charset=utf-8" }));
-  a.download = `bilan_${$("#classe").value}_${$("#matiere").value}.csv`;
+  a.download = `${vue}_${$("#classe").value}_${$("#matiere").value}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
+$("#sousmenu").onclick = (ev) => {
+  const bouton = ev.target.closest("button[data-vue]");
+  if (!bouton) return;
+  vue = bouton.dataset.vue;
+  document.querySelectorAll("#sousmenu button").forEach((b) => {
+    b.classList.toggle("secondaire", b !== bouton);
+    b.setAttribute("aria-pressed", String(b === bouton));
+  });
+  dessiner();
+};
 $("#au").value = new Date().toLocaleDateString("sv-SE");
 $("#charger").onclick = charger;
 $("#classe").onchange = $("#pronote").onchange = afficher;

@@ -96,7 +96,7 @@ window.BANQUE_BULLETIN = {
     "Automatiser les techniques opératoires et les tables par des exercices courts mais quotidiens.",
     "Revoir chaque soir 10 minutes les leçons du jour et refaire les exercices corrigés en classe.",
     "S'appuyer sur des fiches méthode (résolution de problèmes, démonstration) et les réutiliser systématiquement.",
-    "Solliciter l'aide du professeur ou des dispositifs d'accompagnement (aide aux devoirs, tutorat, heures de soutien) dès l'apparition d'une incompréhension.",
+    "Solliciter l'aide du professeur ou des dispositifs d'accompagnement (accompagnement personnalisé, tutorat) dès l'apparition d'une incompréhension.",
     "Utiliser des exercices d'entraînement différenciés, en repartant du niveau réellement maîtrisé.",
     "Vérifier systématiquement ses résultats par un contrôle de vraisemblance (ordre de grandeur, unités)."
    ]
@@ -137,7 +137,7 @@ window.BANQUE_BULLETIN = {
     "Instaurer un suivi rapproché (carnet de bord, contrat de travail) avec des objectifs courts et atteignables.",
     "Valoriser chaque petit progrès pour restaurer la confiance et la motivation.",
     "Prévoir un dialogue régulier avec la famille et l'équipe pédagogique pour identifier les causes du désintérêt.",
-    "Recourir si besoin à un accompagnement personnalisé (PPRE, heures de soutien, tutorat entre pairs)."
+    "Recourir si besoin à un accompagnement personnalisé (accompagnement personnalisé, tutorat entre pairs)."
    ]
   },
   "E": {
@@ -286,7 +286,7 @@ window.BANQUE_BULLETIN = {
     "Mettre en place un suivi avec des objectifs courts et valorisants (carnet de bord, contrat de travail).",
     "Valoriser chaque progrès, même modeste, pour restaurer la motivation.",
     "Favoriser un dialogue régulier entre l'élève, la famille et l'équipe pédagogique.",
-    "Recourir si besoin à un accompagnement personnalisé (PPRE, tutorat, heures de soutien)."
+    "Recourir si besoin à un accompagnement personnalisé (accompagnement personnalisé, tutorat)."
    ]
   },
   "E": {
@@ -438,6 +438,74 @@ window.BANQUE_BULLETIN_AXES = {
  ]
 };
 
+// Proposable à tous les niveaux, jamais attribuée automatiquement
+window.BULLETIN_ATTITUDE = [
+ "Attitude non propice aux apprentissages.",
+ "Une attitude plus favorable aux apprentissages est attendue : écouter, se concentrer et se mettre au travail."
+];
+
+// Fiche Avenir : 4 propositions par rubrique, de la plus à la moins favorable
+window.BANQUE_AVENIR = {
+ "Méthode de travail": [
+  "Méthode de travail efficace et maîtrisée.",
+  "Méthode de travail satisfaisante.",
+  "Méthode de travail en cours d'acquisition.",
+  "Méthode de travail à construire."
+ ],
+ "Engagement dans la formation": [
+  "Engagement exemplaire dans la formation.",
+  "Engagement réel dans la formation.",
+  "Engagement irrégulier dans la formation.",
+  "Engagement dans la formation à renforcer."
+ ],
+ "Autonomie": [
+  "Très bonne autonomie.",
+  "Autonomie satisfaisante.",
+  "Autonomie à développer, un accompagnement reste utile.",
+  "Autonomie à construire, un accompagnement régulier est nécessaire."
+ ],
+ "Esprit d'initiative": [
+  "Fait preuve d'un réel esprit d'initiative.",
+  "Sait prendre des initiatives.",
+  "Prend des initiatives lorsqu'on l'y encourage.",
+  "Esprit d'initiative à développer."
+ ],
+ "Capacité à réussir en études supérieures": [
+  "Très bonne capacité à poursuivre des études supérieures.",
+  "Capacité à poursuivre des études supérieures, à condition de maintenir les efforts.",
+  "Poursuite d'études supérieures envisageable avec un accompagnement et un travail plus soutenu.",
+  "La poursuite d'études supérieures demande à ce jour de consolider les acquis et les méthodes."
+ ]
+};
+
+// Lycée professionnel : affirme des faits (PFMP, CCF...), donc choisi à la main
+window.BANQUE_BULLETIN_LP = {
+ A: [
+  "Les compétences sont mobilisées avec aisance dans les situations professionnelles.",
+  "Un apport moteur en co-intervention : le lien avec le métier est pleinement maîtrisé.",
+  "Préparation très solide aux évaluations en CCF.",
+  "Les acquis permettent d'envisager avec confiance une poursuite d'études en BTS."
+ ],
+ B: [
+  "Le lien entre la discipline et le métier préparé est bien établi.",
+  "Une implication constructive en co-intervention.",
+  "Poursuivre les efforts pour aborder sereinement les évaluations en CCF.",
+  "Pour une poursuite d'études en BTS, gagner en autonomie et approfondir le travail personnel."
+ ],
+ C: [
+  "S'appuyer sur les situations du métier préparé pour donner du sens aux notions.",
+  "Les compétences apparaissent en situation concrète ; les réinvestir à l'écrit.",
+  "Préparer les évaluations en CCF dès maintenant, en retravaillant les méthodes.",
+  "Reprendre au retour de PFMP les notions travaillées avant le départ."
+ ],
+ D: [
+  "Un investissement en co-intervention aidera à relier la discipline au métier préparé.",
+  "Le sérieux attendu en milieu professionnel est à retrouver aussi en classe.",
+  "Se mobiliser dès maintenant : les évaluations en CCF comptent pour l'examen.",
+  "Un échange sur le projet professionnel aidera à redonner du sens à la formation."
+ ]
+};
+
 // Fusion dans les listes existantes, sans doublon
 ["maths", "sciences"].forEach(function (matiere) {
  var banque = window.BANQUE_BULLETIN[matiere];
@@ -491,29 +559,16 @@ window.BANQUE_LIVRET_BACPRO = {
  }
 };
 
-// Exemple : composerAppreciationLivret(
-//   { sapproprier: 4, analyser: 2, realiser: 3, valider: "N", communiquer: 3 },
-//   "Des progrès nets au cours de l'année.")
-window.composerAppreciationLivret = function (notes, bilan) {
+// Livret : niveaux 3 et 4 = acquise ; 1 et 2 = non acquise ; "N" est omise.
+window.composerAppreciationLivret = function (notes) {
  var comp = window.BANQUE_LIVRET_BACPRO.competences;
- function noms(niveau) {
+ function noms(niveaux) {
   return Object.keys(comp)
-   .filter(function (c) { return Number(notes[c]) === niveau; })
+   .filter(function (c) { return niveaux.indexOf(Number(notes[c])) !== -1; })
    .map(function (c) { return comp[c].nom; }).join(", ");
  }
  var phrases = [];
- if (noms(4)) phrases.push("Compétences bien maîtrisées : " + noms(4) + ".");
- if (noms(3)) phrases.push("Compétences maîtrisées : " + noms(3) + ".");
- if (noms(2)) phrases.push("À consolider : " + noms(2) + ".");
- if (noms(1)) phrases.push("À construire en priorité : " + noms(1) + ".");
-
- // Un seul conseil, sur la compétence la moins maîtrisée (note 1 ou 2)
- var cible = null;
- Object.keys(comp).forEach(function (c) {
-  var n = Number(notes[c]);
-  if ((n === 1 || n === 2) && (cible === null || n < Number(notes[cible]))) cible = c;
- });
- if (cible) phrases.push(comp[cible].conseil);
- if (bilan) phrases.push(bilan);
+ if (noms([3, 4])) phrases.push("Compétences acquises : " + noms([3, 4]) + ".");
+ if (noms([1, 2])) phrases.push("Compétences non acquises : " + noms([1, 2]) + ".");
  return phrases.join(" ");
 };
