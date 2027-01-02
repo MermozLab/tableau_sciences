@@ -352,28 +352,45 @@ export function analyserAnnexe(annexe, nomFichier = "") {
 const RE_BADGE_SEUL = /^(.*?)\s*\b(APP|ANA|REA|VAL|COM)\s+N\s?O\s?T\s?E(?:\s+0\s+1\s+2)?\s*$/;
 const RE_FIN_QUESTIONS = /^(R[ée]sum[ée] du T[DP]|Auto-?[ée]valuation|B\s*A\s*R\s*[ÈE]\s*M\s*E)\b/i;
 
-function lireQuestionsSansNumero(L) {
+/* Titres de fiche : jamais ponctués, la réponse de l'élève commence à la ligne suivante. */
+const RE_TITRE_FICHE = /^(?:Fiche\s+[A-Z]|Synth[èe]se)\s*[—–-]/;
+
+/* PDF sans texte (OCR ou IA) : les cases 0 1 2 laissent des caractères parasites après « NOTE » (« NOTE OOO », « NOTE ] ] »)
+   et le sigle est souvent mal lu (« (aga) ») ou perdu. */
+const RE_BADGE_SCAN = /^(.*?)\s*(?:(?:\b(APP|ANA|REA|VAL|COM)\b|[([{]\s*[A-Za-z]{1,4}\s*[)\]}])[\s)\]}|*]*)?\bNOTE\b(?:[^A-Za-zÀ-ÿ]|\b[OoIl]{1,6}\b)*$/;
+const nettoyerLigneScan = t => t.replace(/^[\s|\[\]#*>_]+/, "").replace(/\*\*/g, "").trim();
+
+function lireQuestionsSansNumero(L, scan = "") {
   const questions = [];
   let q = null, phase = "";
+  let precedente = "";          // dernière ligne lue : énoncé d'un badge seul sur sa ligne (PDF sans texte)
   for (const l of L) {
-    if (RE_FIN_QUESTIONS.test(l.texte)) { if (q) break; else continue; }
-    const b = RE_BADGE_SEUL.exec(l.texte);
+    const texte = scan ? nettoyerLigneScan(l.texte) : l.texte;
+    if (!texte) continue;
+    if (RE_FIN_QUESTIONS.test(texte)) { if (q) break; else continue; }
+    const b = (scan ? RE_BADGE_SCAN : RE_BADGE_SEUL).exec(texte);
+    if (b && scan && !b[1] && precedente) {      // l'OCR a placé le badge sous la 1re ligne de l'énoncé
+      if (q && q.reponse[q.reponse.length - 1] === precedente) q.reponse.pop();
+      b[1] = precedente;
+    }
+    precedente = b ? "" : texte;
     if (b && b[1]) {
       const sujet = (/^Sujet\s+[ABC]\b/i.exec(b[1]) || [""])[0];
-      q = { code: `Q${questions.length + 1}`, numero: questions.length + 1, sujet, competence: b[2], enonce: b[1], reponse: [] };
+      q = { code: `Q${questions.length + 1}`, numero: questions.length + 1, sujet, competence: b[2] || "", enonce: b[1], reponse: [] };
       questions.push(q);
-      phase = sujet || TERMINAISON.test(b[1]) ? "reponse" : "enonce";
+      phase = sujet || RE_TITRE_FICHE.test(b[1]) || TERMINAISON.test(b[1]) ? "reponse" : "enonce";
       continue;
     }
     if (!q) continue;
-    const pb = /^Probl[ée]matique\s*:\s*(.+)$/i.exec(l.texte);
+    const pb = /^Probl[ée]matique\s*:\s*(.+)$/i.exec(texte);
     if (pb && !q.reponse.length) { q.problematique = pb[1]; phase = "reponse"; continue; }
     if (phase === "enonce") {
-      q.enonce += " " + l.texte;
-      if (TERMINAISON.test(l.texte)) phase = "reponse";
+      q.enonce += " " + texte;
+      precedente = "";
+      if (TERMINAISON.test(texte)) phase = "reponse";
       continue;
     }
-    q.reponse.push(l.texte);
+    q.reponse.push(texte);
   }
   const lues = questions.map(x => {
     let reponse = retirerIdPdf(x.reponse.join("\n"));
@@ -632,7 +649,7 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
   // --- Activités Puzzle : aucune question « Q1. », on les repère par leurs badges
   if (!res.questions.length && !options.outil) {
     const puzzle = lireFichesPuzzle(L.slice(iNom >= 0 ? iNom + 2 : 0));
-    res.questions = lireQuestionsSansNumero(puzzle.reste);
+    res.questions = lireQuestionsSansNumero(puzzle.reste, scan);
     const sujet = res.questions.find(x => x.sujet);
     // « Sujet C — … » en tête de la problématique : classe la copie en puzzle:C dans « Moyenne par chapitre »
     if (sujet) res.problematique = `${sujet.sujet} — ${nettoyer(sujet.problematique || sujet.enonce)}`;
@@ -658,6 +675,7 @@ export function analyserLignes(lignes, nomFichier = "", options = {}) {
     res.avertissements.push(scan === "ia"
       ? "PDF sans texte : transcrit par l’IA (vision). Vérifier les chiffres et les réponses avant de valider."
       : "PDF sans texte : lu par OCR local, moins fiable (chiffres souvent mal lus, 0 lu 6, 9 ou ©). Vérifier les réponses avant de valider.");
+    if (iAuto >= 0 && !res.autoevaluation.length) res.avertissements.push("Auto-évaluation illisible sur ce PDF sans texte : à reporter à la main.");
     res.scan = scan;
   }
 
